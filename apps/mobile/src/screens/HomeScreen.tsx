@@ -29,7 +29,7 @@ import { CoinsPill } from "../components/CoinsPill";
 import { GemsPill } from "../components/GemsPill";
 import { GetCoinsSheet } from "../components/GetCoinsSheet";
 import { DailyBonusSheet } from "../components/DailyBonusSheet";
-import { SpinTile } from "../components/SpinTile";
+import { SpinTile, SpinTilePlaceholder } from "../components/SpinTile";
 import { SpinSheet } from "../components/SpinSheet";
 import { useSpin } from "../store/spinStore";
 import { tileView } from "../lib/spin";
@@ -77,9 +77,14 @@ export function HomeScreen() {
   const [quickSize, setQuickSize] = useState<2 | 4>(2);
   const [bonusSheet, setBonusSheet] = useState(false);
   const [spinSheet, setSpinSheet] = useState(false);
-  // Reward spin (0086): hidden until the server says it is on for this player.
+  // Reward spin (0086). Its slot is held from the first frame, as a placeholder
+  // until the server answers, so the row does not re-flow when the tile lands.
+  // Only a definite "off" from the server (spin disabled for this player) hands
+  // the chest the whole row. A null state is "not read yet" or "read failed",
+  // and Home re-reads on every visit, so it keeps the placeholder.
   const spinState = useSpin((s) => s.state);
   const spinShown = tileView(spinState, Date.now()).kind !== "hidden";
+  const spinOff = spinState !== null && !spinShown;
   /**
    * The one place the save-account prompt is raised.
    *
@@ -236,8 +241,8 @@ export function HomeScreen() {
           balance instead of piling four chips against the right. */}
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: space.lg, paddingTop: metrics.headerPad }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-          <CoinsPill onPress={() => setCoinsSheet(true)} />
-          <GemsPill />
+          <CoinsPill placeholder onPress={() => setCoinsSheet(true)} />
+          <GemsPill placeholder />
         </View>
         <ProfileChip />
       </View>
@@ -248,7 +253,7 @@ export function HomeScreen() {
       <View style={{ flex: 1, minHeight: 0, paddingHorizontal: space.lg, paddingTop: metrics.gap, gap: metrics.gap }}>
         {/* The spin tile shares the chest's row and height, so the hub's budget
             is the same with it or without it. */}
-        {spinShown ? (
+        {!spinOff ? (
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
             <DailyChestTile
               onPress={() => setBonusSheet(true)}
@@ -258,7 +263,11 @@ export function HomeScreen() {
               height={metrics.chest}
               fill
             />
-            <SpinTile state={spinState} onPress={() => setSpinSheet(true)} height={metrics.chest} />
+            {spinShown ? (
+              <SpinTile state={spinState} onPress={() => setSpinSheet(true)} height={metrics.chest} />
+            ) : (
+              <SpinTilePlaceholder height={metrics.chest} />
+            )}
           </View>
         ) : (
           <DailyChestTile

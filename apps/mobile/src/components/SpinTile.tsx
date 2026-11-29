@@ -160,3 +160,34 @@ export function SpinTile({ state, onPress, height = 48 }: SpinTileProps) {
     </Pressable>
   );
 }
+
+/**
+ * The tile's shape before the server has said what is owed: a muted wheel and
+ * two flat bars at the real tile's size, not pressable. Home draws this from
+ * the first frame so the row never re-flows when the answer lands (the tile
+ * used to pop in about two seconds after launch and shove the chest aside).
+ */
+export function SpinTilePlaceholder({ height = 48 }: { height?: number }) {
+  const glyph = Math.max(24, Math.min(40, height - 16));
+  const bar = { height: 8, borderRadius: 4, backgroundColor: palette.liftedSlate, opacity: 0.6 } as const;
+  return (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{ flex: 1, minWidth: 0 }}
+    >
+      <Surface3D
+        rad={radius.md}
+        faceStyle={{ height: height - 3, flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.md }}
+      >
+        <View style={{ width: glyph, height: glyph, opacity: 0.5 }}>
+          <MiniWheel size={glyph} wheel="bronze" muted />
+        </View>
+        <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
+          <View style={[bar, { width: "70%" }]} />
+          <View style={[bar, { width: "45%" }]} />
+        </View>
+      </Surface3D>
+    </View>
+  );
+}
