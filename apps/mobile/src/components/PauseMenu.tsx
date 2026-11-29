@@ -1,6 +1,8 @@
 /**
- * In-game pause sheet: quick sound/music/haptics toggles, How to play, and
- * Leave. The game stays live behind the dim backdrop (tap it to resume).
+ * In-game menu sheet: quick sound/music/haptics toggles, How to play, and
+ * Leave. The game stays live behind the dim backdrop (tap it to close), which
+ * is why the sheet is titled "Menu" and not "Paused": online, the turn clock
+ * keeps running while it is open.
  * Online leave asks an inline confirmation — opponents keep playing.
  *
  * A seat that has already finished also gets "See standings" here, so choosing
@@ -45,7 +47,7 @@ export function PauseMenu({ onResume, onLeave, confirmLeave = false, forfeitCoin
         exiting={FadeOut.duration(160)}
         style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: "rgba(20,23,28,0.72)" }}
       >
-        <Pressable accessibilityLabel={t("game.resume")} style={{ flex: 1 }} onPress={onResume} />
+        <Pressable accessibilityLabel={t("common.close")} style={{ flex: 1 }} onPress={onResume} />
       </Animated.View>
 
       <Animated.View
@@ -74,8 +76,8 @@ export function PauseMenu({ onResume, onLeave, confirmLeave = false, forfeitCoin
         }}
       >
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-          <Text style={{ fontFamily: font.display, fontSize: 20, color: palette.porcelain }}>{t("game.paused")}</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel={t("game.resume")} onPress={onResume} hitSlop={8}>
+          <Text style={{ fontFamily: font.display, fontSize: 20, color: palette.porcelain }}>{t("game.menu")}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel={t("common.close")} onPress={onResume} hitSlop={8}>
             <Text style={{ fontFamily: font.semibold, fontSize: 22, color: palette.mutedSteel }}>×</Text>
           </Pressable>
         </View>

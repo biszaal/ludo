@@ -205,7 +205,6 @@ export const ur: Strings = {
   "lobby.away": "دور",
   "lobby.filling4": "4 کھلاڑیوں کی میز بھری جا رہی ہے۔",
 
-  "game.resume": "جاری رکھیں",
   "match.findingPlayers": "کھلاڑی ڈھونڈ رہے ہیں… {seated}/4",
   "match.finding": "میچ ڈھونڈ رہے ہیں",
   "match.findingOpponent": "حریف ڈھونڈ رہے ہیں…",
@@ -259,7 +258,7 @@ export const ur: Strings = {
   "game.stillSending": "ابھی بھیجا جا رہا ہے — باری کا وقت ختم ہو سکتا ہے",
   "game.autopilot": "بوٹ آپ کی جگہ کھیل رہا ہے — اپنا اوتار دبا کر واپس لیں",
   "game.autopilotShort": "بوٹ آپ کی جگہ کھیل رہا ہے — دبا کر واپس لیں",
-  "game.paused": "رکا ہوا",
+  "game.menu": "مینو",
   "game.gameMenu": "کھیل کا مینو",
   "game.leaveGame": "کھیل چھوڑ دیں",
   "game.leaveMatchBody": "میچ چھوڑ دیں؟ باقی لوگ کھیلتے رہیں گے۔",
