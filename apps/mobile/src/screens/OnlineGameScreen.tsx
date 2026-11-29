@@ -14,6 +14,7 @@ import { GameView } from "../components/GameView";
 import { useOnlineStore } from "../store/onlineStore";
 import { useProfile } from "../store/profileStore";
 import { colorLabel, useT } from "../i18n";
+import { shortName } from "../lib/format";
 
 
 export function OnlineGameScreen() {
@@ -118,7 +119,9 @@ export function OnlineGameScreen() {
       waitingLabel={
         autoPilot && myTurn
           ? t("game.autopilot")
-          : t("status.waitingFor", { name: profileOf(active.id)?.display_name ?? colorLabel(active.color) })
+          : t("status.waitingFor", {
+              name: shortName(profileOf(active.id)?.display_name ?? colorLabel(active.color)),
+            })
       }
       onRoll={() => void roll()}
       onSelectToken={(id) => void selectToken(id)}
