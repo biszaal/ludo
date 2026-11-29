@@ -4,7 +4,7 @@
  * only present what it said.
  */
 import { describe, it, expect } from "vitest";
-import { flapperTilt, formatCountdown, msUntilReset, odds, rimMetal, tileTickMs, tileView, wedgeFills, wheelTarget, type Segment, type SpinState } from "../src/lib/spin";
+import { firstSpinDue, flapperTilt, formatCountdown, msUntilReset, odds, rimMetal, tileTickMs, tileView, wedgeFills, wheelTarget, type Segment, type SpinState } from "../src/lib/spin";
 
 const NOW = Date.parse("2026-11-22T12:00:00Z");
 const RESET = "2026-11-23T00:00:00Z";
@@ -141,5 +141,24 @@ describe("flapperTilt", () => {
   it("works for any rotation, negative or many turns on", () => {
     expect(flapperTilt(20.5 - 360 * 3, 8)).toBeCloseTo(flapperTilt(20.5, 8));
     expect(flapperTilt(20.5 + 360 * 7, 8)).toBeCloseTo(flapperTilt(20.5, 8));
+  });
+});
+
+describe("firstSpinDue", () => {
+  const owed = (first: "owed" | "used" | "locked"): SpinState => ({
+    enabled: true,
+    owed: { first, daily: false, match: 0 },
+  });
+
+  it("opens once, while the first-game spin is owed", () => {
+    expect(firstSpinDue(owed("owed"), false)).toBe(true);
+    expect(firstSpinDue(owed("owed"), true)).toBe(false);
+  });
+
+  it("stays shut before the first game, after the spin, or with spin off or unread", () => {
+    expect(firstSpinDue(owed("locked"), false)).toBe(false);
+    expect(firstSpinDue(owed("used"), false)).toBe(false);
+    expect(firstSpinDue({ enabled: false }, false)).toBe(false);
+    expect(firstSpinDue(null, false)).toBe(false);
   });
 });
