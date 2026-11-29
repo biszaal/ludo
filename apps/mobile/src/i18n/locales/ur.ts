@@ -259,6 +259,7 @@ export const ur: Strings = {
   "game.autopilot": "بوٹ آپ کی جگہ کھیل رہا ہے — اپنا اوتار دبا کر واپس لیں",
   "game.autopilotShort": "بوٹ آپ کی جگہ کھیل رہا ہے — دبا کر واپس لیں",
   "game.menu": "مینو",
+  "game.menuYourTurn": "آپ کی باری — وقت چل رہا ہے",
   "game.gameMenu": "کھیل کا مینو",
   "game.leaveGame": "کھیل چھوڑ دیں",
   "game.leaveMatchBody": "میچ چھوڑ دیں؟ باقی لوگ کھیلتے رہیں گے۔",

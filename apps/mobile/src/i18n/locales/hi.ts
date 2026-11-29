@@ -260,6 +260,7 @@ export const hi: Strings = {
   "game.autopilot": "बॉट आपकी जगह खेल रहा है — अपना अवतार दबाकर वापस लें",
   "game.autopilotShort": "बॉट आपकी जगह खेल रहा है — दबाकर वापस लें",
   "game.menu": "मेन्यू",
+  "game.menuYourTurn": "आपकी बारी — समय चल रहा है",
   "game.gameMenu": "खेल का मेन्यू",
   "game.leaveGame": "खेल छोड़ें",
   "game.leaveMatchBody": "मैच छोड़ें? बाकी लोग खेलते रहेंगे।",

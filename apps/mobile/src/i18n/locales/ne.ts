@@ -256,6 +256,7 @@ export const ne: Strings = {
   "game.autopilot": "बट तपाईंको ठाउँमा खेल्दैछ — आफ्नो अवतार थिचेर फिर्ता लिनुहोस्",
   "game.autopilotShort": "बट तपाईंको ठाउँमा खेल्दैछ — थिचेर फिर्ता लिनुहोस्",
   "game.menu": "मेनु",
+  "game.menuYourTurn": "तपाईंको पालो — समय चलिरहेको छ",
   "game.gameMenu": "खेल मेनु",
   "game.leaveGame": "खेल छोड्नुहोस्",
   "game.leaveMatchBody": "खेल छोड्ने? अरूले खेलिरहन्छन्।",
