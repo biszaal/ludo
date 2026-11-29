@@ -139,6 +139,8 @@ export const ne: Strings = {
   "friends.viewProfileOf": "{name} को प्रोफाइल हेर्नुहोस्",
   "friends.requestSent": "अनुरोध पठाइयो",
   "friends.removeFriend": "साथी हटाउनुहोस्",
+  "friends.play": "खेल्नुहोस्",
+  "friends.playA11y": "{name} सँग खेल्नुहोस्",
   "friends.inviteToRoom": "कोठामा बोलाउनुहोस्",
   "friends.inviteToYourRoom": "आफ्नो कोठामा बोलाउनुहोस्",
   "friends.block": "ब्लक गर्नुहोस्",

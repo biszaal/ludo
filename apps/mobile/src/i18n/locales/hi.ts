@@ -143,6 +143,8 @@ export const hi: Strings = {
   "friends.viewProfileOf": "{name} की प्रोफ़ाइल देखें",
   "friends.requestSent": "रिक्वेस्ट भेजी गई",
   "friends.removeFriend": "दोस्त हटाएँ",
+  "friends.play": "खेलें",
+  "friends.playA11y": "{name} के साथ खेलें",
   "friends.inviteToRoom": "कमरे में बुलाएँ",
   "friends.inviteToYourRoom": "अपने कमरे में बुलाएँ",
   "friends.block": "ब्लॉक करें",
