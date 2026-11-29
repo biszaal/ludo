@@ -51,6 +51,7 @@ import { resolveDiceSkin } from "../render/diceSkins";
 import { setBackInterceptor } from "../store/navStore";
 import { useSettings } from "../store/settingsStore";
 import { payoutSplit, potFor } from "../lib/economy";
+import { formatCompact, formatExact } from "../lib/format";
 import { GameClock, IconButton, MenuButton } from "./GameControls";
 import { seatFinish } from "../lib/seatFinish";
 import { tokensToWin, variantOf } from "../lib/standings";
@@ -648,7 +649,7 @@ export function GameView({
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
         {stake > 0 ? (
           <View
-            accessibilityLabel={`Pot: ${pot} coins`}
+            accessibilityLabel={t("coins.pot", { pot: formatExact(pot) })}
             style={{
               flexDirection: "row",
               alignItems: "center",
@@ -662,7 +663,10 @@ export function GameView({
             }}
           >
             <CoinGlyph size={14} />
-            <Text style={{ fontFamily: font.mono, fontSize: 13, color: palette.porcelain }}>{pot}</Text>
+            {/* Labelled: a bare coin and a number read as the player's balance, or the entry. */}
+            <Text style={{ fontFamily: font.semibold, fontSize: 13, color: palette.porcelain }}>
+              {t("coins.pot", { pot: formatCompact(pot) })}
+            </Text>
           </View>
         ) : null}
         <GameClock gameId={state.gameId} running={state.status === "active"} />
