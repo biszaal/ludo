@@ -8,8 +8,10 @@
  * the spin owed and the button live; the store retries with the same request
  * id, so a lost reply can't pay twice.
  *
- * Opened with nothing owed (from a countdown or locked tile), it explains when
- * the next spin comes instead of showing a wheel.
+ * Opened with nothing owed (from a countdown or locked tile), it shows the
+ * wheel the next daily spin uses (the server's `preview`, 0089) with its odds,
+ * and says when that spin comes. An older server sends no preview, and the
+ * sheet then shows only the countdown, as before.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -66,13 +68,14 @@ export function SpinSheet({ onClose }: { onClose: () => void }) {
   const state = useSpin((s) => s.state);
   const claim = useSpin((s) => s.claim);
   const next = state?.next ?? null;
+  // Nothing owed: the wheel that is coming, to look at (never spun from here).
+  const preview = next ? null : state?.preview ?? null;
+  const waitingWheel = next ? { wheel: next.wheel, segments: next.segments } : preview;
 
   const rotation = useSharedValue(0);
   const [phase, setPhase] = useState<Phase>("idle");
   // The wheel on screen: its name picks the rim, its segments the wedges.
-  const [shown, setShown] = useState<{ wheel: string; segments: Segment[] } | null>(
-    next ? { wheel: next.wheel, segments: next.segments } : null,
-  );
+  const [shown, setShown] = useState<{ wheel: string; segments: Segment[] } | null>(waitingWheel);
   const [heading, setHeading] = useState("");
   const [prize, setPrize] = useState<Prize | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -89,14 +92,18 @@ export function SpinSheet({ onClose }: { onClose: () => void }) {
   // frame both see phase "idle", but only the first finds this unset.
   const busy = useRef(false);
 
-  // While nothing is turning, show the wheel the next spin will use.
+  // While nothing is turning, show the wheel the next spin will use (or, with
+  // nothing owed, the one the next daily spin will).
   useEffect(() => {
-    if (phase === "idle") setShown(next ? { wheel: next.wheel, segments: next.segments } : null);
-  }, [phase, next]);
+    if (phase === "idle") setShown(waitingWheel);
+  }, [phase, next, preview]);
 
   const label = (s: SpinState | null): string => {
     const n = s?.next;
-    if (!n) return "";
+    if (!n) {
+      const p = s?.preview;
+      return p ? t("spin.source.daily", { tier: t(`spin.tier.${p.wheel as Tier}`) }) : "";
+    }
     if (n.source === "first") return t("spin.source.first");
     if (n.source === "daily") return t("spin.source.daily", { tier: t(`spin.tier.${n.wheel as Tier}`) });
     return t("spin.source.match", { n: s?.owed?.match ?? 1 });
@@ -210,7 +217,7 @@ export function SpinSheet({ onClose }: { onClose: () => void }) {
 
   return (
     <Sheet onClose={onClose} title={t("spin.title")}>
-      {segments && (phase !== "idle" || next) ? (
+      {segments && (phase !== "idle" || next || preview) ? (
         <>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
             <Text style={{ fontFamily: font.semibold, fontSize: 15, color: palette.porcelain }}>{caption}</Text>

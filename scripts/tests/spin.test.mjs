@@ -73,6 +73,7 @@ before(async () => {
   await db.exec('create table app_config(key text primary key, value jsonb not null);');
   await db.exec(await migration('0086_reward_spin.sql'));
   await db.exec(await migration('0087_spin_ext_id_per_user.sql'));
+  await db.exec(await migration('0089_spin_status_preview.sql'));
 });
 after(async () => { await db?.close(); });
 beforeEach(async () => {
@@ -84,12 +85,14 @@ test('the migration seeds the spin block once and never overwrites it', async ()
   await query(`insert into app_config(key, value) values ('default', '{"gems": {"enabled": true}}')`);
   await db.exec(await migration('0086_reward_spin.sql'));
   await db.exec(await migration('0087_spin_ext_id_per_user.sql'));
+  await db.exec(await migration('0089_spin_status_preview.sql'));
   const seeded = (await one(`select value->'spin' s from app_config where key = 'default'`)).s;
   assert.equal(seeded.enabled, false);
   assert.equal(seeded.tableVersion, 1);
   await query(`update app_config set value = jsonb_set(value, '{spin,enabled}', 'true') where key = 'default'`);
   await db.exec(await migration('0086_reward_spin.sql'));
   await db.exec(await migration('0087_spin_ext_id_per_user.sql'));
+  await db.exec(await migration('0089_spin_status_preview.sql'));
   assert.equal((await one(`select value->'spin'->'enabled' e from app_config where key = 'default'`)).e, true);
 });
 
@@ -324,4 +327,23 @@ test('signed-in apps cannot read app_config directly', async () => {
     `select has_table_privilege('authenticated', 'app_config', 'select') a,
             has_table_privilege('anon', 'app_config', 'select') b`);
   assert.deepEqual(r, { a: false, b: false });
+});
+
+// 0089: with nothing owed, status previews the daily wheel the next spin uses,
+// so the sheet can show a wheel instead of only a countdown.
+test('status previews the daily wheel only when nothing is owed', async () => {
+  await enable();
+  await played(A, 1);
+  await bonus(A, '2026-11-21', 2); // 3 today: silver
+  const owed = await status(A);
+  assert.notEqual(owed.next, null);
+  assert.equal(owed.preview, null);
+
+  await claim(A, 'first', rid(1), { roll: 0 });
+  await claim(A, 'daily', rid(2), { roll: 0 });
+  const idle = await status(A);
+  assert.equal(idle.next, null);
+  assert.equal(idle.tier, 'silver');
+  assert.equal(idle.preview.wheel, 'silver');
+  assert.deepEqual(idle.preview.segments, (await one(`select spin_table('silver') t`)).t);
 });

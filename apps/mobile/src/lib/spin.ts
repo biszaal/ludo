@@ -22,6 +22,9 @@ export interface SpinState {
   matchMax?: number;
   tier?: "bronze" | "silver" | "gold";
   next?: { source: SpinSource; wheel: string; segments: Segment[] } | null;
+  /** 0089: with nothing owed, the daily wheel the next spin uses (null while one
+   *  is owed; absent from servers before 0089). Shown, never spun. */
+  preview?: { wheel: string; segments: Segment[] } | null;
   resetsAt?: string;
 }
 
