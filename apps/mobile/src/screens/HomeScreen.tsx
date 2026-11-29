@@ -236,8 +236,8 @@ export function HomeScreen() {
           balance instead of piling four chips against the right. */}
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: space.lg, paddingTop: metrics.headerPad }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-          <CoinsPill onPress={() => setCoinsSheet(true)} />
-          <GemsPill />
+          <CoinsPill placeholder onPress={() => setCoinsSheet(true)} />
+          <GemsPill placeholder />
         </View>
         <ProfileChip />
       </View>
