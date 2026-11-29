@@ -264,6 +264,7 @@ export const en = {
   "referral.noticeInvitee": "+{coins} coins for joining {name}",
   "invite.friendMessageReward": "Add me on Ludo! I’m {name}, my friend code is {code}. Once you’ve played 2 games, we both get coins.\n{url}",
   "results.challenge": "Challenge a friend",
+  "results.bonusWaiting": "Today's daily bonus is waiting on Home",
   "invite.challengeMessage": "I just won at Ludo! Think you can beat me? I’m {name}, my friend code is {code}.\n{url}",
   "invite.challengeMessageReward": "I just won at Ludo! Think you can beat me? I’m {name}, my friend code is {code}. Once you’ve played 2 games, we both get coins.\n{url}",
   "game.boardA11y": "Board — tap a highlighted token to move it",
