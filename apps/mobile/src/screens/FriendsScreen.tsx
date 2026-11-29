@@ -110,7 +110,7 @@ export function FriendsScreen() {
   return (
     <SafeAreaView edges={["top", "left", "right"]} style={{ flex: 1, backgroundColor: palette.tableBlue }}>
       <TableBackground />
-      <ScreenHeader title={t("friends.title")} />
+      <ScreenHeader title={t("friends.title")} back={false} />
 
       <ScrollView contentContainerStyle={{ paddingTop: space.lg, paddingBottom: space.xxl + dockPad, alignItems: "center" }}>
         <ContentColumn style={{ paddingHorizontal: space.xl, gap: space.xl }}>

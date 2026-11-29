@@ -202,7 +202,6 @@ export const ne: Strings = {
   "lobby.away": "टाढा",
   "lobby.filling4": "४ खेलाडीको टेबल भरिँदैछ।",
 
-  "game.resume": "जारी राख्नुहोस्",
   "match.findingPlayers": "खेलाडी खोज्दै… {seated}/4",
   "match.finding": "खेल खोज्दै",
   "match.findingOpponent": "प्रतिद्वन्द्वी खोज्दै…",
@@ -256,7 +255,7 @@ export const ne: Strings = {
   "game.stillSending": "अझै पठाउँदै — पालोको समय सकिन सक्छ",
   "game.autopilot": "बट तपाईंको ठाउँमा खेल्दैछ — आफ्नो अवतार थिचेर फिर्ता लिनुहोस्",
   "game.autopilotShort": "बट तपाईंको ठाउँमा खेल्दैछ — थिचेर फिर्ता लिनुहोस्",
-  "game.paused": "रोकिएको",
+  "game.menu": "मेनु",
   "game.gameMenu": "खेल मेनु",
   "game.leaveGame": "खेल छोड्नुहोस्",
   "game.leaveMatchBody": "खेल छोड्ने? अरूले खेलिरहन्छन्।",

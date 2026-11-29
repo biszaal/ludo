@@ -201,7 +201,6 @@ export const bn: Strings = {
   "lobby.away": "দূরে",
   "lobby.filling4": "৪ জনের টেবিল ভরা হচ্ছে।",
 
-  "game.resume": "চালিয়ে যান",
   "match.findingPlayers": "খেলোয়াড় খোঁজা হচ্ছে… {seated}/4",
   "match.finding": "খেলা খোঁজা হচ্ছে",
   "match.findingOpponent": "প্রতিপক্ষ খোঁজা হচ্ছে…",
@@ -255,7 +254,7 @@ export const bn: Strings = {
   "game.stillSending": "এখনও পাঠানো হচ্ছে — পালার সময় শেষ হয়ে যেতে পারে",
   "game.autopilot": "বট আপনার হয়ে খেলছে — নিজের অবতারে চাপ দিয়ে ফিরিয়ে নিন",
   "game.autopilotShort": "বট আপনার হয়ে খেলছে — চাপ দিয়ে ফিরিয়ে নিন",
-  "game.paused": "থামানো",
+  "game.menu": "মেনু",
   "game.gameMenu": "খেলার মেনু",
   "game.leaveGame": "খেলা ছাড়ুন",
   "game.leaveMatchBody": "খেলা ছাড়বেন? বাকিরা খেলে যাবে।",

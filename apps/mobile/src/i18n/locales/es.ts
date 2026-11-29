@@ -204,7 +204,6 @@ export const es: Strings = {
   "lobby.away": "Ausente",
   "lobby.filling4": "Llenando una mesa de 4 jugadores.",
 
-  "game.resume": "Reanudar",
   "match.findingPlayers": "Buscando jugadores… {seated}/4",
   "match.finding": "Buscando partida",
   "match.findingOpponent": "Buscando rival…",
@@ -258,7 +257,7 @@ export const es: Strings = {
   "game.stillSending": "Todavía enviando — tu turno puede agotarse",
   "game.autopilot": "Un bot juega por ti — toca tu avatar para retomar el control",
   "game.autopilotShort": "Un bot juega por ti — toca para retomar el control",
-  "game.paused": "En pausa",
+  "game.menu": "Menú",
   "game.gameMenu": "Menú del juego",
   "game.leaveGame": "Salir de la partida",
   "game.leaveMatchBody": "¿Salir de la partida? Los demás siguen jugando.",

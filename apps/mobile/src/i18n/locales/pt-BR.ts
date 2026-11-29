@@ -202,7 +202,6 @@ export const ptBR: Strings = {
   "lobby.away": "Ausente",
   "lobby.filling4": "Preenchendo uma mesa de 4 jogadores.",
 
-  "game.resume": "Retomar",
   "match.findingPlayers": "Procurando jogadores… {seated}/4",
   "match.finding": "Procurando partida",
   "match.findingOpponent": "Procurando adversário…",
@@ -256,7 +255,7 @@ export const ptBR: Strings = {
   "game.stillSending": "Ainda enviando — sua vez pode expirar",
   "game.autopilot": "Um bot está jogando por você — toque no seu avatar para retomar",
   "game.autopilotShort": "Um bot está jogando por você — toque para retomar",
-  "game.paused": "Pausado",
+  "game.menu": "Menu",
   "game.gameMenu": "Menu do jogo",
   "game.leaveGame": "Sair da partida",
   "game.leaveMatchBody": "Sair da partida? Os outros continuam jogando.",

@@ -222,7 +222,6 @@ export const en = {
   "lobby.filling4": "Filling a 4-player table.",
 
   // --- Matchmaking ----------------------------------------------------------
-  "game.resume": "Resume",
   "match.findingPlayers": "Finding players… {seated}/4",
   "match.finding": "Finding a match",
   "match.findingOpponent": "Finding an opponent…",
@@ -277,7 +276,7 @@ export const en = {
   "game.stillSending": "Still sending — your turn may time out",
   "game.autopilot": "Bot is playing for you — tap your avatar to take control",
   "game.autopilotShort": "Bot is playing for you — tap to take back control",
-  "game.paused": "Paused",
+  "game.menu": "Menu",
   "game.gameMenu": "Game menu",
   "game.leaveGame": "Leave game",
   "game.leaveMatchBody": "Leave the match? The others keep playing.",
