@@ -238,6 +238,7 @@ export function AccountScreen() {
       <TableBackground />
       <ScreenHeader
         title={t("account.title")}
+        back={false}
         right={
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
             <GemsPill compact />

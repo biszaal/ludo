@@ -7,8 +7,8 @@
 import { ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { TableBackground } from "../components/TableBackground";
+import { ScreenHeader } from "../components/ScreenHeader";
 import { ContentColumn } from "../components/ContentColumn";
-import { Button } from "../components/Button";
 import { useLayout } from "../lib/useLayout";
 import {
   BlitzDiagram,
@@ -22,7 +22,6 @@ import {
 } from "../components/HowToPlayDiagrams";
 import { resolveBoardTheme } from "../render/boardThemes";
 import { useT } from "../i18n";
-import { useNav } from "../store/navStore";
 import { useSettings } from "../store/settingsStore";
 import { font, palette, radius, space } from "../theme";
 
@@ -48,7 +47,6 @@ export function HowToPlayScreen() {
   const { width } = useWindowDimensions();
   const { maxWidth } = useLayout();
   const theme = resolveBoardTheme(useSettings((s) => s.boardThemeId));
-  const pop = useNav((s) => s.pop);
   const t = useT();
   // Diagrams size to the (capped) column, not the full iPad width.
   const diagramWidth = Math.min(width, maxWidth ?? width) - space.xl * 2 - space.lg * 2;
@@ -56,10 +54,7 @@ export function HowToPlayScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: palette.tableBlue }}>
       <TableBackground />
-      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: space.xl, paddingTop: space.sm }}>
-        <Text style={{ fontFamily: font.display, fontSize: 22, color: palette.porcelain }}>{t("rules.title")}</Text>
-        <Button label={t("common.back")} onPress={pop} variant="ghost" />
-      </View>
+      <ScreenHeader title={t("rules.title")} />
 
       <ScrollView contentContainerStyle={{ paddingTop: space.lg, paddingBottom: space.xxl, alignItems: "center" }}>
         <ContentColumn style={{ paddingHorizontal: space.xl, gap: space.lg }}>

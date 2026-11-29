@@ -25,6 +25,7 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as Clipboard from "expo-clipboard";
 import { TableBackground } from "../components/TableBackground";
+import { ScreenHeader } from "../components/ScreenHeader";
 import { Button } from "../components/Button";
 import { Surface3D } from "../components/Surface3D";
 import { AvatarGlyph } from "../components/Avatar";
@@ -33,7 +34,6 @@ import { SkeletonBlock, SkeletonGroup, SkeletonLine } from "../components/Skelet
 import { useLoadPhase } from "../lib/useLoadPhase";
 import { useFriends } from "../store/friendsStore";
 import { useProfile } from "../store/profileStore";
-import { useNav } from "../store/navStore";
 import { lookupFriendCode, searchPlayerByName, type LookupReferral, type Profile } from "../net/api";
 import { friendShareMessage } from "../lib/referrals";
 import { useReferrals } from "../store/referralStore";
@@ -50,7 +50,6 @@ const CODE_SHAPE = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/;
 
 export function AddFriendScreen() {
   const t = useT();
-  const pop = useNav((s) => s.pop);
   const myCode = useFriends((s) => s.myCode);
   const recentPlayers = useFriends((s) => s.recentPlayers);
   const recentLoaded = useFriends((s) => s.recentLoaded);
@@ -157,10 +156,7 @@ export function AddFriendScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: palette.tableBlue }}>
       <TableBackground />
-      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: space.xl, paddingTop: space.sm }}>
-        <Text style={{ fontFamily: font.display, fontSize: 22, color: palette.porcelain }}>{t("friends.addFriend")}</Text>
-        <Button label={t("common.back")} onPress={pop} variant="ghost" />
-      </View>
+      <ScreenHeader title={t("friends.addFriend")} />
 
       {/* Keyboard-aware because Android stopped resizing the window for the
           IME (see Sheet.tsx): a plain ScrollView never learned the keyboard was
