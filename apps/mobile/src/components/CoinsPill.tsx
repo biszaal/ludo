@@ -24,7 +24,7 @@ export function CoinsPill({
 }) {
   const balance = useWallet((s) => s.balance);
   const bonusClaimable = useWallet((s) => s.bonusClaimable);
-  if (balance === null) return placeholder ? <PillPlaceholder compact={compact} width={compact ? 64 : 76} /> : null;
+  if (balance === null) return placeholder ? <PillPlaceholder compact={compact} width={compact ? 64 : 88} /> : null;
 
   const body = (pressed: boolean) => (
     <View

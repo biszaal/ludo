@@ -30,7 +30,7 @@ export function GemsPill({
 }) {
   const gems = useWallet((s) => s.gems);
   const setTab = useCosmeticsUI((s) => s.setTab);
-  if (gems === null) return placeholder ? <PillPlaceholder compact={compact} width={compact ? 56 : 66} /> : null;
+  if (gems === null) return placeholder ? <PillPlaceholder compact={compact} width={compact ? 56 : 88} /> : null;
 
   const press =
     onPress ??
