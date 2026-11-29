@@ -11,10 +11,20 @@ import { font, palette, radius, space } from "../theme";
 
 /** Pass `onPress` to make the pill a doorway to the Get Coins sheet. A dot
  *  marks an unclaimed daily bonus so the balance itself is the entry point. */
-export function CoinsPill({ compact = false, onPress }: { compact?: boolean; onPress?: () => void }) {
+export function CoinsPill({
+  compact = false,
+  onPress,
+  placeholder = false,
+}: {
+  compact?: boolean;
+  onPress?: () => void;
+  /** Hold the pill's footprint (flat, no number) until the first balance lands,
+   *  so a header that mounts before the wallet read does not jump. */
+  placeholder?: boolean;
+}) {
   const balance = useWallet((s) => s.balance);
   const bonusClaimable = useWallet((s) => s.bonusClaimable);
-  if (balance === null) return null;
+  if (balance === null) return placeholder ? <PillPlaceholder compact={compact} width={compact ? 64 : 76} /> : null;
 
   const body = (pressed: boolean) => (
     <View
@@ -62,6 +72,23 @@ export function CoinsPill({ compact = false, onPress }: { compact?: boolean; onP
     >
       {({ pressed }) => body(pressed)}
     </Pressable>
+  );
+}
+
+/** The pill's shape with no number in it, for the first frames before a balance exists. */
+export function PillPlaceholder({ compact, width }: { compact: boolean; width: number }) {
+  return (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{
+        width,
+        height: compact ? 26 : 32,
+        borderRadius: radius.pill,
+        backgroundColor: palette.liftedSlate,
+        opacity: 0.5,
+      }}
+    />
   );
 }
 

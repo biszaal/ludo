@@ -11,16 +11,26 @@
 
 import { Pressable, Text, View } from "react-native";
 import { GemGlyph } from "./GemGlyph";
+import { PillPlaceholder } from "./CoinsPill";
 import { useWallet } from "../store/walletStore";
 import { useCosmeticsUI } from "../store/cosmeticsUI";
 import { goToTab } from "./TabDock";
 import { formatCompact } from "../lib/format";
 import { font, palette, radius, space } from "../theme";
 
-export function GemsPill({ compact = false, onPress }: { compact?: boolean; onPress?: () => void }) {
+export function GemsPill({
+  compact = false,
+  onPress,
+  placeholder = false,
+}: {
+  compact?: boolean;
+  onPress?: () => void;
+  /** Hold the pill's footprint until the first balance lands (see CoinsPill). */
+  placeholder?: boolean;
+}) {
   const gems = useWallet((s) => s.gems);
   const setTab = useCosmeticsUI((s) => s.setTab);
-  if (gems === null) return null;
+  if (gems === null) return placeholder ? <PillPlaceholder compact={compact} width={compact ? 56 : 66} /> : null;
 
   const press =
     onPress ??
