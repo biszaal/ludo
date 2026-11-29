@@ -161,6 +161,8 @@ export function HomeScreen() {
 
   const streakDay = useWallet((s) => s.streakDay);
   const bonusClaimable = useWallet((s) => s.bonusClaimable);
+  // Unread wallet: the chest shows a placeholder line, not its defaults.
+  const walletLoading = useWallet((s) => s.balance === null);
 
   const { insets, height: windowH, scale } = useLayout();
   const s = (n: number) => Math.round(n * scale);
@@ -262,6 +264,7 @@ export function HomeScreen() {
               nextBonus={nextDailyBonus(streakDay, economy)}
               height={metrics.chest}
               fill
+              loading={walletLoading}
             />
             {spinShown ? (
               <SpinTile state={spinState} onPress={() => setSpinSheet(true)} height={metrics.chest} />
@@ -276,6 +279,7 @@ export function HomeScreen() {
             streakDay={streakDay}
             nextBonus={nextDailyBonus(streakDay, economy)}
             height={metrics.chest}
+            loading={walletLoading}
           />
         )}
 

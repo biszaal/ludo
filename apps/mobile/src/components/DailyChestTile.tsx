@@ -22,9 +22,13 @@ interface DailyChestTileProps {
   height?: number;
   /** Take an equal share of its row (beside the spin tile) instead of its natural width. */
   fill?: boolean;
+  /** The wallet has not been read yet: show a flat bar where the streak line
+   *  goes. Without it the tile's defaults (day 0, not claimable) read as
+   *  "Back tomorrow" for the first second or two, even on a claimable day. */
+  loading?: boolean;
 }
 
-export function DailyChestTile({ onPress, claimable, streakDay, nextBonus, height = 48, fill = false }: DailyChestTileProps) {
+export function DailyChestTile({ onPress, claimable, streakDay, nextBonus, height = 48, fill = false, loading = false }: DailyChestTileProps) {
   const t = useT();
   // The chest keeps its share of the pill as the pill resizes; the two text
   // lines are already at their floor, so only the glyph moves.
@@ -32,7 +36,9 @@ export function DailyChestTile({ onPress, claimable, streakDay, nextBonus, heigh
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={claimable ? `Daily bonus ready, ${nextBonus} coins` : `Daily bonus, day ${streakDay}`}
+      accessibilityLabel={
+        loading ? t("home.dailyBonus") : claimable ? `Daily bonus ready, ${nextBonus} coins` : `Daily bonus, day ${streakDay}`
+      }
       onPress={onPress}
       style={fill ? { flex: 1, minWidth: 0 } : { alignSelf: "flex-start" }}
     >
@@ -51,7 +57,9 @@ export function DailyChestTile({ onPress, claimable, streakDay, nextBonus, heigh
           <ChestGlyph size={glyph} open={claimable} color={claimable ? "#C8951B" : palette.mutedSteel} />
           <View style={{ gap: 1 }}>
             <Text style={{ fontFamily: font.semibold, fontSize: 12, color: palette.porcelain }}>{t("home.dailyBonus")}</Text>
-            {claimable ? (
+            {loading ? (
+              <View style={{ width: 52, height: 8, marginVertical: 3, borderRadius: 4, backgroundColor: palette.liftedSlate, opacity: 0.6 }} />
+            ) : claimable ? (
               <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
                 <CoinGlyph size={10} />
                 <Text style={{ fontFamily: font.mono, fontSize: 11, color: "#F5C542" }}>+{nextBonus}</Text>
