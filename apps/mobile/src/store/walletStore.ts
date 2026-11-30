@@ -55,6 +55,8 @@ interface WalletStore {
   bonusClaimable: boolean;
   /** Sitting at zero with a pity grant available. */
   pityAvailable: boolean;
+  /** Double Daily Bonus weekend (0091), from the last wallet read; null = no event. */
+  doubleDaily: api.DoubleDailyStatus | null;
   refreshing: boolean;
   refresh: () => Promise<void>;
   reset: () => void;
@@ -88,6 +90,7 @@ export const useWallet = create<WalletStore>((set, get) => ({
   streakDay: 0,
   bonusClaimable: false,
   pityAvailable: false,
+  doubleDaily: null,
   refreshing: false,
   gemPurchaseStatus: "idle",
 
@@ -96,7 +99,7 @@ export const useWallet = create<WalletStore>((set, get) => ({
     writeGen++;
     inFlight = null;
     set({ balance: null, gems: null, purchasedBalance: 0, streakDay: 0,
-      bonusClaimable: false, pityAvailable: false, refreshing: false, gemPurchaseStatus: "idle" });
+      bonusClaimable: false, pityAvailable: false, doubleDaily: null, refreshing: false, gemPurchaseStatus: "idle" });
   },
 
   reconcilePurchases: async () => {
@@ -140,6 +143,7 @@ export const useWallet = create<WalletStore>((set, get) => ({
           streakDay: s.streakDay,
           bonusClaimable: s.bonusClaimable,
           pityAvailable: s.pityAvailable,
+          doubleDaily: s.doubleDaily ?? null,
         });
       } catch {
         // Offline or signed out — keep whatever we last knew; cosmetic only.
@@ -171,8 +175,11 @@ export const useWallet = create<WalletStore>((set, get) => ({
       ...(typeof res.gems === "number" ? { gems: res.gems } : null),
       streakDay: res.streakDay,
       bonusClaimable: false,
+      // A doubled claim flips the weekend banner to "you got 2x today" at once.
+      ...((res.doubled ?? 0) > 0 && get().doubleDaily ? { doubleDaily: { ...get().doubleDaily!, doubledToday: true } } : null),
     });
-    return res.claimed;
+    // The doubled half is coins the player just got too: the sheet's "+X" counts it.
+    return res.claimed + (res.doubled ?? 0);
   },
 
   claimPity: async () => {

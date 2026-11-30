@@ -547,6 +547,20 @@ export interface WalletState {
   bonusClaimable: boolean;
   /** A once-a-day grant is available because the balance is at zero. */
   pityAvailable: boolean;
+  /** Double Daily Bonus weekend (0091). Absent on older servers or when the
+   *  read failed: treat as no event. */
+  doubleDaily?: DoubleDailyStatus;
+}
+
+export interface DoubleDailyStatus {
+  /** Enabled and inside the event's window, by the server's clock. */
+  inWindow: boolean;
+  /** In the window and the extra-coin budget isn't spent. */
+  active: boolean;
+  /** This player's claim today was doubled. */
+  doubledToday: boolean;
+  /** Today is the event's last claim day. */
+  lastDay: boolean;
 }
 
 /** Balance, streak and what's claimable — one round trip for the wallet UI. */
@@ -565,6 +579,8 @@ export interface DailyBonusResult {
   claimed: number;
   /** Gems paid by the streak finale; 0 on every other day. */
   gemsClaimed?: number;
+  /** Extra coins from the Double Daily Bonus weekend (0091), already in `balance`. */
+  doubled?: number;
 }
 
 export async function claimDailyBonus(): Promise<DailyBonusResult> {
