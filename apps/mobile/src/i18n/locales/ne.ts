@@ -453,6 +453,7 @@ export const ne: Strings = {
 
   "notify.bonusTitle": "तपाईंको दैनिक सन्दुक तयार छ",
   "notify.bonusBody": "तपाईंका निःशुल्क सिक्का पर्खिरहेका छन्। लिन थिच्नुहोस्।",
+  "notify.bonusBodySpin": "तपाईंका निःशुल्क सिक्का र एउटा निःशुल्क स्पिन पर्खिरहेका छन्। लिन थिच्नुहोस्।",
   "notify.promptTitle": "सम्झाइदिऊँ?",
   "notify.promptBody": "तपाईंको दैनिक सन्दुक तयार हुँदा हामी भन्छौँ।",
   "notify.promptYes": "सम्झाइदिनुहोस्",

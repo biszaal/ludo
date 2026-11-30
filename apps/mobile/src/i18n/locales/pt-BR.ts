@@ -453,6 +453,7 @@ export const ptBR: Strings = {
 
   "notify.bonusTitle": "Seu baú diário está pronto",
   "notify.bonusBody": "Suas moedas grátis estão esperando. Toque para resgatar.",
+  "notify.bonusBodySpin": "Suas moedas grátis e um giro grátis estão esperando. Toque para resgatar.",
   "notify.promptTitle": "Quer um lembrete?",
   "notify.promptBody": "Avisamos quando seu baú diário estiver pronto.",
   "notify.promptYes": "Me avise",

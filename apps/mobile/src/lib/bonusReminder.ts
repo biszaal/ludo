@@ -27,6 +27,7 @@ import { useSettings } from "../store/settingsStore";
 import { useWallet } from "../store/walletStore";
 import { useDailyBonus } from "../store/dailyBonusStore";
 import { useStats } from "../store/statsStore";
+import { useSpin } from "../store/spinStore";
 import { PushPrompt } from "./pushPrompt";
 import { CHEST_REMINDER_ID, ChestReminder } from "./bonusSchedule";
 import { t } from "../i18n";
@@ -38,10 +39,12 @@ import { t } from "../i18n";
 const CHANNEL_ID = "daily-bonus";
 
 /** Copy that says what is waiting, and leans on the streak when there is one
- *  to lose. Day 1 has nothing at stake yet, so it doesn't pretend otherwise. */
+ *  to lose. Day 1 has nothing at stake yet, so it doesn't pretend otherwise;
+ *  it names the daily spin instead when spin is on, since that resets at the
+ *  same UTC midnight as the chest (growth plan a3: one reminder, not two). */
 function body(streakDay: number): string {
   if (streakDay >= 2) return `Day ${streakDay + 1} of your streak is waiting. Miss a day and it starts over.`;
-  return t("notify.bonusBody");
+  return useSpin.getState().state?.enabled ? t("notify.bonusBodySpin") : t("notify.bonusBody");
 }
 
 function lastPlayed(): Date | null {
@@ -150,13 +153,16 @@ export function initBonusReminder(): () => void {
   apply(useWallet.getState());
   const stopWallet = useWallet.subscribe(apply);
 
-  // A win is "played" too: a new player's first reminder lands a day after
-  // their first win. Armed only once the stats store has rehydrated, so the
-  // empty -> persisted jump on launch is not mistaken for a win.
+  // A finished game is "played" too, won or lost: a new player's first
+  // reminder lands a day after their first game (most lose it, and a
+  // win-only trigger left them with no reminder at all). Pass-and-play has no
+  // local seat and doesn't count. Armed only once the stats store has
+  // rehydrated, so the empty -> persisted jump on launch is not mistaken for
+  // a game.
   let stopStats: () => void = () => {};
   const arm = () => {
     stopStats = useStats.subscribe((st, prev) => {
-      if (PushPrompt.countWins(st.totals) > PushPrompt.countWins(prev.totals)) {
+      if (PushPrompt.countPlayed(st.totals) > PushPrompt.countPlayed(prev.totals)) {
         useDailyBonus.getState().notePlayed(Date.now());
         apply(useWallet.getState());
       }
