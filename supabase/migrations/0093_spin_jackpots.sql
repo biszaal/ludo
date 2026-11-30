@@ -17,20 +17,59 @@
 -- The odds list in the app shows the new segments; the server sends the
 -- tables, so nothing else in the app has to change for them to appear.
 --
+-- SHIPS OFF: spin.jackpotsEnabled is seeded false, and spin_table() leaves
+-- jackpot segments out until it is true, so applying this changes nothing a
+-- player can see or win (the normal prizes' odds are identical at x10).
+-- Turning jackpots on is setting spin.jackpotsEnabled = true; off again is
+-- the kill switch. (Approved order: after the referral promo.)
+--
 -- Only applied to a live config still on table version 1, so a hand-edited
 -- table is never overwritten.
 --
--- ROLLBACK: set spin.tables back to the version-1 tables in
--- spin_default_config() (0086) and spin.tableVersion = 1.
+-- ROLLBACK: spin.jackpotsEnabled = false. To undo the tables too, set
+-- spin.tables back to the version-1 tables in spin_default_config() (0086)
+-- and spin.tableVersion = 1.
 
 update public.app_config
-   set value = jsonb_set(jsonb_set(jsonb_set(value,
+   set value = jsonb_set(jsonb_set(jsonb_set(jsonb_set(value,
+         '{spin,jackpotsEnabled}', 'false'::jsonb),
          '{spin,tables}', (value->'spin'->'tables') || '{"bronze": [{"coins": 25, "w": 2800}, {"coins": 50, "w": 3000}, {"coins": 75, "w": 1500}, {"coins": 100, "w": 1200}, {"coins": 150, "w": 700}, {"gems": 2, "w": 500}, {"coins": 250, "w": 250}, {"coins": 500, "w": 40}, {"coins": 1000, "w": 10}, {"coins": 10000, "w": 2, "jackpot": true}], "silver": [{"coins": 50, "w": 3000}, {"coins": 75, "w": 2200}, {"coins": 100, "w": 1800}, {"coins": 150, "w": 1200}, {"gems": 2, "w": 800}, {"coins": 250, "w": 700}, {"coins": 500, "w": 250}, {"coins": 1000, "w": 50}, {"coins": 10000, "w": 5, "jackpot": true}, {"gems": 100, "w": 5, "jackpot": true}], "gold": [{"coins": 100, "w": 3000}, {"coins": 150, "w": 2500}, {"coins": 200, "w": 1800}, {"gems": 5, "w": 1200}, {"coins": 300, "w": 1000}, {"coins": 500, "w": 400}, {"coins": 1000, "w": 100}, {"coins": 10000, "w": 10, "jackpot": true}, {"gems": 100, "w": 5, "jackpot": true}]}'::jsonb),
          '{spin,tableVersion}', '2'::jsonb),
          '{spin,jackpotBudget}', '{"coins": 50000, "gems": 500}'::jsonb)
  where key = 'default'
    and jsonb_typeof(value->'spin') = 'object'
    and coalesce((value->'spin'->>'tableVersion')::int, 1) = 1;
+
+-- spin_table: 0086's body, plus the jackpot switch.
+create or replace function public.spin_table(p_wheel text)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  with g as (
+    select coalesce(value->'gems'->'enabled' = 'true'::jsonb, false) as gems_on,
+           case when jsonb_typeof(value->'gems'->'exchangeRate') = 'number'
+                 and (value->'gems'->>'exchangeRate')::numeric > 0
+                then (value->'gems'->>'exchangeRate')::numeric::int else 10 end as rate
+      from (select coalesce((select value from app_config where key = 'default'), '{}'::jsonb) as value) v
+  )
+  select coalesce(jsonb_agg(
+           case when seg ? 'gems' and not g.gems_on
+                then jsonb_build_object('coins', (seg->>'gems')::int * g.rate, 'w', (seg->>'w')::int)
+                else seg end
+           order by ord), '[]'::jsonb)
+    from g,
+         jsonb_array_elements(
+           case when jsonb_typeof(public.spin_config()->'tables'->p_wheel) = 'array'
+                then public.spin_config()->'tables'->p_wheel else '[]'::jsonb end
+         ) with ordinality as t(seg, ord)
+   -- 0093: jackpot segments exist only while spin.jackpotsEnabled is true.
+   -- Off, the wheel is exactly the old one (weights x10, same odds).
+   where coalesce(seg->>'jackpot', 'false') <> 'true'
+      or (public.spin_config()->>'jackpotsEnabled') = 'true'
+$$;
 
 -- spin_claim: 0087's body, plus the marked jackpot parts.
 create or replace function public.spin_claim(
@@ -208,3 +247,5 @@ $$;
 
 revoke all on function public.spin_claim(uuid, text, uuid, timestamptz, int) from public, anon, authenticated;
 grant execute on function public.spin_claim(uuid, text, uuid, timestamptz, int) to service_role;
+revoke all on function public.spin_table(text) from public, anon, authenticated;
+grant execute on function public.spin_table(text) to service_role;

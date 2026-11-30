@@ -360,7 +360,13 @@ test('the migration moves a version-1 table to version 2 with jackpots, once, ke
   const spin = (await one(`select value->'spin' s from app_config where key = 'default'`)).s;
   assert.equal(spin.enabled, true);
   assert.equal(spin.tableVersion, 2);
+  assert.equal(spin.jackpotsEnabled, false, 'ships off');
   assert.deepEqual(spin.jackpotBudget, { coins: 50000, gems: 500 });
+  // Off, the wheels players see have no jackpot segments.
+  for (const wheel of ['bronze', 'silver', 'gold']) {
+    const segs = (await one(`select spin_table($1) t`, [wheel])).t;
+    assert.equal(segs.some((x) => x.jackpot), false, wheel);
+  }
   assert.deepEqual(spin.tables.silver.filter((x) => x.jackpot), [{ coins: 10000, w: 5, jackpot: true }, { gems: 100, w: 5, jackpot: true }]);
   // Every normal prize keeps its odds: weights x10, totals 10,000 before the jackpots.
   assert.equal(spin.tables.gold.filter((x) => !x.jackpot).reduce((t, x) => t + x.w, 0), 10000);
@@ -374,7 +380,7 @@ function spin_default_firstGame() {
 }
 
 test('a jackpot pays in full past the daily coin cap', async () => {
-  await enable({ tables: { ...(await one('select spin_default_config()->\'tables\' t')).t, bronze: JACKPOT_BRONZE }, jackpotBudget: { coins: 50000, gems: 500 }, dailyCoinCap: 100 });
+  await enable({ tables: { ...(await one('select spin_default_config()->\'tables\' t')).t, bronze: JACKPOT_BRONZE }, jackpotBudget: { coins: 50000, gems: 500 }, dailyCoinCap: 100, jackpotsEnabled: true });
   const r = await claim(A, 'daily', rid(1), { roll: 15 });
   assert.equal(r.ok, true);
   assert.deepEqual(r.prize, { coins: 10000 });
@@ -382,13 +388,24 @@ test('a jackpot pays in full past the daily coin cap', async () => {
 });
 
 test('once the jackpot budget is spent, a drawn jackpot pays the largest normal prize', async () => {
-  await enable({ tables: { ...(await one('select spin_default_config()->\'tables\' t')).t, bronze: JACKPOT_BRONZE }, jackpotBudget: { coins: 5000, gems: 0 } });
+  await enable({ tables: { ...(await one('select spin_default_config()->\'tables\' t')).t, bronze: JACKPOT_BRONZE }, jackpotBudget: { coins: 5000, gems: 0 }, jackpotsEnabled: true });
   const r = await claim(A, 'daily', rid(1), { roll: 15 });
   assert.deepEqual([r.prize, r.segment], [{ coins: 500 }, 1]);
 });
 
 test('the daily cap never swaps a jackpot in', async () => {
-  await enable({ tables: { ...(await one('select spin_default_config()->\'tables\' t')).t, bronze: [{ coins: 400, w: 10 }, { coins: 10000, w: 1, jackpot: true }] }, jackpotBudget: { coins: 50000, gems: 500 }, dailyCoinCap: 100 });
+  await enable({ tables: { ...(await one('select spin_default_config()->\'tables\' t')).t, bronze: [{ coins: 400, w: 10 }, { coins: 10000, w: 1, jackpot: true }] }, jackpotBudget: { coins: 50000, gems: 500 }, dailyCoinCap: 100, jackpotsEnabled: true });
   const r = await claim(A, 'daily', rid(1), { roll: 0 });
   assert.deepEqual(r.prize, { coins: 400 }, 'nothing normal fits under the cap: the smallest normal prize, never the jackpot');
+});
+
+test('with jackpots off, a jackpot segment is never on the wheel or drawn', async () => {
+  await enable({ tables: { ...(await one('select spin_default_config()->\'tables\' t')).t, bronze: JACKPOT_BRONZE }, jackpotBudget: { coins: 50000, gems: 500 } });
+  const segs = (await one(`select spin_table('bronze') t`)).t;
+  assert.deepEqual(segs, [{ coins: 50, w: 10 }, { coins: 500, w: 5 }]);
+  for (let roll = 0; roll < 16; roll++) {
+    const r = await claim(A, 'daily', rid(100 + roll), { roll });
+    if (r.ok) assert.notEqual(r.prize.coins, 10000);
+    await db.exec('truncate spin_log, wallet_txns, gem_txns;');
+  }
 });
