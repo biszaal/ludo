@@ -612,6 +612,7 @@ export const en = {
   "spin.tileLockedTitle": "Bonus spin",
   "spin.tileLockedSub": "Finish an online game",
   "intro.skip": "Skip",
+  "intro.haveCode": "Got a room code?",
   "intro.next": "Next",
   "intro.rollTitle": "Roll a 6 to start",
   "intro.rollBody": "A six brings a pawn out of your yard. Race all four pawns home first to win.",

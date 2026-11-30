@@ -580,6 +580,7 @@ export const es: Strings = {
   "spin.tileLockedTitle": "Giro extra",
   "spin.tileLockedSub": "Termina una partida en línea",
   "intro.skip": "Omitir",
+  "intro.haveCode": "¿Tienes un código de sala?",
   "intro.next": "Siguiente",
   "intro.rollTitle": "Saca un 6 para empezar",
   "intro.rollBody": "Un seis saca una ficha de tu casa. Lleva tus cuatro fichas a la meta antes que nadie para ganar.",

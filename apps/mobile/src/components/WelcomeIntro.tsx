@@ -47,9 +47,12 @@ interface WelcomeIntroProps {
   entry: number;
   onPick: (choice: IntroChoice) => void;
   onSkip: () => void;
+  /** A friend sent a room code (iPhone has no install referrer to carry it):
+   *  leave the intro for the room sheet, where the code goes in. */
+  onHaveCode?: () => void;
 }
 
-export function WelcomeIntro({ entry, onPick, onSkip }: WelcomeIntroProps) {
+export function WelcomeIntro({ entry, onPick, onSkip, onHaveCode }: WelcomeIntroProps) {
   const t = useT();
   const theme = resolveBoardTheme(useSettings((s) => s.boardThemeId));
   const { width } = useWindowDimensions();
@@ -149,6 +152,18 @@ export function WelcomeIntro({ entry, onPick, onSkip }: WelcomeIntroProps) {
               </Animated.View>
             )}
           </View>
+          {onHaveCode ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={onHaveCode}
+              hitSlop={8}
+              style={{ alignSelf: "center", paddingVertical: space.md }}
+            >
+              <Text style={{ fontFamily: font.semibold, fontSize: 15, color: palette.porcelain, textDecorationLine: "underline" }}>
+                {t("intro.haveCode")}
+              </Text>
+            </Pressable>
+          ) : null}
         </ContentColumn>
       </SafeAreaView>
     </View>

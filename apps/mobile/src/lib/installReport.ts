@@ -12,7 +12,8 @@ import { AppState, Platform } from "react-native";
 import * as Application from "expo-application";
 import * as SecureStore from "expo-secure-store";
 import { kvStorage } from "./storage";
-import { reportInstallOnce } from "./installSource";
+import { joinInstallRoomOnce, reportInstallOnce } from "./installSource";
+import { joinInvitedRoom } from "./invite";
 import { deviceIdFor, randomId, reportDeviceOnce } from "./deviceId";
 import { ensureSignedIn, reportDevice, reportInstallSource } from "../net/api";
 import { useReferrals } from "../store/referralStore";
@@ -45,6 +46,13 @@ async function run(): Promise<void> {
       store,
     });
     const userId = await ensureSignedIn();
+    // A friend's room link that brought this install: straight into the room.
+    void joinInstallRoomOnce({
+      platform: Platform.OS,
+      readReferrer: () => Application.getInstallReferrerAsync(),
+      join: joinInvitedRoom,
+      store,
+    });
     await reportDeviceOnce(userId, {
       deviceId: () =>
         deviceIdFor(Platform.OS, {

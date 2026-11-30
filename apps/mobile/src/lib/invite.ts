@@ -111,13 +111,17 @@ function handleUrl(url: string | null): void {
   if (friend) return handleFriendLink(friend);
   const code = codeFromUrl(url);
   if (!code) return;
+  void joinInvitedRoom(code);
+}
+
+/** Join the room an invite named: from a link, or from the install referrer on
+ *  a first launch. Never yanks someone out of a live room/game they're in. */
+export async function joinInvitedRoom(code: string): Promise<void> {
   const online = useOnlineStore.getState();
-  // Never yank someone out of a live room/game they're already in.
   if (online.status !== "idle" && online.status !== "error") return;
-  void online.join(code).then(() => {
-    const state = useOnlineStore.getState();
-    if (state.status === "lobby" || state.status === "active") trackProductEvent("invite_joined");
-  });
+  await online.join(code);
+  const state = useOnlineStore.getState();
+  if (state.status === "lobby" || state.status === "active") trackProductEvent("invite_joined");
 }
 
 /** Join rooms from invite links (cold start + while running). Call once from App. */

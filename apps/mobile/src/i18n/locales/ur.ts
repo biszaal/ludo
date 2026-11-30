@@ -581,6 +581,7 @@ export const ur: Strings = {
   "spin.tileLockedTitle": "بونس اسپن",
   "spin.tileLockedSub": "ایک آن لائن کھیل مکمل کریں",
   "intro.skip": "چھوڑیں",
+  "intro.haveCode": "کمرے کا کوڈ ہے؟",
   "intro.next": "آگے",
   "intro.rollTitle": "شروع کرنے کے لیے چھکا لائیں",
   "intro.rollBody": "چھکا آنے پر گوٹی گھر سے باہر نکلتی ہے۔ چاروں گوٹیاں سب سے پہلے گھر پہنچائیں اور جیتیں۔",
