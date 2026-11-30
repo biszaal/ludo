@@ -244,6 +244,7 @@ export const bn: Strings = {
   "referral.noticeInvitee": "{name}-এর সাথে যোগ দেওয়ায় +{coins} কয়েন",
   "invite.friendMessageReward": "লুডুতে আমাকে বন্ধু হিসেবে যোগ করুন! আমি {name}, আমার ফ্রেন্ড কোড {code}। আপনি ২টি গেম খেললেই আমরা দুজনেই কয়েন পাব।\n{url}",
   "results.challenge": "বন্ধুকে চ্যালেঞ্জ করুন",
+  "results.bonusWaiting": "আজকের দৈনিক বোনাস হোমে আপনার অপেক্ষায়",
   "invite.challengeMessage": "আমি এইমাত্র লুডুতে জিতলাম! আমাকে হারাতে পারবেন? আমি {name}, আমার ফ্রেন্ড কোড {code}।\n{url}",
   "invite.challengeMessageReward": "আমি এইমাত্র লুডুতে জিতলাম! আমাকে হারাতে পারবেন? আমি {name}, আমার ফ্রেন্ড কোড {code}। আপনি ২টি গেম খেললেই আমরা দুজনেই কয়েন পাব।\n{url}",
   "game.boardA11y": "বোর্ড — চালতে জ্বলজ্বলে গুটিতে চাপ দিন",

@@ -245,6 +245,7 @@ export const ptBR: Strings = {
   "referral.noticeInvitee": "+{coins} moedas por entrar com {name}",
   "invite.friendMessageReward": "Me adicione como amigo no Ludo! Sou {name} e meu código de amigo é {code}. Quando você jogar 2 partidas, nós dois ganhamos moedas.\n{url}",
   "results.challenge": "Desafie um amigo",
+  "results.bonusWaiting": "Seu bônus diário de hoje está esperando no Início",
   "invite.challengeMessage": "Acabei de ganhar no Ludo! Acha que consegue me vencer? Sou {name} e meu código de amigo é {code}.\n{url}",
   "invite.challengeMessageReward": "Acabei de ganhar no Ludo! Acha que consegue me vencer? Sou {name} e meu código de amigo é {code}. Quando você jogar 2 partidas, nós dois ganhamos moedas.\n{url}",
   "game.boardA11y": "Tabuleiro — toque num peão destacado para movê-lo",

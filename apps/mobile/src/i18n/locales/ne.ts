@@ -245,6 +245,7 @@ export const ne: Strings = {
   "referral.noticeInvitee": "{name} सँग जोडिएकोमा +{coins} सिक्का",
   "invite.friendMessageReward": "लुडोमा मलाई साथी थप्नुहोस्! म {name} हुँ, मेरो साथी कोड {code} हो। तपाईंले २ खेल खेलेपछि हामी दुवैले सिक्का पाउँछौँ।\n{url}",
   "results.challenge": "साथीलाई चुनौती दिनुहोस्",
+  "results.bonusWaiting": "आजको दैनिक बोनस गृहमा तपाईंलाई पर्खिरहेको छ",
   "invite.challengeMessage": "मैले भर्खर लुडो जितेँ! मलाई हराउन सक्नुहुन्छ? म {name} हुँ, मेरो साथी कोड {code} हो।\n{url}",
   "invite.challengeMessageReward": "मैले भर्खर लुडो जितेँ! मलाई हराउन सक्नुहुन्छ? म {name} हुँ, मेरो साथी कोड {code} हो। तपाईंले २ खेल खेलेपछि हामी दुवैले सिक्का पाउँछौँ।\n{url}",
   "game.boardA11y": "बोर्ड — चल्न चम्किएको गोटी थिच्नुहोस्",

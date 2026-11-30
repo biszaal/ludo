@@ -27,6 +27,7 @@ import { Button } from "./Button";
 import { Confetti } from "./Confetti";
 import { AvatarGlyph } from "./Avatar";
 import { AddFriendButton } from "./AddFriendButton";
+import { ComeBackTomorrow } from "./ComeBackTomorrow";
 import { Surface3D } from "./Surface3D";
 import { computeStandings, ordinal, tokensToWin } from "../lib/standings";
 import { eligibleSeats, type Proposal } from "../lib/rematch";
@@ -255,6 +256,9 @@ export function ResultsOverlay({ state, nameFor, avatarFor, countryFor, onRematc
             variant={rematch || onRematch ? "ghost" : "fill"}
           />
         ) : null}
+        {/* Below the actions that matter now, above the way out: the reason to
+            open the app tomorrow. Not while watching the rest of a live match. */}
+        {!live ? <ComeBackTomorrow /> : null}
         <Button label="Home" onPress={onHome} variant="ghost" />
         {footnote ? (
           <Text style={{ fontFamily: font.regular, fontSize: 13, color: palette.mutedSteel, textAlign: "center" }}>{footnote}</Text>

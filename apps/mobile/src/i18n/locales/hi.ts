@@ -249,6 +249,7 @@ export const hi: Strings = {
   "referral.noticeInvitee": "{name} से जुड़ने पर +{coins} सिक्के",
   "invite.friendMessageReward": "लूडो पर मुझे दोस्त के रूप में जोड़ें! मैं {name} हूँ, मेरा फ़्रेंड कोड {code} है। आपके 2 गेम खेलते ही हम दोनों को सिक्के मिलेंगे।\n{url}",
   "results.challenge": "दोस्त को चुनौती दें",
+  "results.bonusWaiting": "आज का रोज़ का बोनस होम पर आपका इंतज़ार कर रहा है",
   "invite.challengeMessage": "मैंने अभी लूडो जीता! क्या आप मुझे हरा सकते हैं? मैं {name} हूँ, मेरा फ़्रेंड कोड {code} है।\n{url}",
   "invite.challengeMessageReward": "मैंने अभी लूडो जीता! क्या आप मुझे हरा सकते हैं? मैं {name} हूँ, मेरा फ़्रेंड कोड {code} है। आपके 2 गेम खेलते ही हम दोनों को सिक्के मिलेंगे।\n{url}",
   "game.boardA11y": "बोर्ड — चलने के लिए चमकती गोटी दबाएँ",

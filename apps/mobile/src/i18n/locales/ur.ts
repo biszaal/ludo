@@ -248,6 +248,7 @@ export const ur: Strings = {
   "referral.noticeInvitee": "{name} کے ساتھ شامل ہونے پر +{coins} سکے",
   "invite.friendMessageReward": "لڈو پر مجھے دوست کے طور پر شامل کریں! میں {name} ہوں، میرا فرینڈ کوڈ {code} ہے۔ آپ کے 2 گیمز کھیلتے ہی ہم دونوں کو سکے ملیں گے۔\n{url}",
   "results.challenge": "دوست کو چیلنج کریں",
+  "results.bonusWaiting": "آج کا روزانہ بونس ہوم پر آپ کا منتظر ہے",
   "invite.challengeMessage": "میں نے ابھی لڈو جیتا! کیا آپ مجھے ہرا سکتے ہیں؟ میں {name} ہوں، میرا فرینڈ کوڈ {code} ہے۔\n{url}",
   "invite.challengeMessageReward": "میں نے ابھی لڈو جیتا! کیا آپ مجھے ہرا سکتے ہیں؟ میں {name} ہوں، میرا فرینڈ کوڈ {code} ہے۔ آپ کے 2 گیمز کھیلتے ہی ہم دونوں کو سکے ملیں گے۔\n{url}",
   "game.boardA11y": "بورڈ — چلنے کے لیے چمکتی گوٹی دبائیں",
