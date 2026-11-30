@@ -43,7 +43,7 @@ import { ContentColumn } from "../components/ContentColumn";
 import { stillDieColors } from "../components/DieStill";
 import { useLayout } from "../lib/useLayout";
 import { applyPendingUpdate } from "../lib/updates";
-import { homeMetrics, HOME_GUEST_STRIP } from "../lib/layout";
+import { homeMetrics, HOME_EVENT_STRIP, HOME_GUEST_STRIP } from "../lib/layout";
 import { useWallet } from "../store/walletStore";
 import { useConfig } from "../store/configStore";
 import { resolveBoardTheme, type BoardTheme } from "../render/boardThemes";
@@ -58,7 +58,8 @@ import { useRoomInvite } from "../store/roomInviteStore";
 import { inviteRoomOnWhatsApp } from "../lib/invite";
 import { useSettings } from "../store/settingsStore";
 import { incomingRequests, onlineFriendCount } from "../lib/friendship";
-import { nextDailyBonus, utcDay } from "../lib/economy";
+import { eventBanner, nextDailyBonus, utcDay } from "../lib/economy";
+import { EventBanner } from "../components/EventBanner";
 import { shouldAutoShow, useDailyBonus } from "../store/dailyBonusStore";
 import { useStats, useStatsLoaded } from "../store/statsStore";
 import { introEntry, playedAnyGame } from "../lib/firstGame";
@@ -177,7 +178,11 @@ export function HomeScreen() {
   // that sized itself would have to float, and the only place left to float
   // over is the dock.
   const guest = useGuestStrip();
-  const stripH = guest.visible ? s(HOME_GUEST_STRIP) : 0;
+  // The Double Daily Bonus weekend banner (0091) is budgeted the same way.
+  const doubleDaily = useWallet((st) => st.doubleDaily);
+  const eventKind = eventBanner(doubleDaily, bonusClaimable);
+  const eventH = eventKind ? s(HOME_EVENT_STRIP) : 0;
+  const stripH = (guest.visible ? s(HOME_GUEST_STRIP) : 0) + eventH;
 
   // The banner sits in the tower, just above the dock (owner request,
   // 2026-11-16 — it used to be anchored under the dock, at the bottom edge). So
@@ -279,6 +284,19 @@ export function HomeScreen() {
         </View>
         <ProfileChip />
       </View>
+
+      {/* Double Daily Bonus weekend (0091): only in the event's window. While
+          the 2x claim is waiting it opens the bonus calendar (the claim is the
+          point); after that, the spin. */}
+      {eventKind ? (
+        <View style={{ paddingHorizontal: space.lg, paddingTop: metrics.gap }}>
+          <EventBanner
+            kind={eventKind}
+            height={eventH - metrics.gap}
+            onPress={() => (eventKind === "claim" ? setBonusSheet(true) : setSpinSheet(true))}
+          />
+        </View>
+      ) : null}
 
       {/* Hero zone — the only part of the column that flexes, so any slack the
           budget leaves (or any point it misjudges) lands on the felt around the

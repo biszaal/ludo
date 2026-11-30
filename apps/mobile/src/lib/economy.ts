@@ -136,3 +136,18 @@ export function tomorrowsBonus(
 export function utcDay(at: Date = new Date()): string {
   return at.toISOString().slice(0, 10);
 }
+
+/** Which line the Double Daily Bonus weekend banner shows (0091), or null. */
+export type EventBanner = "claim" | "tomorrow" | "thanks" | "spin";
+
+export function eventBanner(
+  event: { inWindow: boolean; active: boolean; doubledToday: boolean; lastDay: boolean } | null,
+  bonusClaimable: boolean,
+): EventBanner | null {
+  if (!event || !event.inWindow) return null;
+  if (event.doubledToday) return event.lastDay ? "thanks" : "tomorrow";
+  // Unclaimed while the budget lasts: the 2x is waiting.
+  if (bonusClaimable && event.active) return "claim";
+  // Budget spent, or claimed today without the extra: point at the spin.
+  return "spin";
+}
