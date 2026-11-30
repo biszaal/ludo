@@ -480,6 +480,7 @@ export const en = {
   // --- Notifications (push / local) ----------------------------------------
   "notify.bonusTitle": "Your daily chest is ready",
   "notify.bonusBody": "Your free coins are waiting. Tap to claim them.",
+  "notify.bonusBodySpin": "Your free coins and a free spin are waiting. Tap to claim them.",
   "notify.promptTitle": "Want a reminder?",
   "notify.promptBody": "We'll tell you when your daily chest is ready.",
   "notify.promptYes": "Remind me",

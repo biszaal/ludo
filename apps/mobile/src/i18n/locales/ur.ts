@@ -452,6 +452,7 @@ export const ur: Strings = {
 
   "notify.bonusTitle": "آپ کا روزانہ صندوق تیار ہے",
   "notify.bonusBody": "آپ کے مفت سکے منتظر ہیں۔ لینے کے لیے دبائیں۔",
+  "notify.bonusBodySpin": "آپ کے مفت سکے اور ایک مفت اسپن منتظر ہیں۔ لینے کے لیے دبائیں۔",
   "notify.promptTitle": "یاد دہانی چاہیے؟",
   "notify.promptBody": "جب آپ کا روزانہ صندوق تیار ہوگا ہم بتا دیں گے۔",
   "notify.promptYes": "یاد دلائیں",

@@ -15,6 +15,8 @@
  */
 
 import { confirm, useConfirm } from "../store/confirmStore";
+import { useSheetHost } from "../store/sheetHost";
+import { trackProductEvent } from "./analytics";
 import { useNav } from "../store/navStore";
 import { usePushPrompt } from "../store/pushPromptStore";
 import { useSettings } from "../store/settingsStore";
@@ -31,6 +33,9 @@ type Outcome = "shown" | "ineligible" | "skipped";
 /** Set on the 0 → 1 personal-win edge. Shown once the celebration is over,
  *  or on the next arrival at Home if they left before the match ended. */
 let pendingWin = false;
+/** Set on the 0 → 1 finished-game edge when that game was not a win (a win
+ *  sets pendingWin instead). Shown on the next arrival at Home. */
+let pendingFirstGame = false;
 let offering = false;
 
 async function readPermission(): Promise<{ granted: boolean; canAskAgain: boolean } | null> {
@@ -60,6 +65,9 @@ export class PushPromptOffer {
         const before = PushPrompt.countWins(prev.totals);
         const after = PushPrompt.countWins(s.totals);
         if (before === 0 && after === 1) pendingWin = true;
+        else if (after === 0 && PushPrompt.countPlayed(prev.totals) === 0 && PushPrompt.countPlayed(s.totals) === 1) {
+          pendingFirstGame = true;
+        }
       });
     };
 
@@ -85,7 +93,8 @@ export class PushPromptOffer {
   /** The celebration has been seen and the match is over. True when the
    *  sheet was shown, so the caller asks for nothing else this time. */
   static presentPendingWin(): Promise<boolean> {
-    return PushPromptOffer.consumeWin("first-win");
+    if (pendingWin) return PushPromptOffer.consumeWin("first-win");
+    return PushPromptOffer.consumeFirstGame();
   }
 
   /** A daily chest was just claimed. That is the other delight, and it wins
@@ -102,9 +111,19 @@ export class PushPromptOffer {
     return outcome === "shown";
   }
 
+  private static async consumeFirstGame(): Promise<boolean> {
+    if (!pendingFirstGame) return false;
+    const outcome = await PushPromptOffer.offer("first-game", 0);
+    if (outcome !== "skipped") pendingFirstGame = false;
+    return outcome === "shown";
+  }
+
   private static async finish(pending: Promise<Outcome>): Promise<void> {
     const outcome = await pending;
-    if (outcome !== "skipped") pendingWin = false;
+    if (outcome !== "skipped") {
+      pendingWin = false;
+      pendingFirstGame = false;
+    }
   }
 
   private static async offer(delight: Delight, winsBefore: number): Promise<Outcome> {
@@ -112,6 +131,9 @@ export class PushPromptOffer {
     // confirm() answers an open prompt with "no" when a second one arrives.
     // Never steal a "leave the match?" out from under a tap.
     if (useConfirm.getState().request) return "skipped";
+    // Nor over a sheet already up (Home can open the bonus calendar or the
+    // first-game spin by itself). Skipped keeps the moment for the next visit.
+    if (useSheetHost.getState().sheets.length > 0) return "skipped";
     offering = true;
     try {
       const permission = await readPermission();
@@ -129,6 +151,8 @@ export class PushPromptOffer {
       };
       if (!PushPrompt.shouldOffer(signals)) return "ineligible";
 
+      // Opt-in measurement (0090): only stored for players who allowed it.
+      trackProductEvent("push_prompt_shown");
       const yes = await confirm({
         title: t("notify.promptTitle"),
         message: t("notify.promptBody"),
@@ -136,6 +160,7 @@ export class PushPromptOffer {
         cancelLabel: t("notify.promptNo"),
       });
       if (!yes) {
+        trackProductEvent("push_prompt_declined");
         usePushPrompt.getState().decline(Date.now());
         return "shown";
       }
@@ -146,7 +171,11 @@ export class PushPromptOffer {
       const wallet = useWallet.getState();
       await scheduleBonusReminder(wallet.bonusClaimable, wallet.streakDay);
       const after = await readPermission();
-      if (!after?.granted) usePushPrompt.getState().decline(Date.now());
+      if (after?.granted) trackProductEvent("push_prompt_allowed");
+      else {
+        trackProductEvent("push_prompt_declined");
+        usePushPrompt.getState().decline(Date.now());
+      }
       return "shown";
     } catch {
       // A failed ask must not start the cooldown — they never answered.
