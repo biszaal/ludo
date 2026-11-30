@@ -10,6 +10,7 @@ import { trackProductEvent } from "../lib/analytics";
  * Android back pauses/resumes instead of leaving.
  */
 
+import { shareChallenge } from "../lib/invite";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Text, View, useWindowDimensions } from "react-native";
 import Animated, { Easing, FadeOut, ZoomIn } from "react-native-reanimated";
@@ -33,6 +34,8 @@ import { CoinGlyph } from "./CoinsPill";
 import { ContentColumn } from "./ContentColumn";
 import { useLayout } from "../lib/useLayout";
 import { PushPromptOffer } from "../lib/pushPromptOffer";
+import { useRoomInvite } from "../store/roomInviteStore";
+import { ReviewOffer } from "../lib/reviewOffer";
 import {
   CHIP_COLUMN,
   GAME_RAIL_MIN,
@@ -49,6 +52,7 @@ import { resolveDiceSkin } from "../render/diceSkins";
 import { setBackInterceptor } from "../store/navStore";
 import { useSettings } from "../store/settingsStore";
 import { payoutSplit, potFor } from "../lib/economy";
+import { formatCompact, formatExact } from "../lib/format";
 import { GameClock, IconButton, MenuButton } from "./GameControls";
 import { seatFinish } from "../lib/seatFinish";
 import { tokensToWin, variantOf } from "../lib/standings";
@@ -134,6 +138,10 @@ interface GameViewProps {
   /** Replaces the computed hint under the status line (Frenzy has no turn
    *  phase for it to be computed from). */
   hint?: string;
+  /** Offer "Play with friends on WhatsApp" on the results: leave the usual way,
+   *  then Home opens a free room and sends its link. Not for friend rooms,
+   *  whose Rematch already keeps the same friends together. */
+  inviteFriendsAfter?: boolean;
   /** Controlled pause, for a game whose clocks must stop with the menu
    *  (Frenzy). Omitted, the view keeps its own. */
   paused?: boolean;
@@ -206,6 +214,7 @@ export function GameView({
   hint,
   paused: pausedProp,
   onPausedChange,
+  inviteFriendsAfter = false,
 }: GameViewProps) {
   const t = useT();
   useEffect(() => {
@@ -371,9 +380,17 @@ export function GameView({
     if (state.finishedOrder.length === 0) sawCelebration.current = false;
     if (celebrating) sawCelebration.current = true;
   }, [state.finishedOrder.length, celebrating]);
+  // Then, after a win and only if the notification sheet didn't just show, the
+  // store rating ask (lib/review). Pass & play has no seat of its own, so it
+  // never counts as a win here.
+  const iWonRef = useRef(false);
+  iWonRef.current = !!mySeat && !!championId && championId === mySeat.id;
   useEffect(() => {
     if (!finished || celebrating || !sawCelebration.current) return;
-    void PushPromptOffer.presentPendingWin();
+    const won = iWonRef.current;
+    void PushPromptOffer.presentPendingWin().then((shown) => {
+      if (!shown && won) void ReviewOffer.afterWin();
+    });
   }, [finished, celebrating]);
 
   // Is the standings overlay open ahead of the final whistle? (See below — the
@@ -638,7 +655,7 @@ export function GameView({
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
         {stake > 0 ? (
           <View
-            accessibilityLabel={`Pot: ${pot} coins`}
+            accessibilityLabel={t("coins.pot", { pot: formatExact(pot) })}
             style={{
               flexDirection: "row",
               alignItems: "center",
@@ -652,7 +669,10 @@ export function GameView({
             }}
           >
             <CoinGlyph size={14} />
-            <Text style={{ fontFamily: font.mono, fontSize: 13, color: palette.porcelain }}>{pot}</Text>
+            {/* Labelled: a bare coin and a number read as the player's balance, or the entry. */}
+            <Text style={{ fontFamily: font.semibold, fontSize: 13, color: palette.porcelain }}>
+              {t("coins.pot", { pot: formatCompact(pot) })}
+            </Text>
           </View>
         ) : null}
         <GameClock gameId={state.gameId} running={state.status === "active"} />
@@ -892,6 +912,15 @@ export function GameView({
           live={!finished}
           onBackToGame={() => setStandingsOpen(false)}
           enterDelayMs={fromCelebration.current || liveStandings ? 100 : 900}
+          onChallenge={finished && !!mySeat && championId === mySeat.id ? () => void shareChallenge() : undefined}
+          onPlayWithFriends={
+            finished && inviteFriendsAfter
+              ? () => {
+                  useRoomInvite.getState().request();
+                  leaveAfterAd();
+                }
+              : undefined
+          }
           onHome={leaveAfterAd}
         />
       )}
@@ -911,6 +940,9 @@ export function GameView({
           // Already home: the standings are the one thing left to look at, and
           // "Watch the rest" shouldn't have been a one-way door.
           onSeeStandings={iFinished ? openStandings : undefined}
+          // Online only (local play has no turn clock): the match is waiting on
+          // this player while the sheet covers the board.
+          yourTurn={!!turnTimer && canAct && (state.phase === "awaiting-roll" || state.phase === "awaiting-move")}
         />
       )}
 

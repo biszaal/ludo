@@ -29,6 +29,10 @@ import { CoinsPill } from "../components/CoinsPill";
 import { GemsPill } from "../components/GemsPill";
 import { GetCoinsSheet } from "../components/GetCoinsSheet";
 import { DailyBonusSheet } from "../components/DailyBonusSheet";
+import { SpinTile, SpinTilePlaceholder } from "../components/SpinTile";
+import { SpinSheet } from "../components/SpinSheet";
+import { useSpin } from "../store/spinStore";
+import { firstSpinDue, tileView } from "../lib/spin";
 import { AccountSheet } from "../components/AccountSheet";
 import { GuestBanner, useGuestStrip } from "../components/GuestBanner";
 import { useSavePrompt } from "../lib/useSavePrompt";
@@ -39,7 +43,7 @@ import { ContentColumn } from "../components/ContentColumn";
 import { stillDieColors } from "../components/DieStill";
 import { useLayout } from "../lib/useLayout";
 import { applyPendingUpdate } from "../lib/updates";
-import { homeMetrics, HOME_GUEST_STRIP } from "../lib/layout";
+import { homeMetrics, HOME_EVENT_STRIP, HOME_GUEST_STRIP } from "../lib/layout";
 import { useWallet } from "../store/walletStore";
 import { useConfig } from "../store/configStore";
 import { resolveBoardTheme, type BoardTheme } from "../render/boardThemes";
@@ -50,12 +54,17 @@ import { useOnlineStore } from "../store/onlineStore";
 import { pollPresence, useFriends } from "../store/friendsStore";
 import { useNav } from "../store/navStore";
 import { useProfile } from "../store/profileStore";
+import { useRoomInvite } from "../store/roomInviteStore";
+import { inviteRoomOnWhatsApp } from "../lib/invite";
 import { useSettings } from "../store/settingsStore";
 import { incomingRequests, onlineFriendCount } from "../lib/friendship";
-import { nextDailyBonus, utcDay } from "../lib/economy";
+import { eventBanner, nextDailyBonus, utcDay } from "../lib/economy";
+import { EventBanner } from "../components/EventBanner";
 import { shouldAutoShow, useDailyBonus } from "../store/dailyBonusStore";
 import { useStats, useStatsLoaded } from "../store/statsStore";
-import { oneTapStake, playedAnyGame } from "../lib/firstGame";
+import { introEntry, playedAnyGame } from "../lib/firstGame";
+import { useWelcomeIntro } from "../lib/useWelcomeIntro";
+import { WelcomeIntro, type IntroChoice } from "../components/WelcomeIntro";
 import { unannounced } from "../lib/referrals";
 import { useReferrals } from "../store/referralStore";
 import { ReferralNotice } from "../components/ReferralNotice";
@@ -68,7 +77,19 @@ export function HomeScreen() {
   const [coinsSheet, setCoinsSheet] = useState(false);
   const [roomSheet, setRoomSheet] = useState(false);
   const [quickSheet, setQuickSheet] = useState(false);
+  const [quickSize, setQuickSize] = useState<2 | 4>(2);
   const [bonusSheet, setBonusSheet] = useState(false);
+  const [spinSheet, setSpinSheet] = useState(false);
+  // Reward spin (0086). Its slot is held from the first frame, as a placeholder
+  // until the server answers, so the row does not re-flow when the tile lands.
+  // Only a definite "off" from the server (spin disabled for this player) hands
+  // the chest the whole row. A null state is "not read yet" or "read failed",
+  // and Home re-reads on every visit, so it keeps the placeholder.
+  const spinState = useSpin((s) => s.state);
+  const spinShown = tileView(spinState, Date.now()).kind !== "hidden";
+  const spinOff = spinState !== null && !spinShown;
+  const firstSpinShown = useProfile((s) => s.firstSpinShown);
+  const firstSpinPending = firstSpinDue(spinState, firstSpinShown);
   /**
    * The one place the save-account prompt is raised.
    *
@@ -93,26 +114,36 @@ export function HomeScreen() {
   const economy = useConfig((s) => s.config.economy);
 
   const onlineStatus = useOnlineStore((s) => s.status);
+  const invitePending = useRoomInvite((s) => s.pending);
   const connecting = onlineStatus === "connecting";
 
-  // A player who has never finished an online game gets PLAY as one tap, and
-  // sees no calendar before their first game (lib/firstGame.ts).
+  // A brand-new player meets the welcome intro, which ends on the choice of
+  // game, and sees no calendar before their first game (lib/firstGame.ts).
+  // PLAY itself is the setup popup for everyone.
   const balance = useWallet((s) => s.balance);
   const statsLoaded = useStatsLoaded();
   const totals = useStats((s) => s.totals);
   const playedBefore = playedAnyGame(statsLoaded ? totals : null);
-  const firstTapStake = oneTapStake(statsLoaded ? totals.online.played : null, balance, economy.stakeTiers);
-  const onPlay = () => {
-    if (firstTapStake === null) {
-      setQuickSheet(true);
+  const intro = useWelcomeIntro();
+  const openQuick = (size: 2 | 4) => {
+    setQuickSize(size);
+    setQuickSheet(true);
+  };
+  const onIntroPick = (choice: IntroChoice) => {
+    intro.done();
+    if (choice === "ai") {
+      newLocalGame({ players: 2, bots: 1, rules: {} });
       return;
     }
+    const entry = introEntry(balance, economy.stakeTiers);
+    // Not covered: the popup is where "not enough coins" and the ad entry live.
+    if (entry === null) return openQuick(choice);
     void useOnlineStore
       .getState()
-      .quickMatch(2, firstTapStake, "classic")
+      .quickMatch(choice, entry, "classic")
       .then(() => {
         // The popup is where a quick-match error is shown, so a failure lands there.
-        if (useOnlineStore.getState().status === "error") setQuickSheet(true);
+        if (useOnlineStore.getState().status === "error") openQuick(choice);
       });
   };
 
@@ -136,6 +167,8 @@ export function HomeScreen() {
 
   const streakDay = useWallet((s) => s.streakDay);
   const bonusClaimable = useWallet((s) => s.bonusClaimable);
+  // Unread wallet: the chest shows a placeholder line, not its defaults.
+  const walletLoading = useWallet((s) => s.balance === null);
 
   const { insets, height: windowH, scale } = useLayout();
   const s = (n: number) => Math.round(n * scale);
@@ -145,7 +178,11 @@ export function HomeScreen() {
   // that sized itself would have to float, and the only place left to float
   // over is the dock.
   const guest = useGuestStrip();
-  const stripH = guest.visible ? s(HOME_GUEST_STRIP) : 0;
+  // The Double Daily Bonus weekend banner (0091) is budgeted the same way.
+  const doubleDaily = useWallet((st) => st.doubleDaily);
+  const eventKind = eventBanner(doubleDaily, bonusClaimable);
+  const eventH = eventKind ? s(HOME_EVENT_STRIP) : 0;
+  const stripH = (guest.visible ? s(HOME_GUEST_STRIP) : 0) + eventH;
 
   // The banner sits in the tower, just above the dock (owner request,
   // 2026-11-16 — it used to be anchored under the dock, at the bottom edge). So
@@ -169,6 +206,8 @@ export function HomeScreen() {
   const refreshWallet = useWallet((s) => s.refresh);
   useEffect(() => {
     void refreshWallet();
+    // What spins are owed changes with the same events (a finished game, a new day).
+    void useSpin.getState().refresh();
   }, [refreshWallet, onlineStatus]);
 
   // Show the streak calendar once a day, after the wallet read settles — the
@@ -176,12 +215,39 @@ export function HomeScreen() {
   // stale state. The store only guards against re-popping: Home remounts on
   // every popTo("home"), and a calendar that reopens after each match nags.
   useEffect(() => {
-    if (!bonusClaimable) return;
+    // Never on top of the spin sheet or the intro; this runs again when they close.
+    // The first-game spin goes first when it is about to open by itself.
+    if (!bonusClaimable || spinSheet || intro.show || firstSpinPending || invitePending) return;
     const today = utcDay();
     if (!shouldAutoShow(useDailyBonus.getState(), true, today, playedBefore)) return;
     useDailyBonus.getState().noteAutoShown(today);
     setBonusSheet(true);
-  }, [bonusClaimable, playedBefore]);
+  }, [bonusClaimable, playedBefore, spinSheet, intro.show, firstSpinPending, invitePending]);
+
+  // The first-game spin opens by itself, once per device, the first time Home
+  // finds it owed: right after a player's first finished game, the reward
+  // moment the tile alone was not delivering (0 of 5 new finishers claimed it
+  // within a day). Dismissed, it never opens itself again; the tile keeps its
+  // badge. Never over the intro or the bonus calendar.
+  useEffect(() => {
+    if (!firstSpinPending || spinSheet || bonusSheet || intro.show || invitePending) return;
+    useProfile.getState().markFirstSpinShown();
+    setSpinSheet(true);
+  }, [firstSpinPending, spinSheet, bonusSheet, intro.show, invitePending]);
+
+  // "Play with friends on WhatsApp" from a results screen: the game has been
+  // left, so once the online store is idle, open a free room (create() takes
+  // the player to its lobby) and hand its link to WhatsApp. Cleared first, so
+  // a remount can't open a second room.
+  useEffect(() => {
+    if (!invitePending || (onlineStatus !== "idle" && onlineStatus !== "error")) return;
+    useRoomInvite.getState().clear();
+    void (async () => {
+      await useOnlineStore.getState().create(0);
+      const room = useOnlineStore.getState();
+      if (room.status === "lobby" && room.roomCode) await inviteRoomOnWhatsApp(room.roomCode, 0);
+    })();
+  }, [invitePending, onlineStatus]);
 
   // Warm the presence map so the friends-online line is real, not stale.
   useEffect(() => pollPresence(), []);
@@ -213,23 +279,58 @@ export function HomeScreen() {
           balance instead of piling four chips against the right. */}
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: space.lg, paddingTop: metrics.headerPad }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-          <CoinsPill onPress={() => setCoinsSheet(true)} />
-          <GemsPill />
+          <CoinsPill placeholder onPress={() => setCoinsSheet(true)} />
+          <GemsPill placeholder />
         </View>
         <ProfileChip />
       </View>
+
+      {/* Double Daily Bonus weekend (0091): only in the event's window. While
+          the 2x claim is waiting it opens the bonus calendar (the claim is the
+          point); after that, the spin. */}
+      {eventKind ? (
+        <View style={{ paddingHorizontal: space.lg, paddingTop: metrics.gap }}>
+          <EventBanner
+            kind={eventKind}
+            height={eventH - metrics.gap}
+            onPress={() => (eventKind === "claim" ? setBonusSheet(true) : setSpinSheet(true))}
+          />
+        </View>
+      ) : null}
 
       {/* Hero zone — the only part of the column that flexes, so any slack the
           budget leaves (or any point it misjudges) lands on the felt around the
           still-life rather than pushing the dock off the bottom. */}
       <View style={{ flex: 1, minHeight: 0, paddingHorizontal: space.lg, paddingTop: metrics.gap, gap: metrics.gap }}>
-        <DailyChestTile
-          onPress={() => setBonusSheet(true)}
-          claimable={bonusClaimable}
-          streakDay={streakDay}
-          nextBonus={nextDailyBonus(streakDay, economy)}
-          height={metrics.chest}
-        />
+        {/* The spin tile shares the chest's row and height, so the hub's budget
+            is the same with it or without it. */}
+        {!spinOff ? (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+            <DailyChestTile
+              onPress={() => setBonusSheet(true)}
+              claimable={bonusClaimable}
+              streakDay={streakDay}
+              nextBonus={nextDailyBonus(streakDay, economy)}
+              height={metrics.chest}
+              fill
+              loading={walletLoading}
+            />
+            {spinShown ? (
+              <SpinTile state={spinState} onPress={() => setSpinSheet(true)} height={metrics.chest} />
+            ) : (
+              <SpinTilePlaceholder height={metrics.chest} />
+            )}
+          </View>
+        ) : (
+          <DailyChestTile
+            onPress={() => setBonusSheet(true)}
+            claimable={bonusClaimable}
+            streakDay={streakDay}
+            nextBonus={nextDailyBonus(streakDay, economy)}
+            height={metrics.chest}
+            loading={walletLoading}
+          />
+        )}
 
         <View
           style={{ flex: 1, minHeight: 0, alignSelf: "stretch", justifyContent: "center" }}
@@ -241,7 +342,7 @@ export function HomeScreen() {
           <HeroDiorama theme={boardTheme} diceSkin={diceSkin} width={dioramaBox.w} height={dioramaBox.h} scale={scale} />
         </View>
 
-        <PlayCta stake={firstTapStake ?? stake} busy={connecting} onPress={onPlay} height={metrics.cta} />
+        <PlayCta stake={stake} busy={connecting} onPress={() => openQuick(2)} height={metrics.cta} />
 
         {/* Real presence only — invisible (not collapsed) at zero so the layout
             never reflows and the number is never faked. The budget drops the
@@ -329,7 +430,7 @@ export function HomeScreen() {
         />
       )}
 
-      {savePrompt.reason && (
+      {savePrompt.reason && !intro.show && (
         <AccountSheet
           initialMode="save"
           heading={savePromptCopy(savePrompt.reason)}
@@ -338,14 +439,24 @@ export function HomeScreen() {
       )}
       {coinsSheet && <GetCoinsSheet onClose={() => setCoinsSheet(false)} onDailyBonus={() => { setCoinsSheet(false); setBonusSheet(true); }} />}
       {bonusSheet && <DailyBonusSheet onClose={() => setBonusSheet(false)} />}
+      {spinSheet && (
+        <SpinSheet
+          onClose={() => {
+            setSpinSheet(false);
+            void useSpin.getState().refresh();
+          }}
+        />
+      )}
       {roomSheet && <RoomSheet onClose={() => setRoomSheet(false)} />}
       {referralNotice &&
         referralData &&
         !bonusSheet &&
+        !spinSheet &&
         !coinsSheet &&
         !roomSheet &&
         !quickSheet &&
         !sheetMode &&
+        !intro.show &&
         !savePrompt.reason && (
           <ReferralNotice
             item={referralNotice}
@@ -358,10 +469,24 @@ export function HomeScreen() {
         )}
       {quickSheet && (
         <QuickSetupSheet
+          initialSize={quickSize}
           onClose={() => setQuickSheet(false)}
           onNeedCoins={() => {
             setQuickSheet(false);
             setCoinsSheet(true);
+          }}
+        />
+      )}
+      {/* Last, so it covers Home and every sheet: it is the first thing a new
+          player sees, and Skip is the way out of it. */}
+      {intro.show && (
+        <WelcomeIntro
+          entry={economy.stakeTiers[0] ?? 100}
+          onPick={onIntroPick}
+          onSkip={intro.done}
+          onHaveCode={() => {
+            intro.done();
+            setRoomSheet(true);
           }}
         />
       )}

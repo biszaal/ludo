@@ -145,6 +145,9 @@ const HOME_FLOOR = {
  */
 export const HOME_GUEST_STRIP = 60;
 
+/** The Double Daily Bonus weekend banner's reserved height (0091), budgeted like the guest strip. */
+export const HOME_EVENT_STRIP = 56;
+
 /** Below this the still-life reads as a stamp, not a diorama. */
 export const HERO_MIN = 150;
 

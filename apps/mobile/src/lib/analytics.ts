@@ -1,5 +1,5 @@
 /** Minimal opt-in events. No persistent queue, identifiers or free-form payloads. */
-export type ProductEvent = 'session_started' | 'match_started' | 'match_completed' | 'matchmaking_cancelled' | 'reconnect' | 'invite_shared' | 'invite_joined' | 'purchase_delivered' | 'rewarded_ad_delivered';
+export type ProductEvent = 'session_started' | 'match_started' | 'match_completed' | 'matchmaking_cancelled' | 'reconnect' | 'invite_shared' | 'invite_joined' | 'purchase_delivered' | 'rewarded_ad_delivered' | 'push_prompt_shown' | 'push_prompt_allowed' | 'push_prompt_declined';
 let sink: ((name: ProductEvent, key: string) => Promise<void>) | null = null;
 let permitted: () => boolean = () => false;
 export function configureAnalytics(send: typeof sink, consent: () => boolean): () => void {

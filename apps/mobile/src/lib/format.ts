@@ -39,3 +39,18 @@ export function formatExact(n: number | null | undefined): string {
   if (n == null || !Number.isFinite(n)) return "0";
   return Math.trunc(n).toLocaleString("en-US");
 }
+
+/** Longest player name shown in game chrome before it is cut. */
+export const NAME_MAX = 10;
+
+/**
+ * One cut for a player's name everywhere in a match. The seat chip clipped at
+ * its own width ("guest5757…") while the status line clipped at a wider one
+ * ("Waiting for guest575794…"), so the same player wore two names a few
+ * centimetres apart. Both now cut here, at NAME_MAX characters counted by code
+ * point (an emoji is never split in half), with the ellipsis inside the limit.
+ */
+export function shortName(name: string, max = NAME_MAX): string {
+  const chars = Array.from(name.trim());
+  return chars.length <= max ? chars.join("") : `${chars.slice(0, max - 1).join("")}…`;
+}
