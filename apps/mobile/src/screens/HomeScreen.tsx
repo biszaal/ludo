@@ -462,7 +462,15 @@ export function HomeScreen() {
       {/* Last, so it covers Home and every sheet: it is the first thing a new
           player sees, and Skip is the way out of it. */}
       {intro.show && (
-        <WelcomeIntro entry={economy.stakeTiers[0] ?? 100} onPick={onIntroPick} onSkip={intro.done} />
+        <WelcomeIntro
+          entry={economy.stakeTiers[0] ?? 100}
+          onPick={onIntroPick}
+          onSkip={intro.done}
+          onHaveCode={() => {
+            intro.done();
+            setRoomSheet(true);
+          }}
+        />
       )}
     </SafeAreaView>
   );

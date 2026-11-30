@@ -582,6 +582,7 @@ export const hi: Strings = {
   "spin.tileLockedTitle": "बोनस स्पिन",
   "spin.tileLockedSub": "एक ऑनलाइन खेल पूरा करें",
   "intro.skip": "छोड़ें",
+  "intro.haveCode": "कमरे का कोड है?",
   "intro.next": "आगे",
   "intro.rollTitle": "शुरू करने के लिए छक्का लाइए",
   "intro.rollBody": "छक्का आने पर गोटी घर से बाहर निकलती है। चारों गोटियाँ सबसे पहले घर पहुँचाइए और जीतिए।",

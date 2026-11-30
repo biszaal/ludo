@@ -578,6 +578,7 @@ export const ptBR: Strings = {
   "spin.tileLockedTitle": "Giro bônus",
   "spin.tileLockedSub": "Termine uma partida online",
   "intro.skip": "Pular",
+  "intro.haveCode": "Tem um código de sala?",
   "intro.next": "Próximo",
   "intro.rollTitle": "Tire 6 para começar",
   "intro.rollBody": "Um seis tira um peão da sua casa. Leve os quatro peões até o centro antes de todos para vencer.",

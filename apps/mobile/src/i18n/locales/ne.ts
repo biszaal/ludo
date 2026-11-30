@@ -578,6 +578,7 @@ export const ne: Strings = {
   "spin.tileLockedTitle": "बोनस स्पिन",
   "spin.tileLockedSub": "एउटा अनलाइन खेल सक्नुहोस्",
   "intro.skip": "छोड्नुहोस्",
+  "intro.haveCode": "कोठाको कोड छ?",
   "intro.next": "अर्को",
   "intro.rollTitle": "सुरु गर्न छक्का ल्याउनुहोस्",
   "intro.rollBody": "छक्का आएपछि गोटी घरबाट बाहिर निस्कन्छ। चारै गोटी सबैभन्दा पहिले घर पुर्‍याएर जित्नुहोस्।",

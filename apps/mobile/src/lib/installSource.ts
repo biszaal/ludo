@@ -38,3 +38,52 @@ export async function reportInstallOnce(deps: InstallDeps): Promise<boolean> {
     return false;
   }
 }
+
+export const INSTALL_ROOM_KEY = "ludo-install-room-checked";
+
+/**
+ * The room a new player was invited to, from Play's install referrer. The
+ * website's room link (biszaaltech.com/games/ludo?room=CODE) sends a player
+ * without the app to Play with `room=CODE` in the referrer, so the app can
+ * take them straight into that room on its first launch instead of leaving
+ * them to find "Friends room" and type the code. Null for anything else.
+ */
+export function roomFromReferrer(referrer: string | null | undefined): string | null {
+  if (!referrer) return null;
+  try {
+    const params = new URLSearchParams(referrer);
+    if (params.getAll("room").length !== 1) return null;
+    const code = (params.get("room") ?? "").toUpperCase();
+    return /^[A-Z0-9]{4}$/.test(code) ? code : null;
+  } catch {
+    return null;
+  }
+}
+
+export interface RoomDeps {
+  platform: string;
+  readReferrer: () => Promise<string>;
+  join: (code: string) => Promise<void>;
+  store: KeyValue;
+}
+
+/**
+ * Join the invited room once, on the first launch after install. Marked as
+ * done BEFORE joining, so a crash or a slow join can never send the player
+ * back into a room on a later launch (a room lives two hours; days later the
+ * code could belong to strangers). True when a join was attempted.
+ */
+export async function joinInstallRoomOnce(deps: RoomDeps): Promise<boolean> {
+  if (deps.platform !== "android") return false;
+  try {
+    if ((await deps.store.getItem(INSTALL_ROOM_KEY)) === "1") return false;
+    const referrer = await deps.readReferrer();
+    await deps.store.setItem(INSTALL_ROOM_KEY, "1");
+    const code = roomFromReferrer(referrer);
+    if (!code) return false;
+    await deps.join(code);
+    return true;
+  } catch {
+    return false;
+  }
+}

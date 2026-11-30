@@ -577,6 +577,7 @@ export const bn: Strings = {
   "spin.tileLockedTitle": "বোনাস স্পিন",
   "spin.tileLockedSub": "একটি অনলাইন খেলা শেষ করুন",
   "intro.skip": "এড়িয়ে যান",
+  "intro.haveCode": "ঘরের কোড আছে?",
   "intro.next": "পরবর্তী",
   "intro.rollTitle": "শুরু করতে ছয় ফেলুন",
   "intro.rollBody": "ছয় পড়লে একটি গুটি ঘর থেকে বের হয়। চারটি গুটি সবার আগে ঘরে পৌঁছালেই জয়।",
