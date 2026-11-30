@@ -157,6 +157,8 @@ export const en = {
   "friends.viewProfileOf": "View {name}'s profile",
   "friends.requestSent": "Request sent",
   "friends.removeFriend": "Remove friend",
+  "friends.play": "Play",
+  "friends.playA11y": "Play with {name}",
   "friends.inviteToRoom": "Invite to room",
   "friends.inviteToYourRoom": "Invite to your room",
   "friends.block": "Block",

@@ -142,6 +142,8 @@ export const ur: Strings = {
   "friends.viewProfileOf": "{name} کی پروفائل دیکھیں",
   "friends.requestSent": "درخواست بھیج دی گئی",
   "friends.removeFriend": "دوست ہٹا دیں",
+  "friends.play": "کھیلیں",
+  "friends.playA11y": "{name} کے ساتھ کھیلیں",
   "friends.inviteToRoom": "کمرے میں بلائیں",
   "friends.inviteToYourRoom": "اپنے کمرے میں بلائیں",
   "friends.block": "بلاک کریں",

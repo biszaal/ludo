@@ -138,6 +138,8 @@ export const ptBR: Strings = {
   "friends.viewProfileOf": "Ver o perfil de {name}",
   "friends.requestSent": "Pedido enviado",
   "friends.removeFriend": "Remover amigo",
+  "friends.play": "Jogar",
+  "friends.playA11y": "Jogar com {name}",
   "friends.inviteToRoom": "Convidar para a sala",
   "friends.inviteToYourRoom": "Convidar para sua sala",
   "friends.block": "Bloquear",

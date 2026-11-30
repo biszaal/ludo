@@ -138,6 +138,8 @@ export const bn: Strings = {
   "friends.viewProfileOf": "{name}-এর প্রোফাইল দেখুন",
   "friends.requestSent": "অনুরোধ পাঠানো হয়েছে",
   "friends.removeFriend": "বন্ধু সরান",
+  "friends.play": "খেলুন",
+  "friends.playA11y": "{name}-এর সাথে খেলুন",
   "friends.inviteToRoom": "ঘরে আমন্ত্রণ",
   "friends.inviteToYourRoom": "আপনার ঘরে আমন্ত্রণ",
   "friends.block": "ব্লক করুন",

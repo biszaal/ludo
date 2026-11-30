@@ -140,6 +140,8 @@ export const es: Strings = {
   "friends.viewProfileOf": "Ver el perfil de {name}",
   "friends.requestSent": "Solicitud enviada",
   "friends.removeFriend": "Quitar amigo",
+  "friends.play": "Jugar",
+  "friends.playA11y": "Jugar con {name}",
   "friends.inviteToRoom": "Invitar a la sala",
   "friends.inviteToYourRoom": "Invitar a tu sala",
   "friends.block": "Bloquear",
