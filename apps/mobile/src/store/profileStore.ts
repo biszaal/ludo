@@ -56,9 +56,18 @@ interface ProfileState {
    * false and is retired the moment its stats or its account show a game.
    */
   introSeen: boolean;
+  /**
+   * Has Home opened the first-game spin by itself? It does that once, the
+   * first time it finds the spin owed (a player's first finished game), as
+   * the reward moment; after that the tile's badge is the only nudge. Not
+   * migrated: an existing install defaults to false, so a player who never
+   * claimed theirs gets the one automatic opening too.
+   */
+  firstSpinShown: boolean;
   setName: (name: string) => void;
   markNamePromptSeen: () => void;
   markIntroSeen: () => void;
+  markFirstSpinShown: () => void;
   markSavePromptShown: (at: number) => void;
   /** Back to never-asked — for a deliberate sign-out or account deletion, where
    *  the device is starting a new guest's life over. */
@@ -78,6 +87,7 @@ export const useProfile = create<ProfileState>()(
       savePromptAt: null,
       savePromptCount: 0,
       introSeen: false,
+      firstSpinShown: false,
       avatarId: "orbit-moss",
       diceSkinId: "classic",
       setName: (name) => {
@@ -86,6 +96,7 @@ export const useProfile = create<ProfileState>()(
       },
       markNamePromptSeen: () => set({ namePromptSeen: true }),
       markIntroSeen: () => set({ introSeen: true }),
+      markFirstSpinShown: () => set({ firstSpinShown: true }),
       markSavePromptShown: (at) =>
         set((st) => ({ savePromptAt: at, savePromptCount: st.savePromptCount + 1 })),
       resetSavePrompt: () => set({ savePromptAt: null, savePromptCount: 0 }),

@@ -32,7 +32,7 @@ import { DailyBonusSheet } from "../components/DailyBonusSheet";
 import { SpinTile, SpinTilePlaceholder } from "../components/SpinTile";
 import { SpinSheet } from "../components/SpinSheet";
 import { useSpin } from "../store/spinStore";
-import { tileView } from "../lib/spin";
+import { firstSpinDue, tileView } from "../lib/spin";
 import { AccountSheet } from "../components/AccountSheet";
 import { GuestBanner, useGuestStrip } from "../components/GuestBanner";
 import { useSavePrompt } from "../lib/useSavePrompt";
@@ -85,6 +85,8 @@ export function HomeScreen() {
   const spinState = useSpin((s) => s.state);
   const spinShown = tileView(spinState, Date.now()).kind !== "hidden";
   const spinOff = spinState !== null && !spinShown;
+  const firstSpinShown = useProfile((s) => s.firstSpinShown);
+  const firstSpinPending = firstSpinDue(spinState, firstSpinShown);
   /**
    * The one place the save-account prompt is raised.
    *
@@ -206,12 +208,24 @@ export function HomeScreen() {
   // every popTo("home"), and a calendar that reopens after each match nags.
   useEffect(() => {
     // Never on top of the spin sheet or the intro; this runs again when they close.
-    if (!bonusClaimable || spinSheet || intro.show) return;
+    // The first-game spin goes first when it is about to open by itself.
+    if (!bonusClaimable || spinSheet || intro.show || firstSpinPending) return;
     const today = utcDay();
     if (!shouldAutoShow(useDailyBonus.getState(), true, today, playedBefore)) return;
     useDailyBonus.getState().noteAutoShown(today);
     setBonusSheet(true);
-  }, [bonusClaimable, playedBefore, spinSheet, intro.show]);
+  }, [bonusClaimable, playedBefore, spinSheet, intro.show, firstSpinPending]);
+
+  // The first-game spin opens by itself, once per device, the first time Home
+  // finds it owed: right after a player's first finished game, the reward
+  // moment the tile alone was not delivering (0 of 5 new finishers claimed it
+  // within a day). Dismissed, it never opens itself again; the tile keeps its
+  // badge. Never over the intro or the bonus calendar.
+  useEffect(() => {
+    if (!firstSpinPending || spinSheet || bonusSheet || intro.show) return;
+    useProfile.getState().markFirstSpinShown();
+    setSpinSheet(true);
+  }, [firstSpinPending, spinSheet, bonusSheet, intro.show]);
 
   // Warm the presence map so the friends-online line is real, not stale.
   useEffect(() => pollPresence(), []);

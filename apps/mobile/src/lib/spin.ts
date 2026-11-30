@@ -44,6 +44,15 @@ export function tileView(s: SpinState | null, now: number): TileView {
   return { kind: "countdown", ms: msUntilReset(s, now) ?? 0 };
 }
 
+/**
+ * Should Home open the first-game spin by itself? Only while the server says
+ * it is owed (spin on, first game finished, not yet spun), and only if this
+ * device has not already opened it once.
+ */
+export function firstSpinDue(s: SpinState | null, alreadyShown: boolean): boolean {
+  return !alreadyShown && !!s?.enabled && s.owed?.first === "owed";
+}
+
 /** Time left to the daily reset (never negative), or null when the spin is off or unread. */
 export function msUntilReset(s: SpinState | null, now: number): number | null {
   if (!s || !s.enabled || !s.resetsAt) return null;
