@@ -279,6 +279,7 @@ export const en = {
   "game.autopilot": "Bot is playing for you — tap your avatar to take control",
   "game.autopilotShort": "Bot is playing for you — tap to take back control",
   "game.menu": "Menu",
+  "game.menuYourTurn": "Your turn — the clock is running",
   "game.gameMenu": "Game menu",
   "game.leaveGame": "Leave game",
   "game.leaveMatchBody": "Leave the match? The others keep playing.",

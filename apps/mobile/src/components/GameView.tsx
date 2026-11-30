@@ -926,6 +926,9 @@ export function GameView({
           // Already home: the standings are the one thing left to look at, and
           // "Watch the rest" shouldn't have been a one-way door.
           onSeeStandings={iFinished ? openStandings : undefined}
+          // Online only (local play has no turn clock): the match is waiting on
+          // this player while the sheet covers the board.
+          yourTurn={!!turnTimer && canAct && (state.phase === "awaiting-roll" || state.phase === "awaiting-move")}
         />
       )}
 

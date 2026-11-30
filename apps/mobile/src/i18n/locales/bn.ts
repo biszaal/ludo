@@ -257,6 +257,7 @@ export const bn: Strings = {
   "game.autopilot": "বট আপনার হয়ে খেলছে — নিজের অবতারে চাপ দিয়ে ফিরিয়ে নিন",
   "game.autopilotShort": "বট আপনার হয়ে খেলছে — চাপ দিয়ে ফিরিয়ে নিন",
   "game.menu": "মেনু",
+  "game.menuYourTurn": "আপনার পালা — সময় চলছে",
   "game.gameMenu": "খেলার মেনু",
   "game.leaveGame": "খেলা ছাড়ুন",
   "game.leaveMatchBody": "খেলা ছাড়বেন? বাকিরা খেলে যাবে।",

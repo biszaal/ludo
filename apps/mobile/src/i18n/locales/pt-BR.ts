@@ -258,6 +258,7 @@ export const ptBR: Strings = {
   "game.autopilot": "Um bot está jogando por você — toque no seu avatar para retomar",
   "game.autopilotShort": "Um bot está jogando por você — toque para retomar",
   "game.menu": "Menu",
+  "game.menuYourTurn": "Sua vez — o relógio está correndo",
   "game.gameMenu": "Menu do jogo",
   "game.leaveGame": "Sair da partida",
   "game.leaveMatchBody": "Sair da partida? Os outros continuam jogando.",

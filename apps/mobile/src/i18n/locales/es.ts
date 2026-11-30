@@ -260,6 +260,7 @@ export const es: Strings = {
   "game.autopilot": "Un bot juega por ti — toca tu avatar para retomar el control",
   "game.autopilotShort": "Un bot juega por ti — toca para retomar el control",
   "game.menu": "Menú",
+  "game.menuYourTurn": "Tu turno — el reloj está corriendo",
   "game.gameMenu": "Menú del juego",
   "game.leaveGame": "Salir de la partida",
   "game.leaveMatchBody": "¿Salir de la partida? Los demás siguen jugando.",
