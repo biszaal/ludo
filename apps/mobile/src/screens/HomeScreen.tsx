@@ -54,6 +54,8 @@ import { useOnlineStore } from "../store/onlineStore";
 import { pollPresence, useFriends } from "../store/friendsStore";
 import { useNav } from "../store/navStore";
 import { useProfile } from "../store/profileStore";
+import { useRoomInvite } from "../store/roomInviteStore";
+import { inviteRoomOnWhatsApp } from "../lib/invite";
 import { useSettings } from "../store/settingsStore";
 import { incomingRequests, onlineFriendCount } from "../lib/friendship";
 import { nextDailyBonus, utcDay } from "../lib/economy";
@@ -111,6 +113,7 @@ export function HomeScreen() {
   const economy = useConfig((s) => s.config.economy);
 
   const onlineStatus = useOnlineStore((s) => s.status);
+  const invitePending = useRoomInvite((s) => s.pending);
   const connecting = onlineStatus === "connecting";
 
   // A brand-new player meets the welcome intro, which ends on the choice of
@@ -209,12 +212,12 @@ export function HomeScreen() {
   useEffect(() => {
     // Never on top of the spin sheet or the intro; this runs again when they close.
     // The first-game spin goes first when it is about to open by itself.
-    if (!bonusClaimable || spinSheet || intro.show || firstSpinPending) return;
+    if (!bonusClaimable || spinSheet || intro.show || firstSpinPending || invitePending) return;
     const today = utcDay();
     if (!shouldAutoShow(useDailyBonus.getState(), true, today, playedBefore)) return;
     useDailyBonus.getState().noteAutoShown(today);
     setBonusSheet(true);
-  }, [bonusClaimable, playedBefore, spinSheet, intro.show, firstSpinPending]);
+  }, [bonusClaimable, playedBefore, spinSheet, intro.show, firstSpinPending, invitePending]);
 
   // The first-game spin opens by itself, once per device, the first time Home
   // finds it owed: right after a player's first finished game, the reward
@@ -222,10 +225,24 @@ export function HomeScreen() {
   // within a day). Dismissed, it never opens itself again; the tile keeps its
   // badge. Never over the intro or the bonus calendar.
   useEffect(() => {
-    if (!firstSpinPending || spinSheet || bonusSheet || intro.show) return;
+    if (!firstSpinPending || spinSheet || bonusSheet || intro.show || invitePending) return;
     useProfile.getState().markFirstSpinShown();
     setSpinSheet(true);
-  }, [firstSpinPending, spinSheet, bonusSheet, intro.show]);
+  }, [firstSpinPending, spinSheet, bonusSheet, intro.show, invitePending]);
+
+  // "Play with friends on WhatsApp" from a results screen: the game has been
+  // left, so once the online store is idle, open a free room (create() takes
+  // the player to its lobby) and hand its link to WhatsApp. Cleared first, so
+  // a remount can't open a second room.
+  useEffect(() => {
+    if (!invitePending || (onlineStatus !== "idle" && onlineStatus !== "error")) return;
+    useRoomInvite.getState().clear();
+    void (async () => {
+      await useOnlineStore.getState().create(0);
+      const room = useOnlineStore.getState();
+      if (room.status === "lobby" && room.roomCode) await inviteRoomOnWhatsApp(room.roomCode, 0);
+    })();
+  }, [invitePending, onlineStatus]);
 
   // Warm the presence map so the friends-online line is real, not stale.
   useEffect(() => pollPresence(), []);

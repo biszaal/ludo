@@ -28,7 +28,7 @@ import { setBackInterceptor } from "../store/navStore";
 import { confirm } from "../store/confirmStore";
 import { seatColors } from "@ludo/engine";
 import { CoinGlyph } from "../components/CoinsPill";
-import { copyCode } from "../lib/invite";
+import { copyCode, inviteRoomOnWhatsApp } from "../lib/invite";
 import { formatCompact } from "../lib/format";
 import { potFor } from "../lib/economy";
 import { font, palette, radius, space, teamColor } from "../theme";
@@ -170,11 +170,15 @@ export function LobbyScreen() {
             {copied ? t("common.copiedToClipboard") : t("lobby.tapCodeToCopy")}
           </Text>
           {roomCode ? (
-            <View style={{ alignSelf: "stretch" }}>
+            <View style={{ alignSelf: "stretch", gap: space.sm }}>
+              {/* WhatsApp first: it is where most players' families and friend
+                  groups already are, and a new player has no in-app friends
+                  yet. It falls back to the share sheet without WhatsApp. */}
+              <Button label={t("invite.whatsapp")} onPress={() => void inviteRoomOnWhatsApp(roomCode, stake)} />
               {/* Opens the friends list in place. It used to go straight to the
                   OS share sheet, so inviting an in-app friend meant leaving the
                   lobby for the Friends screen to invite them back to it. */}
-              <Button label={t("lobby.inviteFriends")} onPress={() => setInviting(true)} />
+              <Button label={t("lobby.inviteFriends")} variant="ghost" onPress={() => setInviting(true)} />
             </View>
           ) : null}
         </View>
