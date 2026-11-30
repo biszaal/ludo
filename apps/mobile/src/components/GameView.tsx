@@ -34,6 +34,7 @@ import { CoinGlyph } from "./CoinsPill";
 import { ContentColumn } from "./ContentColumn";
 import { useLayout } from "../lib/useLayout";
 import { PushPromptOffer } from "../lib/pushPromptOffer";
+import { useRoomInvite } from "../store/roomInviteStore";
 import { ReviewOffer } from "../lib/reviewOffer";
 import {
   CHIP_COLUMN,
@@ -137,6 +138,10 @@ interface GameViewProps {
   /** Replaces the computed hint under the status line (Frenzy has no turn
    *  phase for it to be computed from). */
   hint?: string;
+  /** Offer "Play with friends on WhatsApp" on the results: leave the usual way,
+   *  then Home opens a free room and sends its link. Not for friend rooms,
+   *  whose Rematch already keeps the same friends together. */
+  inviteFriendsAfter?: boolean;
   /** Controlled pause, for a game whose clocks must stop with the menu
    *  (Frenzy). Omitted, the view keeps its own. */
   paused?: boolean;
@@ -209,6 +214,7 @@ export function GameView({
   hint,
   paused: pausedProp,
   onPausedChange,
+  inviteFriendsAfter = false,
 }: GameViewProps) {
   const t = useT();
   useEffect(() => {
@@ -907,6 +913,14 @@ export function GameView({
           onBackToGame={() => setStandingsOpen(false)}
           enterDelayMs={fromCelebration.current || liveStandings ? 100 : 900}
           onChallenge={finished && !!mySeat && championId === mySeat.id ? () => void shareChallenge() : undefined}
+          onPlayWithFriends={
+            finished && inviteFriendsAfter
+              ? () => {
+                  useRoomInvite.getState().request();
+                  leaveAfterAd();
+                }
+              : undefined
+          }
           onHome={leaveAfterAd}
         />
       )}

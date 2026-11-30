@@ -83,6 +83,7 @@ export function GameScreen() {
 
   return (
     <GameView
+      inviteFriendsAfter
       state={state}
       validMoves={validMoves}
       lastRoll={lastRoll}

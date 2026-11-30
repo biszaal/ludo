@@ -41,3 +41,13 @@ export function friendCodeFromUrl(raw: string | null): string | null {
     return FRIEND_CODE.test(code) ? code : null;
   } catch { return null; }
 }
+
+/**
+ * WhatsApp's own "send" link: opens WhatsApp's chat picker with the text
+ * already typed. The app scheme, not wa.me: wa.me opens a web page when
+ * WhatsApp isn't installed, whereas the scheme fails outright, and that
+ * failure is what tells the caller to fall back to the share sheet.
+ */
+export function whatsappSendUrl(text: string): string {
+  return `whatsapp://send?text=${encodeURIComponent(text)}`;
+}

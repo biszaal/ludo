@@ -1,4 +1,4 @@
-import { inviteUrl, codeFromUrl, friendCodeFromUrl, friendInviteUrl } from "./inviteLinks";
+import { inviteUrl, codeFromUrl, friendCodeFromUrl, friendInviteUrl, whatsappSendUrl } from "./inviteLinks";
 import { challengeShareMessage } from "./referrals";
 import { trackProductEvent } from "./analytics";
 import { t } from "../i18n";
@@ -26,17 +26,38 @@ import { useProfile } from "../store/profileStore";
 import { useReferrals } from "../store/referralStore";
 import { useNav } from "../store/navStore";
 
-/** Open the OS share sheet with the room invite. Best-effort (user may cancel).
- *  The stake goes in the text so nobody taps into a pot they didn't expect. */
+/** The room invite's text: code, link, and the stake when there is one, so
+ *  nobody taps into a pot they didn't expect. */
+function roomInviteMessage(code: string, stake: number): string {
+  const pot = stake > 0 ? t("invite.stake", { stake }) : "";
+  return t("invite.message", { code, stake: pot, url: inviteUrl(code) });
+}
+
+/** Open the OS share sheet with the room invite. Best-effort (user may cancel). */
 export async function shareInvite(code: string, stake = 0): Promise<void> {
   try {
-    const pot = stake > 0 ? t("invite.stake", { stake }) : "";
-    const result = await Share.share({
-      message: t("invite.message", { code, stake: pot, url: inviteUrl(code) }),
-    });
+    const result = await Share.share({ message: roomInviteMessage(code, stake) });
     if (result.action === Share.sharedAction) trackProductEvent("invite_shared");
   } catch {
     // user dismissed or no share targets — nothing to do
+  }
+}
+
+/**
+ * The room invite straight into WhatsApp, text typed, one tap from sending.
+ * WhatsApp is how most of our players' families and friend groups talk, and
+ * the share sheet made that two taps and a hunt. Without WhatsApp (the link
+ * can't be opened) it falls back to the share sheet.
+ *
+ * Counted as a share when WhatsApp opens: it can't report whether the
+ * message was then sent, so this overcounts slightly against the sheet path.
+ */
+export async function inviteRoomOnWhatsApp(code: string, stake = 0): Promise<void> {
+  try {
+    await Linking.openURL(whatsappSendUrl(roomInviteMessage(code, stake)));
+    trackProductEvent("invite_shared");
+  } catch {
+    await shareInvite(code, stake);
   }
 }
 
