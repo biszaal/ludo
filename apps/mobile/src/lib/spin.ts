@@ -75,10 +75,20 @@ export function tileTickMs(ms: number): number {
 /** Each segment's chance, as shown on the odds screen: "28%", "2.5%", "0.1%". */
 export function odds(segments: Segment[]): { label: Segment; pct: string }[] {
   const total = segments.reduce((sum, s) => sum + s.w, 0);
-  return segments.map((label) => {
-    const pct = total > 0 ? Math.round((label.w / total) * 1000) / 10 : 0;
-    return { label, pct: `${pct}%` };
-  });
+  return segments.map((label) => ({ label, pct: `${percent(label.w, total)}%` }));
+}
+
+/**
+ * One decimal for ordinary odds ("28", "2.5"), two below 1% so a jackpot's
+ * 0.02% (0093) never reads as "0" — a listed prize has to look as winnable as
+ * it really is. Never "0" for a prize that can actually be drawn.
+ */
+function percent(w: number, total: number): string {
+  if (total <= 0 || w <= 0) return "0";
+  const raw = (w / total) * 100;
+  if (raw >= 1) return String(Math.round(raw * 10) / 10);
+  const fine = Math.round(raw * 100) / 100;
+  return fine > 0 ? String(fine) : "<0.01";
 }
 
 export type WedgeFill = "ivory" | "navy" | "gold";

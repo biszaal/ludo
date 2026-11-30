@@ -74,6 +74,7 @@ before(async () => {
   await db.exec(await migration('0086_reward_spin.sql'));
   await db.exec(await migration('0087_spin_ext_id_per_user.sql'));
   await db.exec(await migration('0089_spin_status_preview.sql'));
+  await db.exec(await migration('0093_spin_jackpots.sql'));
 });
 after(async () => { await db?.close(); });
 beforeEach(async () => {
@@ -86,13 +87,15 @@ test('the migration seeds the spin block once and never overwrites it', async ()
   await db.exec(await migration('0086_reward_spin.sql'));
   await db.exec(await migration('0087_spin_ext_id_per_user.sql'));
   await db.exec(await migration('0089_spin_status_preview.sql'));
+  await db.exec(await migration('0093_spin_jackpots.sql'));
   const seeded = (await one(`select value->'spin' s from app_config where key = 'default'`)).s;
   assert.equal(seeded.enabled, false);
-  assert.equal(seeded.tableVersion, 1);
+  assert.equal(seeded.tableVersion, 2, '0086 seeds version 1; 0093 moves it to version 2 with jackpots');
   await query(`update app_config set value = jsonb_set(value, '{spin,enabled}', 'true') where key = 'default'`);
   await db.exec(await migration('0086_reward_spin.sql'));
   await db.exec(await migration('0087_spin_ext_id_per_user.sql'));
   await db.exec(await migration('0089_spin_status_preview.sql'));
+  await db.exec(await migration('0093_spin_jackpots.sql'));
   assert.equal((await one(`select value->'spin'->'enabled' e from app_config where key = 'default'`)).e, true);
 });
 
@@ -346,4 +349,46 @@ test('status previews the daily wheel only when nothing is owed', async () => {
   assert.equal(idle.tier, 'silver');
   assert.equal(idle.preview.wheel, 'silver');
   assert.deepEqual(idle.preview.segments, (await one(`select spin_table('silver') t`)).t);
+});
+
+// 0093: rare jackpots, exempt from the daily cap, inside a budget.
+const JACKPOT_BRONZE = [{ coins: 50, w: 10 }, { coins: 500, w: 5 }, { coins: 10000, w: 1, jackpot: true }];
+
+test('the migration moves a version-1 table to version 2 with jackpots, once, keeping the switch', async () => {
+  await query(`insert into app_config(key, value) values ('default', jsonb_build_object('spin', spin_default_config() || '{"enabled": true}'))`);
+  await db.exec(await migration('0093_spin_jackpots.sql'));
+  const spin = (await one(`select value->'spin' s from app_config where key = 'default'`)).s;
+  assert.equal(spin.enabled, true);
+  assert.equal(spin.tableVersion, 2);
+  assert.deepEqual(spin.jackpotBudget, { coins: 50000, gems: 500 });
+  assert.deepEqual(spin.tables.silver.filter((x) => x.jackpot), [{ coins: 10000, w: 5, jackpot: true }, { gems: 100, w: 5, jackpot: true }]);
+  // Every normal prize keeps its odds: weights x10, totals 10,000 before the jackpots.
+  assert.equal(spin.tables.gold.filter((x) => !x.jackpot).reduce((t, x) => t + x.w, 0), 10000);
+  assert.deepEqual(spin.tables.firstGame, spin_default_firstGame());
+  const before = JSON.stringify(spin);
+  await db.exec(await migration('0093_spin_jackpots.sql'));
+  assert.equal(JSON.stringify((await one(`select value->'spin' s from app_config where key = 'default'`)).s), before);
+});
+function spin_default_firstGame() {
+  return [{ coins: 100, w: 400 }, { coins: 150, w: 300 }, { coins: 200, w: 200 }, { gems: 5, w: 80 }, { coins: 500, w: 20 }];
+}
+
+test('a jackpot pays in full past the daily coin cap', async () => {
+  await enable({ tables: { ...(await one('select spin_default_config()->\'tables\' t')).t, bronze: JACKPOT_BRONZE }, jackpotBudget: { coins: 50000, gems: 500 }, dailyCoinCap: 100 });
+  const r = await claim(A, 'daily', rid(1), { roll: 15 });
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.prize, { coins: 10000 });
+  assert.equal(r.segment, 2);
+});
+
+test('once the jackpot budget is spent, a drawn jackpot pays the largest normal prize', async () => {
+  await enable({ tables: { ...(await one('select spin_default_config()->\'tables\' t')).t, bronze: JACKPOT_BRONZE }, jackpotBudget: { coins: 5000, gems: 0 } });
+  const r = await claim(A, 'daily', rid(1), { roll: 15 });
+  assert.deepEqual([r.prize, r.segment], [{ coins: 500 }, 1]);
+});
+
+test('the daily cap never swaps a jackpot in', async () => {
+  await enable({ tables: { ...(await one('select spin_default_config()->\'tables\' t')).t, bronze: [{ coins: 400, w: 10 }, { coins: 10000, w: 1, jackpot: true }] }, jackpotBudget: { coins: 50000, gems: 500 }, dailyCoinCap: 100 });
+  const r = await claim(A, 'daily', rid(1), { roll: 0 });
+  assert.deepEqual(r.prize, { coins: 400 }, 'nothing normal fits under the cap: the smallest normal prize, never the jackpot');
 });
