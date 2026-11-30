@@ -20,7 +20,7 @@
  */
 
 import { useEffect, useState } from "react";
-import { Text, View, useWindowDimensions } from "react-native";
+import { ScrollView, Text, View, useWindowDimensions } from "react-native";
 import Animated, { Easing, FadeIn, FadeInDown } from "react-native-reanimated";
 import type { GameState } from "@ludo/engine";
 import { Button } from "./Button";
@@ -120,8 +120,6 @@ export function ResultsOverlay({ state, nameFor, avatarFor, countryFor, onRematc
         // bubbles) and would otherwise draw over this overlay on iOS.
         zIndex: 40,
         backgroundColor: "rgba(20,23,28,0.94)",
-        paddingHorizontal: space.xl,
-        justifyContent: "space-between",
       }}
     >
       {/* The burst is the final whistle — a mid-match peek at the standings
@@ -141,8 +139,18 @@ export function ResultsOverlay({ state, nameFor, avatarFor, countryFor, onRematc
         />
       )}
 
-      {/* Winner block */}
-      <Animated.View entering={FadeInDown.delay(enterDelayMs + 150).duration(320).easing(Easing.out(Easing.cubic))} style={{ alignItems: "center", marginTop: height * 0.14, gap: space.md }}>
+      {/* Scrolls only when it must. On a tall phone the content is shorter
+          than the screen and lays out as before (winner top, actions bottom);
+          on a small one (iPhone SE, 360x640 Android, large text) the actions
+          used to run off the bottom and the rows overlapped the text above. */}
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ flexGrow: 1, justifyContent: "space-between", paddingHorizontal: space.xl, gap: space.md }}
+        showsVerticalScrollIndicator={false}
+        bounces={false}
+      >
+      {/* Winner block. Less air above it on a short screen. */}
+      <Animated.View entering={FadeInDown.delay(enterDelayMs + 150).duration(320).easing(Easing.out(Easing.cubic))} style={{ alignItems: "center", marginTop: height * (height < 760 ? 0.06 : 0.14), gap: space.md }}>
         {winnerAvatar ? (
           <AvatarGlyph id={winnerAvatar} size={72} />
         ) : (
@@ -264,6 +272,7 @@ export function ResultsOverlay({ state, nameFor, avatarFor, countryFor, onRematc
           <Text style={{ fontFamily: font.regular, fontSize: 13, color: palette.mutedSteel, textAlign: "center" }}>{footnote}</Text>
         ) : null}
       </View>
+      </ScrollView>
     </Animated.View>
   );
 }
