@@ -234,6 +234,7 @@ export const ne: Strings = {
   "invite.friendMessage": "लुडोमा मलाई साथी थप्नुहोस्! म {name} हुँ, मेरो साथी कोड {code} हो।\n{url}",
   "referral.cardTitle": "साथीलाई बोलाउनुहोस्: तपाईंलाई {inviterCoins} सिक्का, उनलाई {inviteeCoins}",
   "referral.cardRule": "साथीले तपाईंको कोड थपेर {games} खेल खेलेपछि",
+  "referral.promoUntil": "सीमित समय: {date} सम्म",
   "referral.shareCode": "मेरो कोड {code} सेयर गर्नुहोस्",
   "referral.empty": "अहिलेसम्म कोही छैन। खेलमा नयाँ साथीलाई आफ्नो कोड पठाउनुहोस्।",
   "referral.playing": "{games} मध्ये {played} खेल",

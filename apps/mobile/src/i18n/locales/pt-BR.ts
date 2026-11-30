@@ -234,6 +234,7 @@ export const ptBR: Strings = {
   "invite.friendMessage": "Me adicione como amigo no Ludo! Sou {name} e meu código de amigo é {code}.\n{url}",
   "referral.cardTitle": "Convide amigos: você ganha {inviterCoins} moedas e eles ganham {inviteeCoins}",
   "referral.cardRule": "Quando um amigo adicionar seu código e jogar {games} partidas",
+  "referral.promoUntil": "Por tempo limitado: até {date}",
   "referral.shareCode": "Compartilhar meu código {code}",
   "referral.empty": "Ninguém ainda. Compartilhe seu código com um amigo que seja novo no jogo.",
   "referral.playing": "{played} de {games} partidas",

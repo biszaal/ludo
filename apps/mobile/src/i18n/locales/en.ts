@@ -255,6 +255,7 @@ export const en = {
   "invite.friendMessage": "Add me on Ludo! I’m {name}, my friend code is {code}.\n{url}",
   "referral.cardTitle": "Invite friends: you get {inviterCoins} coins, they get {inviteeCoins}",
   "referral.cardRule": "When a friend adds your code and plays {games} games",
+  "referral.promoUntil": "Limited time: until {date}",
   "referral.shareCode": "Share my code {code}",
   "referral.empty": "Nobody yet. Share your code with a friend who’s new to the game.",
   "referral.playing": "{played} of {games} games",

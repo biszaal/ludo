@@ -237,6 +237,7 @@ export const ur: Strings = {
   "invite.friendMessage": "لڈو پر مجھے دوست کے طور پر شامل کریں! میں {name} ہوں، میرا فرینڈ کوڈ {code} ہے۔\n{url}",
   "referral.cardTitle": "دوستوں کو بلائیں: آپ کو {inviterCoins} سکے، انہیں {inviteeCoins}",
   "referral.cardRule": "جب کوئی دوست آپ کا کوڈ شامل کر کے {games} گیمز کھیلے",
+  "referral.promoUntil": "محدود وقت: {date} تک",
   "referral.shareCode": "میرا کوڈ {code} بھیجیں",
   "referral.empty": "ابھی کوئی نہیں۔ اپنا کوڈ کسی ایسے دوست کو بھیجیں جو گیم میں نیا ہو۔",
   "referral.playing": "{games} میں سے {played} گیمز",
