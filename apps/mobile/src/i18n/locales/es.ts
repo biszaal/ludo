@@ -240,6 +240,7 @@ export const es: Strings = {
   "invite.friendMessage": "¡Agrégame como amigo en Ludo! Soy {name} y mi código de amigo es {code}.\n{url}",
   "referral.cardTitle": "Invita amigos: tú recibes {inviterCoins} monedas y ellos {inviteeCoins}",
   "referral.cardRule": "Cuando un amigo agregue tu código y juegue {games} partidas",
+  "referral.promoUntil": "Por tiempo limitado: hasta el {date}",
   "referral.shareCode": "Compartir mi código {code}",
   "referral.empty": "Nadie todavía. Comparte tu código con un amigo que sea nuevo en el juego.",
   "referral.playing": "{played} de {games} partidas",

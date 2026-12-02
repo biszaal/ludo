@@ -237,6 +237,7 @@ export const bn: Strings = {
   "invite.friendMessage": "লুডুতে আমাকে বন্ধু হিসেবে যোগ করুন! আমি {name}, আমার ফ্রেন্ড কোড {code}।\n{url}",
   "referral.cardTitle": "বন্ধুদের আমন্ত্রণ জানান: আপনি পাবেন {inviterCoins} কয়েন, ওরা পাবে {inviteeCoins}",
   "referral.cardRule": "যখন কোনো বন্ধু আপনার কোড যোগ করে {games}টি গেম খেলবে",
+  "referral.promoUntil": "সীমিত সময়: {date} পর্যন্ত",
   "referral.shareCode": "আমার কোড {code} শেয়ার করুন",
   "referral.empty": "এখনো কেউ নেই। খেলায় নতুন কোনো বন্ধুকে আপনার কোড পাঠান।",
   "referral.playing": "{games}টির মধ্যে {played}টি গেম",

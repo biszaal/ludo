@@ -20,10 +20,15 @@ export interface ReferralFriend {
   gamesPlayed: number;
   state: ReferralState;
   rewardedAt: string | null;
+  /** What this referral actually paid each side (0092); absent from older servers. */
+  paidInviter?: number | null;
+  paidInvitee?: number | null;
 }
 
 export interface ReferralsResponse {
-  config: { enabled: boolean; inviterCoins: number; inviteeCoins: number; gamesRequired: number };
+  /** The current offer. While the limited-time promo is live (0092) it IS the
+   *  promo's amounts and game count, and `promoEndsAt` says until when. */
+  config: { enabled: boolean; inviterCoins: number; inviteeCoins: number; gamesRequired: number; promoEndsAt?: string };
   /** Friends this player brought, newest first. */
   invited: ReferralFriend[];
   /** Who brought this player, if anyone. */
@@ -49,7 +54,7 @@ export function cardRows(r: ReferralsResponse, t: Translate): CardRow[] {
         : f.state === "nextDay"
           ? t("referral.nextDay")
           : f.state === "rewarded"
-            ? t("referral.rewarded", { coins: inviterCoins })
+            ? t("referral.rewarded", { coins: f.paidInviter ?? inviterCoins })
             : t("referral.capped"),
     done: f.state === "rewarded" || f.state === "capped",
   }));
@@ -79,12 +84,12 @@ export function unannounced(r: ReferralsResponse, announced: readonly string[], 
   const out: Announcement[] = [];
   for (const f of r.invited) {
     if (f.state === "rewarded" && recent(f)) {
-      out.push({ key: `${f.id}:inviter`, coins: r.config.inviterCoins, name: f.name, side: "inviter" });
+      out.push({ key: `${f.id}:inviter`, coins: f.paidInviter ?? r.config.inviterCoins, name: f.name, side: "inviter" });
     }
   }
   const by = r.invitedBy;
   if (by && (by.state === "rewarded" || by.state === "capped") && recent(by)) {
-    out.push({ key: `${by.id}:invitee`, coins: r.config.inviteeCoins, name: by.name, side: "invitee" });
+    out.push({ key: `${by.id}:invitee`, coins: by.paidInvitee ?? r.config.inviteeCoins, name: by.name, side: "invitee" });
   }
   return out.filter((a) => !seen.has(a.key));
 }
@@ -101,4 +106,12 @@ export function friendShareMessage(t: Translate, name: string, code: string, url
  *  programme on its existing rules; the coin line only while it is on. */
 export function challengeShareMessage(t: Translate, name: string, code: string, url: string, rewardOn: boolean): string {
   return t(rewardOn ? "invite.challengeMessageReward" : "invite.challengeMessage", { name, code, url });
+}
+
+/** The promo's last day, short and local ("14 Dec"), from its exclusive end. */
+export function promoLastDay(endsAt: string | undefined, locale?: string): string | null {
+  if (!endsAt) return null;
+  const end = Date.parse(endsAt);
+  if (!Number.isFinite(end)) return null;
+  return new Date(end - 1000).toLocaleDateString(locale, { day: "numeric", month: "short", timeZone: "UTC" });
 }

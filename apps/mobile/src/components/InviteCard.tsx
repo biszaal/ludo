@@ -15,7 +15,7 @@ import { CoinGlyph } from "./CoinsPill";
 import { useReferrals } from "../store/referralStore";
 import { useFriends } from "../store/friendsStore";
 import { useProfile } from "../store/profileStore";
-import { cardRows, friendShareMessage } from "../lib/referrals";
+import { cardRows, friendShareMessage, promoLastDay } from "../lib/referrals";
 import { friendInviteUrl } from "../lib/inviteLinks";
 import { tapLight } from "../lib/haptics";
 import { font, palette, space } from "../theme";
@@ -34,6 +34,7 @@ export function InviteCard() {
   if (!data || !data.config.enabled) return null;
   const { inviterCoins, inviteeCoins, gamesRequired } = data.config;
   const rows = cardRows(data, t);
+  const promoUntil = promoLastDay(data.config.promoEndsAt);
 
   const onShare = async () => {
     if (!myCode) return;
@@ -56,6 +57,10 @@ export function InviteCard() {
       <Text style={{ fontFamily: font.regular, fontSize: 13, color: palette.mutedSteel }}>
         {t("referral.cardRule", { games: gamesRequired })}
       </Text>
+      {/* The limited-time promo (0092): the amounts above are already the promo's. */}
+      {promoUntil ? (
+        <Text style={{ fontFamily: font.semibold, fontSize: 13, color: "#F5C542" }}>{t("referral.promoUntil", { date: promoUntil })}</Text>
+      ) : null}
       {myCode ? <Button label={t("referral.shareCode", { code: myCode })} onPress={() => void onShare()} /> : null}
       {rows.length === 0 ? (
         <Text style={{ fontFamily: font.regular, fontSize: 13, color: palette.mutedSteel }}>{t("referral.empty")}</Text>

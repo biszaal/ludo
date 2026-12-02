@@ -10,7 +10,7 @@ vi.mock("../src/net/api", () => ({ getReferrals: vi.fn() }));
 
 import * as api from "../src/net/api";
 import { LOCALES, translate, type Locale } from "../src/i18n";
-import { cardRows, challengeShareMessage, friendShareMessage, unannounced, type ReferralsResponse } from "../src/lib/referrals";
+import { cardRows, challengeShareMessage, friendShareMessage, unannounced, type ReferralsResponse, promoLastDay } from "../src/lib/referrals";
 import { useReferrals } from "../src/store/referralStore";
 
 const en = (key: Parameters<typeof translate>[1], params?: Parameters<typeof translate>[2]) => translate("en", key, params);
@@ -157,5 +157,22 @@ describe("useReferrals", () => {
     useReferrals.getState().markAnnounced(["x:inviter"]);
     useReferrals.getState().markAnnounced(["x:inviter", "y:invitee"]);
     expect(useReferrals.getState().announced).toEqual(["x:inviter", "y:invitee"]);
+  });
+});
+
+describe("referral promo (0092)", () => {
+  it("names the promo's last day from its exclusive end", () => {
+    expect(promoLastDay("2026-12-15T00:00:00Z", "en-GB")).toBe("14 Dec");
+    expect(promoLastDay(undefined)).toBeNull();
+    expect(promoLastDay("not a date")).toBeNull();
+  });
+
+  it("announces what a referral actually paid, not the current offer", () => {
+    const r = {
+      config: { enabled: true, inviterCoins: 2000, inviteeCoins: 1000, gamesRequired: 3, promoEndsAt: "2026-12-15T00:00:00Z" },
+      invited: [{ id: "a", name: "Ravi", avatarId: null, gamesPlayed: 2, state: "rewarded" as const, rewardedAt: null, paidInviter: 200, paidInvitee: 100 }],
+      invitedBy: null,
+    };
+    expect(unannounced(r as never, []).map((a) => a.coins)).toEqual([200]);
   });
 });
