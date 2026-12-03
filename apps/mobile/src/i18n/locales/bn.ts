@@ -593,4 +593,7 @@ export const bn: Strings = {
   "intro.entryA11y": "{players} অনলাইন, প্রবেশ {coins} কয়েন",
   "intro.vsAi": "AI-এর সাথে · অফলাইন",
   "intro.changeLater": "খেলোয়াড় আর প্রবেশ যেকোনো সময় PLAY থেকে বদলাতে পারবেন।",
+  "firstGame.rewardTitle": "দারুণ খেলা!",
+  "firstGame.rewardBody": "প্রথম খেলা শেষ করার জন্য স্বাগত উপহার।",
+  "firstGame.coinsNote": "কয়েনের কোনো নগদ মূল্য নেই এবং তা নগদে রূপান্তর করা যায় না।",
 };

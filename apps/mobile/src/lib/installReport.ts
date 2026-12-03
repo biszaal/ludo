@@ -27,6 +27,15 @@ const keychain = {
   setItem: (key: string, value: string) => SecureStore.setItemAsync(key, value, KEYCHAIN_OPTIONS),
 };
 
+/** This phone's ID (lib/deviceId), or null where the platform gives none. */
+export function currentDeviceId(): Promise<string | null> {
+  return deviceIdFor(Platform.OS, {
+    androidId: () => (Platform.OS === "android" ? Application.getAndroidId() : null),
+    keychain,
+    newId: randomId,
+  });
+}
+
 let running = false;
 
 async function run(): Promise<void> {
@@ -54,12 +63,7 @@ async function run(): Promise<void> {
       store,
     });
     await reportDeviceOnce(userId, {
-      deviceId: () =>
-        deviceIdFor(Platform.OS, {
-          androidId: () => (Platform.OS === "android" ? Application.getAndroidId() : null),
-          keychain,
-          newId: randomId,
-        }),
+      deviceId: currentDeviceId,
       send: reportDevice,
       store,
     });

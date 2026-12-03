@@ -81,6 +81,10 @@ export interface AppConfig {
   /** Online modes the server has opened (0074). Off by default: a build must
    *  not offer what an older function would silently deal as classic. */
   modes: { blitzOnline: boolean };
+  /** Server-switched events. `firstGameReward` (0092) is off until the owner
+   *  turns it on: it also gates the instant first game, so with it off a new
+   *  player sees the welcome intro exactly as before. */
+  event: { firstGameReward: { enabled: boolean; coins: number; gems: number } };
   /**
    * Store-version floor, read from the same `config` document. Both empty
    * until the owner sets them. `minVersion` is a hard stop; `recommendedVersion`
@@ -131,6 +135,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   },
   shop: { enabled: true, coinPacksEnabled: false },
   modes: { blitzOnline: false },
+  event: { firstGameReward: { enabled: false, coins: 200, gems: 1 } },
   // Empty on purpose. A missing floor is not a floor: nothing is blocked
   // until the owner writes a version into the app_config row.
   update: { minVersion: "", recommendedVersion: "" },

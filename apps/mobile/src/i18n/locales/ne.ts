@@ -594,4 +594,7 @@ export const ne: Strings = {
   "intro.entryA11y": "{players} अनलाइन, प्रवेश {coins} सिक्का",
   "intro.vsAi": "AI सँग · अफलाइन",
   "intro.changeLater": "खेलाडी र प्रवेश जुनसुकै बेला PLAY बाट बदल्न सकिन्छ।",
+  "firstGame.rewardTitle": "राम्रो खेल!",
+  "firstGame.rewardBody": "पहिलो खेल सकेकोमा स्वागत उपहार।",
+  "firstGame.coinsNote": "सिक्काको नगद मूल्य छैन र निकाल्न मिल्दैन।",
 };

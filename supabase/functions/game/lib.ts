@@ -426,6 +426,7 @@ export const LIMITS = {
   // are write-once in SQL; the ceiling only bounds a looping client.
   installSource: 10,
   deviceSeen: 20,
+  firstGameReward: 10,
   // Home reads the spin state on every visit (and after every game), like the
   // other read ops; a claim is a tap or two a day.
   spinState: 120,
