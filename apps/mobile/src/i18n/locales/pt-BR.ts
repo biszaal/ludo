@@ -594,4 +594,7 @@ export const ptBR: Strings = {
   "intro.entryA11y": "{players} online, entrada de {coins} moedas",
   "intro.vsAi": "Contra a IA · offline",
   "intro.changeLater": "Você pode mudar jogadores e entrada quando quiser em PLAY.",
+  "firstGame.rewardTitle": "Bela partida!",
+  "firstGame.rewardBody": "Um presente de boas-vindas por terminar sua primeira partida.",
+  "firstGame.coinsNote": "As moedas não têm valor em dinheiro e não podem ser sacadas.",
 };
