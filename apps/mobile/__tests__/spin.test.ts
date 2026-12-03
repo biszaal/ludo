@@ -162,3 +162,14 @@ describe("firstSpinDue", () => {
     expect(firstSpinDue(null, false)).toBe(false);
   });
 });
+
+describe("odds for rare prizes (0093)", () => {
+  it("shows a jackpot's real odds instead of rounding it to 0%", () => {
+    const silver = [{ coins: 50, w: 3000 }, { coins: 1000, w: 50 }, { coins: 10000, w: 5 }, { gems: 100, w: 5 }];
+    const total = 3060;
+    expect(odds(silver).map((o) => o.pct)).toEqual([
+      `${Math.round((3000 / total) * 1000) / 10}%`, "1.6%", "0.16%", "0.16%",
+    ]);
+    expect(odds([{ coins: 1, w: 1 }, { coins: 2, w: 99999 }])[0]!.pct).toBe("<0.01%");
+  });
+});
