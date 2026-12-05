@@ -1,4 +1,4 @@
--- 0092: first-game reward, paid once per account and once per phone.
+-- 0094: first-game reward, paid once per account and once per phone.
 --
 -- A new player who finishes their very first game (a short game against the
 -- computer, started for them) is paid coins and gems whether they won or lost.
@@ -76,7 +76,8 @@ declare
   max_age  int;
   signed   timestamptz;
   hashes   text[];
-  no       constant jsonb := '{"granted": false, "coins": 0, "gems": 0}';
+  v_hash   text;
+  no      constant jsonb := '{"granted": false, "coins": 0, "gems": 0}';
 begin
   if cfg is null or (cfg->>'enabled') is distinct from 'true' then
     return no || '{"reason": "disabled"}';
@@ -102,10 +103,17 @@ begin
     return no || '{"reason": "already_claimed"}';
   end if;
 
-  select array_agg(device_hash) into hashes from user_devices where user_id = p_user;
+  select array_agg(device_hash order by device_hash) into hashes from user_devices where user_id = p_user;
   if hashes is null then
     return no || '{"reason": "no_device"}';
   end if;
+
+  -- And one claim per phone at a time: the lock above is per account, so two
+  -- accounts on one phone could otherwise both read "phone unused" and both be
+  -- paid. Taken in hash order, so claims that share phones can't deadlock.
+  foreach v_hash in array hashes loop
+    perform pg_advisory_xact_lock(hashtext('first-game-reward-device:' || v_hash));
+  end loop;
   if exists (select 1 from first_game_reward_devices where device_hash = any (hashes)) then
     return no || '{"reason": "device_used"}';
   end if;

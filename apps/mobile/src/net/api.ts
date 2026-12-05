@@ -1165,7 +1165,7 @@ export interface FirstGameReward {
   gems: number;
 }
 
-/** The first-game reward (0092). The server decides; a refusal is `granted: false`. */
+/** The first-game reward (0094). The server decides; a refusal is `granted: false`. */
 export async function claimFirstGameReward(deviceId: string): Promise<FirstGameReward> {
   await ensureSignedIn();
   return await callGame<FirstGameReward>("firstGameReward", { deviceId });
