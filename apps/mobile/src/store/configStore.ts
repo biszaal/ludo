@@ -81,7 +81,7 @@ export interface AppConfig {
   /** Online modes the server has opened (0074). Off by default: a build must
    *  not offer what an older function would silently deal as classic. */
   modes: { blitzOnline: boolean };
-  /** Server-switched events. `firstGameReward` (0092) is off until the owner
+  /** Server-switched events. `firstGameReward` (0094) is off until the owner
    *  turns it on: it also gates the instant first game, so with it off a new
    *  player sees the welcome intro exactly as before. */
   event: { firstGameReward: { enabled: boolean; coins: number; gems: number } };
