@@ -242,6 +242,7 @@ export const hi: Strings = {
   "invite.friendMessage": "लूडो पर मुझे दोस्त के रूप में जोड़ें! मैं {name} हूँ, मेरा फ़्रेंड कोड {code} है।\n{url}",
   "referral.cardTitle": "दोस्तों को बुलाएं: आपको {inviterCoins} सिक्के, उन्हें {inviteeCoins}",
   "referral.cardRule": "जब कोई दोस्त आपका कोड जोड़कर {games} गेम खेले",
+  "referral.promoUntil": "सीमित समय: {date} तक",
   "referral.shareCode": "मेरा कोड {code} साझा करें",
   "referral.empty": "अभी कोई नहीं। अपना कोड किसी ऐसे दोस्त को भेजें जो गेम में नया हो।",
   "referral.playing": "{games} में से {played} गेम",
