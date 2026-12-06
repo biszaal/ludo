@@ -10,7 +10,7 @@
 import { memo } from "react";
 import { Pressable, Text, View } from "react-native";
 import { Canvas } from "@shopify/react-native-skia";
-import { BoardSurface } from "./Board";
+import { BoardSurface, plateRadius } from "./Board";
 import { PriceTag, type PriceCurrency } from "./PriceTag";
 import type { BoardTheme } from "../render/boardThemes";
 import { DEFAULT_DIE } from "../render/diceSkins";
@@ -56,7 +56,7 @@ export const ThemeSwatch = memo(function ThemeSwatch({ theme, selected, price = 
         transform: [{ scale: pressed ? 0.97 : 1 }],
       })}
     >
-      <View style={{ width: THUMB, height: THUMB, borderRadius: 8, overflow: "hidden" }}>
+      <View style={{ width: THUMB, height: THUMB, borderRadius: plateRadius(THUMB), overflow: "hidden" }}>
         <Canvas style={{ width: THUMB, height: THUMB }}>
           <BoardSurface size={THUMB} theme={theme} />
         </Canvas>

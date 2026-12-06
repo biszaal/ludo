@@ -255,7 +255,7 @@ export const Board = memo(function Board({ size, state, theme, isMovable, onSele
       style={{
         width: size,
         height: size,
-        borderRadius: 18,
+        borderRadius: plateRadius(size),
         backgroundColor: theme.boardBase,
         // Lifts the board off the blue table (Ludo Club look).
         shadowColor: "#000",
@@ -422,7 +422,13 @@ export function BoardSurface({ size, theme, ornament = true }: { size: number; t
   // for byte as they always have.
   const plate: PlateWash = theme.plate ?? { colors: [shade(theme.boardBase, 0.02), shade(theme.boardBase, -0.07)] };
   const lip = theme.lip ?? "rgba(255,255,255,0.5)";
-  const edgeWidth = theme.edgeWidth ?? 2.5;
+  // The frame (plate corner, rim, lip) is drawn in fixed points tuned for a
+  // full-size board. Below FRAME_FULL_SIZE it shrinks with the board instead,
+  // so a shop thumbnail is the same board scaled down rather than a small
+  // board with a full-size 18pt corner that cuts into the yards.
+  const k = frameScale(size);
+  const plateR = plateRadius(size);
+  const edgeWidth = (theme.edgeWidth ?? 2.5) * k;
   const emboss = theme.emboss ?? { top: "rgba(255,255,255,0.75)", bottom: "rgba(0,0,0,0.06)" };
   // Undefined rather than 1 when unset: an opacity of 1 still asks Skia for a
   // layer, and every board that has ever shipped drew these without one.
@@ -461,11 +467,11 @@ export function BoardSurface({ size, theme, ornament = true }: { size: number; t
       {/* Plate: vertical light-to-dark wash + bevel (outer edge, inner light lip).
           The plate fills the full footprint; the track interior below is scaled
           in (BOARD_INTERIOR_SCALE) so a board-coloured frame rings the cells. */}
-      <RoundedRect x={0} y={0} width={size} height={size} r={18}>
+      <RoundedRect x={0} y={0} width={size} height={size} r={plateR}>
         <Wash w={plate} size={size} />
       </RoundedRect>
       {theme.plateTop ? (
-        <RoundedRect x={0} y={0} width={size} height={size} r={18}>
+        <RoundedRect x={0} y={0} width={size} height={size} r={plateR}>
           <Wash w={theme.plateTop} size={size} />
         </RoundedRect>
       ) : null}
@@ -478,7 +484,7 @@ export function BoardSurface({ size, theme, ornament = true }: { size: number; t
         </Group>
       ) : null}
       {theme.vignette ? (
-        <RoundedRect x={0} y={0} width={size} height={size} r={18}>
+        <RoundedRect x={0} y={0} width={size} height={size} r={plateR}>
           <RadialGradient
             c={vec(size / 2, size / 2)}
             r={size * 0.72}
@@ -487,10 +493,10 @@ export function BoardSurface({ size, theme, ornament = true }: { size: number; t
           />
         </RoundedRect>
       ) : null}
-      <RoundedRect x={1.5} y={1.5} width={size - 3} height={size - 3} r={16} color={theme.boardEdge} style="stroke" strokeWidth={edgeWidth}>
+      <RoundedRect x={1.5 * k} y={1.5 * k} width={size - 3 * k} height={size - 3 * k} r={16 * k} color={theme.boardEdge} style="stroke" strokeWidth={edgeWidth}>
         {theme.edgeDash ? <DashPathEffect intervals={theme.edgeDash} /> : null}
       </RoundedRect>
-      <RoundedRect x={4} y={4} width={size - 8} height={size - 8} r={14} color={lip} style="stroke" strokeWidth={1.5} />
+      <RoundedRect x={4 * k} y={4 * k} width={size - 8 * k} height={size - 8 * k} r={14 * k} color={lip} style="stroke" strokeWidth={1.5 * k} />
       {/* The worked edge, in the clear plate between the lip and the first
           yard tile. That gap is ~3.8% of the board, which is why the band is
           sized off `size` rather than off the cell. */}
@@ -504,7 +510,7 @@ export function BoardSurface({ size, theme, ornament = true }: { size: number; t
           grout exactly as before. */}
       {theme.interior ? (
         <>
-          <RoundedRect x={0} y={0} width={size} height={size} r={14}>
+          <RoundedRect x={0} y={0} width={size} height={size} r={14 * k}>
             <Wash w={theme.interior} size={size} />
           </RoundedRect>
           {/* A material belongs to the surface it is a material OF. A board
@@ -512,7 +518,7 @@ export function BoardSurface({ size, theme, ornament = true }: { size: number; t
               rail around it — and painting it on the plate would simply put it
               under the deck, where nothing would ever see it. */}
           {texture ? (
-            <Group clip={roundedClip(0, 0, size, 14)}>
+            <Group clip={roundedClip(0, 0, size, 14 * k)}>
               <ArtLayer art={texture} color={theme.texture!.color} alpha={theme.texture!.alpha} />
             </Group>
           ) : null}
@@ -1551,9 +1557,27 @@ function ArtLayer({ art, color, alpha, dx = 0, dy = 0 }: { art: Art; color: stri
 }
 
 /** The plate's own rounded rect, as a clip for the texture pass. */
+/** Boards at least this big draw the frame at its designed point sizes. */
+const FRAME_FULL_SIZE = 180;
+
+/** 1 for a full-size board; below FRAME_FULL_SIZE, the board's share of it. */
+function frameScale(size: number) {
+  return Math.min(1, size / FRAME_FULL_SIZE);
+}
+
+/**
+ * The plate's corner radius: 18 on any full-size board, and a tenth of the
+ * board below that. A view that clips a BoardSurface should round its corners
+ * by this, so the clip follows the plate instead of cutting it or leaving a gap.
+ */
+export function plateRadius(size: number) {
+  return 18 * frameScale(size);
+}
+
 function plateClip(size: number) {
+  const r = plateRadius(size);
   const p = Skia.PathBuilder.Make();
-  p.addRRect(Skia.RRectXY(Skia.XYWHRect(0, 0, size, size), 18, 18));
+  p.addRRect(Skia.RRectXY(Skia.XYWHRect(0, 0, size, size), r, r));
   return p.detach();
 }
 
@@ -1573,7 +1597,8 @@ function circleClip(cx: number, cy: number, r: number) {
 function frameRing(size: number) {
   const inset = (size * (1 - BOARD_INTERIOR_SCALE)) / 2;
   const hole = Skia.PathBuilder.Make();
-  hole.addRRect(Skia.RRectXY(Skia.XYWHRect(inset, inset, size - inset * 2, size - inset * 2), 14, 14));
+  const r = 14 * frameScale(size);
+  hole.addRRect(Skia.RRectXY(Skia.XYWHRect(inset, inset, size - inset * 2, size - inset * 2), r, r));
   return Skia.Path.MakeFromOp(plateClip(size), hole.detach(), 2 /* Difference */) ?? plateClip(size);
 }
 
