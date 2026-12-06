@@ -13,6 +13,7 @@ import { cleanDisplayName, MAX_DISPLAY_NAME_LENGTH } from "../lib/displayName";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { kvStorage } from "../lib/storage";
+import type { FirstGameStage } from "../lib/firstGameFlow";
 
 export const MAX_NAME_LENGTH = MAX_DISPLAY_NAME_LENGTH;
 
@@ -64,6 +65,15 @@ interface ProfileState {
    * claimed theirs gets the one automatic opening too.
    */
   firstSpinShown: boolean;
+  /**
+   * Where this phone is in the instant first game (lib/firstGameFlow.ts):
+   * "none" until the game is started for a brand-new player, "playing" while
+   * it runs, "reward" once it has ended and the reward and name steps are owed,
+   * "done" for good. Not migrated: an existing install reads "none" and is
+   * retired by the intro rule before it can ever move.
+   */
+  firstGameStage: FirstGameStage;
+  setFirstGameStage: (stage: FirstGameStage) => void;
   setName: (name: string) => void;
   markNamePromptSeen: () => void;
   markIntroSeen: () => void;
@@ -88,6 +98,8 @@ export const useProfile = create<ProfileState>()(
       savePromptCount: 0,
       introSeen: false,
       firstSpinShown: false,
+      firstGameStage: "none",
+      setFirstGameStage: (stage) => set({ firstGameStage: stage }),
       avatarId: "orbit-moss",
       diceSkinId: "classic",
       setName: (name) => {

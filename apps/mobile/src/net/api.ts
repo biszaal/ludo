@@ -1159,6 +1159,18 @@ export async function reportDevice(deviceId: string): Promise<void> {
   await callGame("deviceSeen", { deviceId });
 }
 
+export interface FirstGameReward {
+  granted: boolean;
+  coins: number;
+  gems: number;
+}
+
+/** The first-game reward (0094). The server decides; a refusal is `granted: false`. */
+export async function claimFirstGameReward(deviceId: string): Promise<FirstGameReward> {
+  await ensureSignedIn();
+  return await callGame<FirstGameReward>("firstGameReward", { deviceId });
+}
+
 /** Resolve an EXACT username (case-insensitive) to a player card. Shares the
  *  code-lookup throttle server-side, and returns the same opaque "not found"
  *  for an absent, blocked, bot or self match. */

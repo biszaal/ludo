@@ -597,4 +597,7 @@ export const ur: Strings = {
   "intro.entryA11y": "{players} آن لائن، داخلہ {coins} سکے",
   "intro.vsAi": "AI کے ساتھ · آف لائن",
   "intro.changeLater": "کھلاڑی اور داخلہ آپ کسی بھی وقت PLAY سے بدل سکتے ہیں۔",
+  "firstGame.rewardTitle": "شاندار کھیل!",
+  "firstGame.rewardBody": "پہلا کھیل مکمل کرنے پر خوش آمدیدی تحفہ۔",
+  "firstGame.coinsNote": "سکوں کی کوئی نقد قیمت نہیں اور انہیں نقد میں تبدیل نہیں کیا جا سکتا۔",
 };

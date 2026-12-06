@@ -10,7 +10,7 @@
  * left. No ScrollView — on every screen the dock is on screen, not under a fold.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Canvas, Group } from "@shopify/react-native-skia";
@@ -63,6 +63,10 @@ import { EventBanner } from "../components/EventBanner";
 import { shouldAutoShow, useDailyBonus } from "../store/dailyBonusStore";
 import { useStats, useStatsLoaded } from "../store/statsStore";
 import { introEntry, playedAnyGame } from "../lib/firstGame";
+import { stageOnHome } from "../lib/firstGameFlow";
+import { currentDeviceId } from "../lib/installReport";
+import { claimFirstGameReward } from "../net/api";
+import { FirstGameRewardSheet } from "../components/FirstGameRewardSheet";
 import { useWelcomeIntro } from "../lib/useWelcomeIntro";
 import { WelcomeIntro, type IntroChoice } from "../components/WelcomeIntro";
 import { unannounced } from "../lib/referrals";
@@ -125,6 +129,52 @@ export function HomeScreen() {
   const totals = useStats((s) => s.totals);
   const playedBefore = playedAnyGame(statsLoaded ? totals : null);
   const intro = useWelcomeIntro();
+
+  // The instant first game (lib/firstGameFlow.ts). With the server switch on,
+  // the intro's own rule starts a game against the computer instead of opening
+  // the intro; Skip on the board comes back here with nothing played.
+  const firstStage = useProfile((s) => s.firstGameStage);
+  const atHome = useNav((s) => s.stack[s.stack.length - 1]?.name === "home");
+  const [firstReward, setFirstReward] = useState<{ coins: number; gems: number } | null>(null);
+  const claimingFirst = useRef(false);
+  useEffect(() => {
+    if (!intro.autoStart) return;
+    intro.done();
+    useProfile.getState().setFirstGameStage("playing");
+    newLocalGame({ players: 2, bots: 1, rules: {} });
+  }, [intro.autoStart, intro.done, newLocalGame]);
+  const finishedGames = totals.ai.played + totals.pass.played + totals.online.played;
+  useEffect(() => {
+    if (!statsLoaded) return;
+    const next = stageOnHome(firstStage, finishedGames, !atHome);
+    if (next !== firstStage) useProfile.getState().setFirstGameStage(next);
+  }, [firstStage, finishedGames, atHome, statsLoaded]);
+  useEffect(() => {
+    if (firstStage !== "reward" || !atHome || claimingFirst.current || firstReward) return;
+    claimingFirst.current = true;
+    void (async () => {
+      try {
+        const deviceId = await currentDeviceId();
+        const res = deviceId ? await claimFirstGameReward(deviceId) : null;
+        if (res?.granted) {
+          void useWallet.getState().refresh();
+          setFirstReward({ coins: res.coins, gems: res.gems });
+          return;
+        }
+      } catch {
+        // Offline or refused: no reward screen, and the name step carries on.
+      }
+      useProfile.getState().setFirstGameStage("done");
+    })().finally(() => {
+      claimingFirst.current = false;
+    });
+  }, [firstStage, atHome, firstReward]);
+  const nameSeen = useProfile((s) => s.namePromptSeen);
+  useEffect(() => {
+    // After the name step (or its skip), offer to keep the progress: the
+    // existing save-account rule decides, and the gem just paid makes it ask.
+    if (firstStage === "done" && nameSeen) savePrompt.check();
+  }, [firstStage, nameSeen, savePrompt]);
   const openQuick = (size: 2 | 4) => {
     setQuickSize(size);
     setQuickSheet(true);
@@ -217,12 +267,12 @@ export function HomeScreen() {
   useEffect(() => {
     // Never on top of the spin sheet or the intro; this runs again when they close.
     // The first-game spin goes first when it is about to open by itself.
-    if (!bonusClaimable || spinSheet || intro.show || firstSpinPending || invitePending) return;
+    if (!bonusClaimable || spinSheet || intro.show || firstSpinPending || invitePending || firstStage === "reward") return;
     const today = utcDay();
     if (!shouldAutoShow(useDailyBonus.getState(), true, today, playedBefore)) return;
     useDailyBonus.getState().noteAutoShown(today);
     setBonusSheet(true);
-  }, [bonusClaimable, playedBefore, spinSheet, intro.show, firstSpinPending, invitePending]);
+  }, [bonusClaimable, playedBefore, spinSheet, intro.show, firstSpinPending, invitePending, firstStage]);
 
   // The first-game spin opens by itself, once per device, the first time Home
   // finds it owed: right after a player's first finished game, the reward
@@ -230,10 +280,10 @@ export function HomeScreen() {
   // within a day). Dismissed, it never opens itself again; the tile keeps its
   // badge. Never over the intro or the bonus calendar.
   useEffect(() => {
-    if (!firstSpinPending || spinSheet || bonusSheet || intro.show || invitePending) return;
+    if (!firstSpinPending || spinSheet || bonusSheet || intro.show || invitePending || firstStage === "reward") return;
     useProfile.getState().markFirstSpinShown();
     setSpinSheet(true);
-  }, [firstSpinPending, spinSheet, bonusSheet, intro.show, invitePending]);
+  }, [firstSpinPending, spinSheet, bonusSheet, intro.show, invitePending, firstStage]);
 
   // "Play with friends on WhatsApp" from a results screen: the game has been
   // left, so once the online store is idle, open a free room (create() takes
@@ -430,7 +480,17 @@ export function HomeScreen() {
         />
       )}
 
-      {savePrompt.reason && !intro.show && (
+      {firstReward && (
+        <FirstGameRewardSheet
+          coins={firstReward.coins}
+          gems={firstReward.gems}
+          onClose={() => {
+            setFirstReward(null);
+            useProfile.getState().setFirstGameStage("done");
+          }}
+        />
+      )}
+      {savePrompt.reason && !intro.show && !firstReward && (
         <AccountSheet
           initialMode="save"
           heading={savePromptCopy(savePrompt.reason)}

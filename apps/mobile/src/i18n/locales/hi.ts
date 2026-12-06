@@ -598,4 +598,7 @@ export const hi: Strings = {
   "intro.entryA11y": "{players} ऑनलाइन, एंट्री {coins} सिक्के",
   "intro.vsAi": "AI से · ऑफलाइन",
   "intro.changeLater": "खिलाड़ी और एंट्री आप कभी भी PLAY से बदल सकते हैं।",
+  "firstGame.rewardTitle": "बढ़िया खेल!",
+  "firstGame.rewardBody": "पहला खेल पूरा करने पर स्वागत उपहार।",
+  "firstGame.coinsNote": "सिक्कों का कोई नकद मूल्य नहीं है और उन्हें भुनाया नहीं जा सकता।",
 };

@@ -596,4 +596,7 @@ export const es: Strings = {
   "intro.entryA11y": "{players} en línea, entrada de {coins} monedas",
   "intro.vsAi": "Contra la IA · sin conexión",
   "intro.changeLater": "Puedes cambiar los jugadores y la entrada cuando quieras desde PLAY.",
+  "firstGame.rewardTitle": "¡Buena partida!",
+  "firstGame.rewardBody": "Un regalo de bienvenida por terminar tu primera partida.",
+  "firstGame.coinsNote": "Las monedas no tienen valor en efectivo y no se pueden canjear por dinero.",
 };

@@ -65,6 +65,7 @@ import {
 import { opSendFeedback } from "./feedback.ts";
 import { opReferrals, settleReferrals } from "./referral.ts";
 import { opDeviceSeen, opInstallSource } from "./install.ts";
+import { opFirstGameReward } from "./firstGameReward.ts";
 import { opSpinClaim, opSpinState } from "./spin.ts";
 import { opBlockedList, opChat, opReportPlayer } from "./chat.ts";
 import { opPushDisable, opPushRegister } from "./push.ts";
@@ -238,6 +239,8 @@ Deno.serve(async (req: Request) => {
         return await opSpinClaim(admin, userId, String(body.source ?? ""), String(body.requestId ?? ""));
       case "deviceSeen":
         return await opDeviceSeen(admin, userId, String(body.deviceId ?? ""));
+      case "firstGameReward":
+        return await opFirstGameReward(admin, userId, String(body.deviceId ?? ""));
       case "presenceOnline":
         return await opPresenceOnline(admin, userId);
       case "pushRegister":

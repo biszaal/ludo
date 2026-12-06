@@ -9,6 +9,9 @@
  */
 
 import { useState } from "react";
+import { View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { Button } from "../components/Button";
 import { GameView, type GameChat } from "../components/GameView";
 import { resolveEmoji } from "../lib/emoji";
 import { playSound } from "../lib/sound";
@@ -35,6 +38,7 @@ export function GameScreen() {
   const displayName = useProfile((s) => s.displayName);
   const avatarId = useProfile((s) => s.avatarId);
   const diceSkinId = useProfile((s) => s.diceSkinId);
+  const firstStage = useProfile((s) => s.firstGameStage);
 
   // Local reactions-only chat: my emoji bubbles on my chip, with its voice.
   const [myBubble, setMyBubble] = useState<{ value: string; kind: "reaction"; seq: number } | null>(null);
@@ -81,7 +85,12 @@ export function GameScreen() {
     return displayName;
   };
 
+  // The instant first game (lib/firstGameFlow.ts): Skip is on the board the
+  // whole game and goes straight to the lobby.
+  const showSkip = firstStage === "playing" && state.status === "active";
+
   return (
+    <View style={{ flex: 1 }}>
     <GameView
       inviteFriendsAfter
       state={state}
@@ -102,5 +111,11 @@ export function GameScreen() {
       viewColor={humanColor}
       chat={chat}
     />
+    {showSkip && (
+      <SafeAreaView pointerEvents="box-none" style={{ position: "absolute", top: 0, left: 0, right: 0, alignItems: "center" }}>
+        <Button label={t("intro.skip")} onPress={leaveGame} variant="ghost" compact />
+      </SafeAreaView>
+    )}
+    </View>
   );
 }

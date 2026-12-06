@@ -628,4 +628,7 @@ export const en = {
   "intro.entryA11y": "{players} online, entry {coins} coins",
   "intro.vsAi": "Vs AI · offline",
   "intro.changeLater": "You can change players and entry any time from PLAY.",
+  "firstGame.rewardTitle": "Nice game!",
+  "firstGame.rewardBody": "A welcome gift for finishing your first game.",
+  "firstGame.coinsNote": "Coins have no cash value and can't be cashed out.",
 } as const;

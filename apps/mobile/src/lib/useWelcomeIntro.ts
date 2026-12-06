@@ -9,14 +9,19 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { welcomeIntro } from "./firstGame";
+import { introAction } from "./firstGameFlow";
+import { useConfig } from "../store/configStore";
 import { ensureSignedIn, getOnlineGamesPlayed } from "../net/api";
 import { useLaunch } from "../store/launchStore";
 import { useProfile } from "../store/profileStore";
 import { useStats, useStatsLoaded } from "../store/statsStore";
 
-export function useWelcomeIntro(): { show: boolean; done: () => void } {
+export function useWelcomeIntro(): { show: boolean; autoStart: boolean; done: () => void } {
   const seen = useProfile((s) => s.introSeen);
-  const nameDone = useProfile((s) => s.namePromptSeen);
+  // With the instant first game on, the name is asked after it, so the intro
+  // rule must not wait for the name screen (lib/firstGameFlow.ts).
+  const rewardEnabled = useConfig((s) => s.config.event.firstGameReward.enabled);
+  const nameDone = useProfile((s) => s.namePromptSeen) || rewardEnabled;
   const launched = useLaunch((s) => s.launched);
   const statsLoaded = useStatsLoaded();
   const totals = useStats((s) => s.totals);
@@ -52,10 +57,14 @@ export function useWelcomeIntro(): { show: boolean; done: () => void } {
     if (decision === "show" && launched) setOpen(true);
   }, [decision, seen, open, launched]);
 
+  const action = introAction(decision, rewardEnabled);
+  // Open means decided: the intro or the auto-started game, never both.
+  const autoStart = open && action === "autoStart";
+
   const done = useCallback(() => {
     useProfile.getState().markIntroSeen();
     setOpen(false);
   }, []);
 
-  return { show: open, done };
+  return { show: open && !autoStart, autoStart, done };
 }
