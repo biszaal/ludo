@@ -1,5 +1,5 @@
 /**
- * The first-game reward (0092): coins and gems for a new player's first
+ * The first-game reward (0094): coins and gems for a new player's first
  * finished game, win or lose, once per account and once per phone.
  *
  * The app calls this after the game and sends the phone's ID with it. The ID is
