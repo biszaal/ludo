@@ -9,13 +9,17 @@
  * id, so a lost reply can't pay twice.
  *
  * Opened with nothing owed (from a countdown or locked tile), it shows the
- * wheel the next daily spin uses (the server's `preview`, 0089) with its odds,
- * and says when that spin comes. An older server sends no preview, and the
- * sheet then shows only the countdown, as before.
+ * wheel the next daily spin uses (the server's `preview`, 0089) and says when
+ * that spin comes. An older server sends no preview, and the sheet then shows
+ * only the countdown, as before.
+ *
+ * No odds are shown (decided 6 Dec 2026). That is only allowed because every
+ * spin is free: if a spin can ever be bought, with money, gems or coins, the
+ * App Store and Google Play require each prize's odds before the purchase.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Pressable, Text, View, useWindowDimensions } from "react-native";
+import { Text, View, useWindowDimensions } from "react-native";
 import Animated, {
   cancelAnimation,
   Easing,
@@ -29,16 +33,14 @@ import Animated, {
 import { Sheet } from "./Sheet";
 import { Button } from "./Button";
 import { Confetti } from "./Confetti";
-import { CoinGlyph } from "./CoinsPill";
-import { GemGlyph } from "./GemGlyph";
 import { SpinWheel } from "./SpinWheel";
 import { useSpin } from "../store/spinStore";
-import { formatCountdown, msUntilReset, odds, tileView, wheelTarget, type Segment, type SpinState } from "../lib/spin";
+import { formatCountdown, msUntilReset, tileView, wheelTarget, type Segment, type SpinState } from "../lib/spin";
 import { formatExact } from "../lib/format";
 import { useFullMotion } from "../lib/useMotion";
 import { playSound } from "../lib/sound";
 import { tapLight, win as winHaptic } from "../lib/haptics";
-import { font, palette, radius, space } from "../theme";
+import { font, palette, space } from "../theme";
 import { useT } from "../i18n";
 
 const GOLD = "#F5C542";
@@ -79,7 +81,6 @@ export function SpinSheet({ onClose }: { onClose: () => void }) {
   const [heading, setHeading] = useState("");
   const [prize, setPrize] = useState<Prize | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [showOdds, setShowOdds] = useState(false);
   const [winner, setWinner] = useState<number | null>(null);
 
   // Closed mid-spin: a claim or an animation that finishes afterwards must not
@@ -219,42 +220,19 @@ export function SpinSheet({ onClose }: { onClose: () => void }) {
     <Sheet onClose={onClose} title={t("spin.title")}>
       {segments && (phase !== "idle" || next || preview) ? (
         <>
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-            <Text style={{ fontFamily: font.semibold, fontSize: 15, color: palette.porcelain }}>{caption}</Text>
-            <Pressable
-              onPress={() => setShowOdds((v) => !v)}
-              accessibilityRole="button"
-              accessibilityLabel={t("spin.odds")}
-              hitSlop={10}
-              style={{
-                width: 24,
-                height: 24,
-                borderRadius: 12,
-                borderWidth: 1.5,
-                borderColor: palette.mutedSteel,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Text style={{ fontFamily: font.semibold, fontSize: 13, color: palette.mutedSteel }}>i</Text>
-            </Pressable>
-          </View>
+          <Text style={{ fontFamily: font.semibold, fontSize: 15, color: palette.porcelain }}>{caption}</Text>
 
-          {showOdds ? (
-            <OddsList segments={segments} title={t("spin.odds")} />
-          ) : (
-            <View style={{ alignItems: "center", paddingVertical: space.sm }}>
-              <SpinWheel
-                segments={segments}
-                wheel={wheelName}
-                rotation={rotation}
-                size={wheelSize}
-                highlight={phase === "won" ? winner : null}
-                spinning={phase === "spinning"}
-                onPegPass={onPegPass}
-              />
-            </View>
-          )}
+          <View style={{ alignItems: "center", paddingVertical: space.sm }}>
+            <SpinWheel
+              segments={segments}
+              wheel={wheelName}
+              rotation={rotation}
+              size={wheelSize}
+              highlight={phase === "won" ? winner : null}
+              spinning={phase === "spinning"}
+              onPegPass={onPegPass}
+            />
+          </View>
         </>
       ) : null}
 
@@ -305,25 +283,5 @@ export function SpinSheet({ onClose }: { onClose: () => void }) {
         </View>
       ) : null}
     </Sheet>
-  );
-}
-
-/** Each prize on this wheel and its chance, from the same segments the server draws from. */
-function OddsList({ segments, title }: { segments: Segment[]; title: string }) {
-  return (
-    <View style={{ gap: space.xs, backgroundColor: palette.raisedSlate, borderRadius: radius.md, padding: space.md }}>
-      <Text style={{ fontFamily: font.semibold, fontSize: 13, color: palette.mutedSteel }}>{title}</Text>
-      {odds(segments).map(({ label, pct }, i) => (
-        <View key={i} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-            {"gems" in label ? <GemGlyph size={13} /> : <CoinGlyph size={13} />}
-            <Text style={{ fontFamily: font.mono, fontSize: 13, color: palette.porcelain }}>
-              {"gems" in label ? formatExact(label.gems) : formatExact(label.coins)}
-            </Text>
-          </View>
-          <Text style={{ fontFamily: font.mono, fontSize: 13, color: palette.mutedSteel }}>{pct}</Text>
-        </View>
-      ))}
-    </View>
   );
 }
