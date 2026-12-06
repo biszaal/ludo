@@ -1,10 +1,12 @@
 /**
- * A selectable board-skin tile: live BoardSurface thumbnail + a dice chip +
- * label. Selection ring is Porcelain (neutral).
+ * A selectable board-skin tile: live BoardSurface thumbnail + label. Selection
+ * ring is Porcelain (neutral).
  *
- * The chip is the DEFAULT die, not `theme.dice`. A die belongs to its owner
- * rather than to the table it lands on (see DEFAULT_DIE), so tinting the chip
- * per theme promised a board-colored die that the game never draws.
+ * There used to be a dice chip beside the label. It always showed the default
+ * die (a die belongs to its owner, not to the board), so it said nothing about
+ * the board, and it took a third of the label's width: names like "Carbon
+ * Monocoque" broke mid-word. The name now has the tile's full width, on up to
+ * two lines, and shrinks a little rather than split a word.
  */
 
 import { memo } from "react";
@@ -13,7 +15,6 @@ import { Canvas } from "@shopify/react-native-skia";
 import { BoardSurface, plateRadius } from "./Board";
 import { PriceTag, type PriceCurrency } from "./PriceTag";
 import type { BoardTheme } from "../render/boardThemes";
-import { DEFAULT_DIE } from "../render/diceSkins";
 import { font, palette, radius, space } from "../theme";
 
 // Fits the ~72px cell that a 4-up ("22%") grid yields on a 375pt screen —
@@ -79,25 +80,24 @@ export const ThemeSwatch = memo(function ThemeSwatch({ theme, selected, price = 
           </View>
         ) : null}
       </View>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-        <View
-          style={{
-            width: 14,
-            height: 14,
-            borderRadius: 4,
-            backgroundColor: DEFAULT_DIE.face,
-            borderWidth: 1,
-            borderColor: palette.hairline,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: DEFAULT_DIE.pip }} />
-        </View>
-        <Text style={{ fontFamily: font.medium, fontSize: 13, color: selected ? palette.porcelain : palette.mutedSteel }}>
-          {theme.label}
-        </Text>
-      </View>
+      {/* 12pt like the dice tiles' names. Two lines fit every board name on a
+          360pt-wide phone or larger; a long word shrinks the name (to 11pt at
+          worst there) instead of breaking across lines. */}
+      <Text
+        numberOfLines={2}
+        adjustsFontSizeToFit
+        minimumFontScale={0.8}
+        style={{
+          alignSelf: "stretch",
+          textAlign: "center",
+          fontFamily: font.medium,
+          fontSize: 12,
+          lineHeight: 15,
+          color: selected ? palette.porcelain : palette.mutedSteel,
+        }}
+      >
+        {theme.label}
+      </Text>
     </Pressable>
   );
 });
