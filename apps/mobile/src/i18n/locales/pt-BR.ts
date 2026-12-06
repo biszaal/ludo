@@ -569,6 +569,7 @@ export const ptBR: Strings = {
   "spin.done": "Pronto",
   "spin.wonCoins": "Você ganhou {n} moedas",
   "spin.wonGems": "Você ganhou {n} gemas",
+  "spin.veryRare": "Muito raro",
   "spin.next": "Próximo giro em {time}",
   "spin.countdown": "{h} h {m} min",
   "spin.matchHint": "Cada partida online que você termina vale um giro, até {max} por dia.",

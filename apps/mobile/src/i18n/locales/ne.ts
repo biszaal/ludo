@@ -569,6 +569,7 @@ export const ne: Strings = {
   "spin.done": "ठिक छ",
   "spin.wonCoins": "तपाईंले {n} सिक्का जित्नुभयो",
   "spin.wonGems": "तपाईंले {n} रत्न जित्नुभयो",
+  "spin.veryRare": "अति दुर्लभ",
   "spin.next": "अर्को स्पिन {time} पछि",
   "spin.countdown": "{h} घण्टा {m} मिनेट",
   "spin.matchHint": "हरेक अनलाइन खेल सकेपछि एउटा स्पिन पाउनुहुन्छ, दिनमा {max} वटासम्म।",

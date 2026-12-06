@@ -568,6 +568,7 @@ export const bn: Strings = {
   "spin.done": "ঠিক আছে",
   "spin.wonCoins": "আপনি {n} কয়েন জিতেছেন",
   "spin.wonGems": "আপনি {n} রত্ন জিতেছেন",
+  "spin.veryRare": "খুবই বিরল",
   "spin.next": "পরের স্পিন {time} পরে",
   "spin.countdown": "{h} ঘ {m} মি",
   "spin.matchHint": "প্রতিটি অনলাইন খেলা শেষ করলে একটি স্পিন পাবেন, দিনে {max}টি পর্যন্ত।",

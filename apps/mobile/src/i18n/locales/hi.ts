@@ -573,6 +573,7 @@ export const hi: Strings = {
   "spin.done": "ठीक है",
   "spin.wonCoins": "आपने {n} सिक्के जीते",
   "spin.wonGems": "आपने {n} रत्न जीते",
+  "spin.veryRare": "बहुत दुर्लभ",
   "spin.next": "अगला स्पिन {time} में",
   "spin.countdown": "{h} घं {m} मि",
   "spin.matchHint": "हर ऑनलाइन खेल पूरा करने पर एक स्पिन मिलता है, दिन में {max} तक।",

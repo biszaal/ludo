@@ -603,6 +603,7 @@ export const en = {
   "spin.done": "Done",
   "spin.wonCoins": "You won {n} coins",
   "spin.wonGems": "You won {n} gems",
+  "spin.veryRare": "Very rare",
   "spin.next": "Next spin in {time}",
   "spin.countdown": "{h}h {m}m",
   "spin.matchHint": "Every online game you finish earns a spin, up to {max} a day.",

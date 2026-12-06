@@ -12,7 +12,8 @@
 export type SpinSource = "first" | "daily" | "match";
 
 /** One wedge of a wheel. `w` is its weight per 1,000. */
-export type Segment = { coins: number; w: number } | { gems: number; w: number };
+/** One wedge. `jackpot` (0093) arrives only while jackpots are switched on. */
+export type Segment = { coins: number; w: number; jackpot?: boolean } | { gems: number; w: number; jackpot?: boolean };
 
 /** spin_status, as the server sends it. Only `enabled` is present when off. */
 export interface SpinState {

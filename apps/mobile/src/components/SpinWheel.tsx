@@ -8,7 +8,9 @@
  *   2. the face, which rotates by `rotation` (degrees, clockwise): ivory and
  *      navy wedges with the top coin prize in gold, gold dividers and pegs, and
  *      each prize as a plain view laid over its wedge so the amounts use the
- *      app's fonts and glyphs;
+ *      app's fonts and glyphs. A jackpot wedge (0093) also carries a "Very
+ *      rare" tag: every wedge is the same size and no odds are shown, so
+ *      without it a 0.02% jackpot would look as likely as a 28% prize;
  *   3. a fixed top: the lacquer sheen and edge shading (they belong to the
  *      light, not the wheel), the metal hub with the board's star.
  * The pointer is plain views on top, so it can never fail to paint.
@@ -38,6 +40,7 @@ import { GemGlyph } from "./GemGlyph";
 import { formatExact } from "../lib/format";
 import { flapperTilt, rimMetal, wedgeFills, type RimMetal, type Segment, type WedgeFill } from "../lib/spin";
 import { useFullMotion } from "../lib/useMotion";
+import { useT } from "../i18n";
 import { font, palette } from "../theme";
 
 const METALS: Record<RimMetal, { stops: string[]; off: string }> = {
@@ -154,6 +157,13 @@ export function SpinWheel({ segments, wheel, rotation, size, highlight = null, s
   const icon = Math.max(8, Math.round(S * 0.05));
   const num = Math.max(9, Math.round(S * 0.054));
   const labelR = half * 0.66;
+  // The jackpot tag sits just outside the prize, where the wedge is wider, and
+  // is kept inside the wedge's two dividers.
+  const tagFont = Math.max(7, Math.round(S * 0.03));
+  const tagH = Math.round(tagFont * 1.5) + 2;
+  const tagGap = 3;
+  const tagW = Math.floor(2 * (labelR + tagGap) * Math.tan(((step / 2) * Math.PI) / 180) * 0.85);
+  const t = useT();
   const at = (radius: number, deg: number) => {
     const a = (deg * Math.PI) / 180;
     return { x: R + radius * Math.sin(a), y: R - radius * Math.cos(a) };
@@ -243,6 +253,36 @@ export function SpinWheel({ segments, wheel, rotation, size, highlight = null, s
                   {"gems" in s ? formatExact(s.gems) : formatExact(s.coins)}
                 </Text>
               </View>
+              {s.jackpot ? (
+                <View
+                  style={{
+                    position: "absolute",
+                    left: -tagW / 2,
+                    top: -(labelR + tagGap + tagH),
+                    width: tagW,
+                    height: tagH,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <View
+                    style={{
+                      maxWidth: tagW,
+                      height: tagH,
+                      paddingHorizontal: 3,
+                      borderRadius: tagH / 2,
+                      borderWidth: 1,
+                      borderColor: "#D9A441",
+                      backgroundColor: "#1B2748",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: font.semibold, fontSize: tagFont, color: "#FFE7A6" }}>
+                      {t("spin.veryRare")}
+                    </Text>
+                  </View>
+                </View>
+              ) : null}
             </View>
           );
         })}

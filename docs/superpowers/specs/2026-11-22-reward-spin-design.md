@@ -143,7 +143,8 @@ A read-only `spin_status(p_user, …)` returns what is owed now: daily (yes/no a
   6 Dec 2026; the "i" odds list was removed). That holds only while every spin is free: if a spin can ever
   be bought with money, gems or coins, the App Store and Google Play require each prize's odds before the
   purchase, and the list has to come back. The wheel draws every prize as an equal wedge, so it must not be
-  presented as showing the chances.
+  presented as showing the chances; a jackpot wedge (0093, `"jackpot": true`) carries a "Very rare" tag so
+  its equal wedge doesn't suggest an equal chance.
 - **Offline / refused:** a claim that fails leaves the spin owed (nothing was paid) and the button live again;
   the same request id is reused on retry, so a slow success cannot pay twice.
 - Strings in all 7 locales. Haptics and sounds from the existing set.

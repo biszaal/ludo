@@ -572,6 +572,7 @@ export const ur: Strings = {
   "spin.done": "ٹھیک ہے",
   "spin.wonCoins": "آپ نے {n} سکے جیتے",
   "spin.wonGems": "آپ نے {n} جواہر جیتے",
+  "spin.veryRare": "بہت نایاب",
   "spin.next": "اگلا اسپن {time} میں",
   "spin.countdown": "{h} گھنٹے {m} منٹ",
   "spin.matchHint": "ہر آن لائن کھیل مکمل کرنے پر ایک اسپن ملتا ہے، دن میں {max} تک۔",
