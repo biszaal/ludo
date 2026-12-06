@@ -3,8 +3,8 @@
  *
  * The server decides what is owed and which prize each spin pays; nothing here
  * can change a result. These helpers only present it: what the Home tile
- * says, the odds list, the countdown to the next reset, and the rotation that
- * stops the wheel on the segment the server picked.
+ * says, the countdown to the next reset, and the rotation that stops the wheel
+ * on the segment the server picked. (No odds list: see SpinSheet.)
  *
  * Pure, so it is tested in Node (__tests__/spin.test.ts).
  */
@@ -70,25 +70,6 @@ export function msUntilReset(s: SpinState | null, now: number): number | null {
 export function tileTickMs(ms: number): number {
   if (ms <= 0) return 60_000;
   return ms < 60_000 ? ms + 1_000 : 60_000;
-}
-
-/** Each segment's chance, as shown on the odds screen: "28%", "2.5%", "0.1%". */
-export function odds(segments: Segment[]): { label: Segment; pct: string }[] {
-  const total = segments.reduce((sum, s) => sum + s.w, 0);
-  return segments.map((label) => ({ label, pct: `${percent(label.w, total)}%` }));
-}
-
-/**
- * One decimal for ordinary odds ("28", "2.5"), two below 1% so a jackpot's
- * 0.02% (0093) never reads as "0" — a listed prize has to look as winnable as
- * it really is. Never "0" for a prize that can actually be drawn.
- */
-function percent(w: number, total: number): string {
-  if (total <= 0 || w <= 0) return "0";
-  const raw = (w / total) * 100;
-  if (raw >= 1) return String(Math.round(raw * 10) / 10);
-  const fine = Math.round(raw * 100) / 100;
-  return fine > 0 ? String(fine) : "<0.01";
 }
 
 export type WedgeFill = "ivory" | "navy" | "gold";

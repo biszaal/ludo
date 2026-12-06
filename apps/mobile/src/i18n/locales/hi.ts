@@ -576,7 +576,6 @@ export const hi: Strings = {
   "spin.next": "अगला स्पिन {time} में",
   "spin.countdown": "{h} घं {m} मि",
   "spin.matchHint": "हर ऑनलाइन खेल पूरा करने पर एक स्पिन मिलता है, दिन में {max} तक।",
-  "spin.odds": "इनाम की संभावना",
   "spin.error": "स्पिन नहीं हो सका। कनेक्शन जाँचकर फिर कोशिश करें।",
   "spin.tileReady": "मुफ़्त स्पिन!",
   "spin.tileLocked": "बोनस स्पिन के लिए एक ऑनलाइन खेल पूरा करें",

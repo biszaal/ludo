@@ -606,7 +606,6 @@ export const en = {
   "spin.next": "Next spin in {time}",
   "spin.countdown": "{h}h {m}m",
   "spin.matchHint": "Every online game you finish earns a spin, up to {max} a day.",
-  "spin.odds": "Prize chances",
   "spin.error": "Couldn't spin. Check your connection and try again.",
   "spin.tileReady": "Free spin!",
   "spin.tileLocked": "Finish an online game for a bonus spin",

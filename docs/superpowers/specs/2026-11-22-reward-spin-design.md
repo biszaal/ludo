@@ -116,7 +116,7 @@ A read-only `spin_status(p_user, …)` returns what is owed now: daily (yes/no a
 **Edge ops** in the `game` function:
 - `spinState` → `{ enabled, owed: { first, daily, match }, tier, next: { source, wheel, segments }, resetsAt }`.
   `segments` are the wheel the next spin uses, from the same table the server picks from, so the drawn
-  wheel and the odds screen can never disagree with the payout.
+  wheel can never disagree with the payout.
 - `spinClaim { source, requestId }` → `{ segment, prize, balance, gems, state }` (state as from `spinState`).
 - Both answer `{ enabled: false }` / refuse unless `spin.enabled` is true or the caller is on the allowlist.
 - Rate-limited like `dailyBonus`.
@@ -139,8 +139,11 @@ A read-only `spin_status(p_user, …)` returns what is owed now: daily (yes/no a
 - **Spin sheet** (a `Sheet`, like the daily bonus): the wheel drawn with Skia, a pointer and a Spin button.
   A label names the spin ("First game bonus", "Daily spin · Silver", "Match spin 2 of 3"). The wheel
   decelerates onto the server's segment; then the prize reveal with the existing confetti, the coins/gems
-  pills refresh, and "Spin again" shows while more spins are owed. An "i" opens the odds: each prize and its
-  chance, from the same `segments`.
+  pills refresh, and "Spin again" shows while more spins are owed. No odds are shown to players (decided
+  6 Dec 2026; the "i" odds list was removed). That holds only while every spin is free: if a spin can ever
+  be bought with money, gems or coins, the App Store and Google Play require each prize's odds before the
+  purchase, and the list has to come back. The wheel draws every prize as an equal wedge, so it must not be
+  presented as showing the chances.
 - **Offline / refused:** a claim that fails leaves the spin owed (nothing was paid) and the button live again;
   the same request id is reused on retry, so a slow success cannot pay twice.
 - Strings in all 7 locales. Haptics and sounds from the existing set.
@@ -148,7 +151,7 @@ A read-only `spin_status(p_user, …)` returns what is owed now: daily (yes/no a
 ## Rollout
 
 1. Build and deploy with `spin.enabled = false`; migration, then the `game` function, then the OTA.
-2. Put Bishal's test accounts on the allowlist; check odds, the cap, retries and the day reset on device.
+2. Put Bishal's test accounts on the allowlist; check the prizes, the cap, retries and the day reset on device.
 3. When 1.3.2 is live on both stores and the OTA has reached it: `enabled = true` for everyone.
 4. Watch for 7 days: share of new players who finish game 1 (target above 50%), day-2 returns, spins per
    active player by source, spin coins issued per active player. Grok reads `spin_log` and the `spin-*`

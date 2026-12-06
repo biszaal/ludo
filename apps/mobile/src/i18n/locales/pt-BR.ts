@@ -572,7 +572,6 @@ export const ptBR: Strings = {
   "spin.next": "Próximo giro em {time}",
   "spin.countdown": "{h} h {m} min",
   "spin.matchHint": "Cada partida online que você termina vale um giro, até {max} por dia.",
-  "spin.odds": "Chances de prêmio",
   "spin.error": "Não deu para girar. Confira sua conexão e tente de novo.",
   "spin.tileReady": "Giro grátis!",
   "spin.tileLocked": "Termine uma partida online para ganhar um giro bônus",

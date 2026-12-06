@@ -575,7 +575,6 @@ export const ur: Strings = {
   "spin.next": "اگلا اسپن {time} میں",
   "spin.countdown": "{h} گھنٹے {m} منٹ",
   "spin.matchHint": "ہر آن لائن کھیل مکمل کرنے پر ایک اسپن ملتا ہے، دن میں {max} تک۔",
-  "spin.odds": "انعام کے امکانات",
   "spin.error": "اسپن نہیں ہو سکا۔ کنکشن دیکھ کر دوبارہ کوشش کریں۔",
   "spin.tileReady": "مفت اسپن!",
   "spin.tileLocked": "بونس اسپن کے لیے ایک آن لائن کھیل مکمل کریں",

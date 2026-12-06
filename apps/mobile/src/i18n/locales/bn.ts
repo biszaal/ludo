@@ -571,7 +571,6 @@ export const bn: Strings = {
   "spin.next": "পরের স্পিন {time} পরে",
   "spin.countdown": "{h} ঘ {m} মি",
   "spin.matchHint": "প্রতিটি অনলাইন খেলা শেষ করলে একটি স্পিন পাবেন, দিনে {max}টি পর্যন্ত।",
-  "spin.odds": "পুরস্কারের সম্ভাবনা",
   "spin.error": "ঘোরানো গেল না। সংযোগ দেখে আবার চেষ্টা করুন।",
   "spin.tileReady": "ফ্রি স্পিন!",
   "spin.tileLocked": "বোনাস স্পিনের জন্য একটি অনলাইন খেলা শেষ করুন",

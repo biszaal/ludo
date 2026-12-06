@@ -1,10 +1,10 @@
 /**
- * Reward spin, app side: what the Home tile shows, the odds list, the
+ * Reward spin, app side: what the Home tile shows, the
  * countdown, and where the wheel stops. The server decides every prize; these
  * only present what it said.
  */
 import { describe, it, expect } from "vitest";
-import { firstSpinDue, flapperTilt, formatCountdown, msUntilReset, odds, rimMetal, tileTickMs, tileView, wedgeFills, wheelTarget, type Segment, type SpinState } from "../src/lib/spin";
+import { firstSpinDue, flapperTilt, formatCountdown, msUntilReset, rimMetal, tileTickMs, tileView, wedgeFills, wheelTarget, type Segment, type SpinState } from "../src/lib/spin";
 
 const NOW = Date.parse("2026-11-22T12:00:00Z");
 const RESET = "2026-11-23T00:00:00Z";
@@ -47,13 +47,6 @@ describe("tileView", () => {
   it("never gives a negative countdown once the reset has passed", () => {
     const later = Date.parse("2026-11-23T00:05:00Z");
     expect(tileView(state({ first: "used", daily: false, match: 0 }), later)).toEqual({ kind: "countdown", ms: 0 });
-  });
-});
-
-describe("odds", () => {
-  it("turns weights into percentages with at most one decimal", () => {
-    expect(odds(BRONZE).map((o) => o.pct)).toEqual(["28%", "30%", "15%", "12%", "7%", "5%", "2.5%", "0.4%", "0.1%"]);
-    expect(odds(BRONZE)[5].label).toEqual({ gems: 2, w: 50 });
   });
 });
 
@@ -160,16 +153,5 @@ describe("firstSpinDue", () => {
     expect(firstSpinDue(owed("used"), false)).toBe(false);
     expect(firstSpinDue({ enabled: false }, false)).toBe(false);
     expect(firstSpinDue(null, false)).toBe(false);
-  });
-});
-
-describe("odds for rare prizes (0093)", () => {
-  it("shows a jackpot's real odds instead of rounding it to 0%", () => {
-    const silver = [{ coins: 50, w: 3000 }, { coins: 1000, w: 50 }, { coins: 10000, w: 5 }, { gems: 100, w: 5 }];
-    const total = 3060;
-    expect(odds(silver).map((o) => o.pct)).toEqual([
-      `${Math.round((3000 / total) * 1000) / 10}%`, "1.6%", "0.16%", "0.16%",
-    ]);
-    expect(odds([{ coins: 1, w: 1 }, { coins: 2, w: 99999 }])[0]!.pct).toBe("<0.01%");
   });
 });
