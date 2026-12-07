@@ -234,6 +234,7 @@ export const ne: Strings = {
   "game.elapsedA11y": "खेल समय {time}",
   "invite.message": "मेरो लुडो खेलमा आउनुहोस्! कोठा कोड: {code}।{stake}\n{url}",
   "invite.whatsapp": "WhatsApp मा बोलाउनुहोस्",
+  "invite.shareLink": "कोठाको लिङ्क सेयर गर्नुहोस्",
   "invite.stake": " हामी {stake} सिक्काका लागि खेल्दै छौँ।",
   "invite.friendMessage": "लुडोमा मलाई साथी थप्नुहोस्! म {name} हुँ, मेरो साथी कोड {code} हो।\n{url}",
   "referral.cardTitle": "साथीलाई बोलाउनुहोस्: तपाईंलाई {inviterCoins} सिक्का, उनलाई {inviteeCoins}",

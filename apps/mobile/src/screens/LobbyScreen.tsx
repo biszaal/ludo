@@ -28,7 +28,7 @@ import { setBackInterceptor } from "../store/navStore";
 import { confirm } from "../store/confirmStore";
 import { seatColors } from "@ludo/engine";
 import { CoinGlyph } from "../components/CoinsPill";
-import { copyCode, inviteRoomOnWhatsApp } from "../lib/invite";
+import { copyCode, inviteRoomOnWhatsApp, shareInvite } from "../lib/invite";
 import { formatCompact } from "../lib/format";
 import { potFor } from "../lib/economy";
 import { font, palette, radius, space, teamColor } from "../theme";
@@ -178,6 +178,7 @@ export function LobbyScreen() {
               {/* Opens the friends list in place. It used to go straight to the
                   OS share sheet, so inviting an in-app friend meant leaving the
                   lobby for the Friends screen to invite them back to it. */}
+              <Button label={t("invite.shareLink")} variant="ghost" onPress={() => void shareInvite(roomCode, stake)} />
               <Button label={t("lobby.inviteFriends")} variant="ghost" onPress={() => setInviting(true)} />
             </View>
           ) : null}

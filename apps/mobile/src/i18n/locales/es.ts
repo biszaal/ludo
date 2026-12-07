@@ -236,6 +236,7 @@ export const es: Strings = {
   "game.elapsedA11y": "Tiempo de partida {time}",
   "invite.message": "¡Únete a mi partida de Ludo! Código: {code}.{stake}\n{url}",
   "invite.whatsapp": "Invitar por WhatsApp",
+  "invite.shareLink": "Compartir enlace de la sala",
   "invite.stake": " Jugamos por {stake} monedas.",
   "invite.friendMessage": "¡Agrégame como amigo en Ludo! Soy {name} y mi código de amigo es {code}.\n{url}",
   "referral.cardTitle": "Invita amigos: tú recibes {inviterCoins} monedas y ellos {inviteeCoins}",
