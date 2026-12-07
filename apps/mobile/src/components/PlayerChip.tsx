@@ -33,6 +33,7 @@ import { CHIP_COLUMN } from "../lib/layout";
 import { colorLabel } from "../i18n";
 import { useT } from "../i18n";
 import { flagEmoji } from "../lib/flags";
+import { shortName } from "../lib/format";
 
 const AVATAR = 48;
 const RING_BOX = AVATAR + 14; // outer container; the ring hugs the frame inside it
@@ -111,6 +112,8 @@ export const PlayerChip = memo(function PlayerChip({
   botMode = false,
   onPress = null,
 }: PlayerChipProps) {
+  // Same cut as the status line ("Waiting for …"), so a player has one name on screen.
+  const shownName = label ? shortName(label) : colorLabel(seatColor);
   const t = useT();
   const color = teamColor[seatColor];
 
@@ -182,10 +185,10 @@ export const PlayerChip = memo(function PlayerChip({
       >
         {flagPrefix(country)}
         {left
-          ? `${label ?? colorLabel(seatColor)} · Left`
+          ? `${shownName} · Left`
           : offline
-            ? `${label ?? colorLabel(seatColor)} · Away`
-            : label ?? colorLabel(seatColor)}
+            ? `${shownName} · Away`
+            : shownName}
       </Text>
       <Text
         style={{

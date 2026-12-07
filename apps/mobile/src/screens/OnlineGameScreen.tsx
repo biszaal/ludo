@@ -14,6 +14,7 @@ import { GameView } from "../components/GameView";
 import { useOnlineStore } from "../store/onlineStore";
 import { useProfile } from "../store/profileStore";
 import { colorLabel, useT } from "../i18n";
+import { shortName } from "../lib/format";
 
 
 export function OnlineGameScreen() {
@@ -26,6 +27,7 @@ export function OnlineGameScreen() {
   const message = useOnlineStore((s) => s.message);
   const myPlayerId = useOnlineStore((s) => s.myPlayerId);
   const profiles = useOnlineStore((s) => s.profiles);
+  const isQuick = useOnlineStore((s) => s.isQuick);
   const roll = useOnlineStore((s) => s.roll);
   const selectToken = useOnlineStore((s) => s.selectToken);
   const reportPlayer = useOnlineStore((s) => s.reportPlayer);
@@ -108,6 +110,7 @@ export function OnlineGameScreen() {
     // underneath is not ready to be rolled yet.
     <View style={{ flex: 1 }}>
     <GameView
+      inviteFriendsAfter={isQuick}
       state={state}
       validMoves={validMoves}
       lastRoll={lastRoll}
@@ -118,7 +121,9 @@ export function OnlineGameScreen() {
       waitingLabel={
         autoPilot && myTurn
           ? t("game.autopilot")
-          : t("status.waitingFor", { name: profileOf(active.id)?.display_name ?? colorLabel(active.color) })
+          : t("status.waitingFor", {
+              name: shortName(profileOf(active.id)?.display_name ?? colorLabel(active.color)),
+            })
       }
       onRoll={() => void roll()}
       onSelectToken={(id) => void selectToken(id)}

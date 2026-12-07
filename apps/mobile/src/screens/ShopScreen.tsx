@@ -39,6 +39,7 @@ export function ShopScreen() {
       <TableBackground />
       <ScreenHeader
         title="Shop"
+        back={false}
         right={
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
             <GemsPill compact />

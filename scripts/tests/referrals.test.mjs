@@ -41,12 +41,17 @@ before(async () => {
     create table bot_identities(user_id uuid primary key);
     create table app_config(key text primary key, value jsonb not null);
     create table profiles(user_id uuid primary key, display_name text, avatar_id text);
+    create table friend_codes(user_id uuid primary key, code text unique);
   `);
   await db.exec(await migration('0082_referrals.sql'));
+  // 0084 replaces referral_settle (device rule); every test here runs against it.
+  await db.exec(await migration('0084_install_and_device.sql'));
+  // 0092 replaces both again (promo branch); the normal programme must behave as before.
+  await db.exec(await migration('0092_referral_promo.sql'));
 });
 after(async () => { await db?.close(); });
 beforeEach(async () => {
-  await db.exec('truncate referrals, wallets, wallet_txns, player_stats, bot_identities, app_config, profiles, auth.users cascade;');
+  await db.exec('truncate user_devices, install_sources, friend_codes, referrals, wallets, wallet_txns, player_stats, bot_identities, app_config, profiles, auth.users cascade;');
   await user(A, "now() - interval '30 days'");
 });
 
@@ -127,7 +132,7 @@ test('settle pays both sides once', async () => {
   const id = (await one('select id from referrals')).id;
   assert.deepEqual(paid, {
     paid: true, referralId: id, inviterUserId: A, inviteeUserId: B,
-    inviterPaid: true, inviterCoins: 200, inviteeCoins: 100,
+    inviterPaid: true, inviterCoins: 200, inviteeCoins: 100, promo: false,
   });
   assert.deepEqual(await credits(), [
     { user_id: B, delta: 100, reason: 'referral-invitee', ext_id: `referral:${id}:invitee` },
@@ -215,4 +220,81 @@ test('list shows invited friends with their state', async () => {
   assert.deepEqual(theirs.invited, []);
   assert.equal(theirs.invitedBy.id !== undefined, true);
   assert.equal(theirs.invitedBy.state, 'rewarded');
+});
+
+// 0092: the limited-time promo (1,000 / 2,000 for 14 days), with its guards.
+const NOW = '2026-12-10T12:00:00Z';
+const promo = (over = {}) => enable({ promo: {
+  enabled: true, startUtc: '2026-12-01T00:00:00Z', endUtc: '2026-12-15T00:00:00Z',
+  inviteeCoins: 1000, inviterCoins: 2000, gamesRequired: 3, minPlayDays: 2, inviterDailyCap: 3, budgetCoins: 30000, ...over } });
+const device = (id, n) => query('insert into user_devices(user_id, device_hash) values ($1, $2)', [id, String(n).repeat(64).slice(0, 64)]);
+const finished = (id, day) => query(
+  `insert into games(room_code, host_user_id, status, state, updated_at) values ($1, $2, 'finished', $3::jsonb, $4::timestamptz)`,
+  [`R${Math.random().toString(36).slice(2, 7)}`, id, JSON.stringify({ players: [{ id: 'p1', userId: id, color: 'red' }] }), `${day}T10:00:00Z`]);
+const pending = async (inviter, invitee) => {
+  await user(invitee, "'2026-12-05T00:00:00Z'");
+  await query("insert into referrals(inviter_user_id, invitee_user_id, source) values ($1, $2, 'code')", [inviter, invitee]);
+};
+
+test('promo: an invitee with a phone on record waits for 3 games on 2 days, then both get the promo amounts', async () => {
+  await promo();
+  await pending(A, B);
+  await device(B, 'b');
+  await games(B, 2);
+  assert.deepEqual(await settle(B, NOW), { paid: false }, 'the normal 2 games are not enough in the promo');
+  await games(B, 3);
+  await finished(B, '2026-12-06'); await finished(B, '2026-12-06'); await finished(B, '2026-12-06');
+  assert.deepEqual(await settle(B, NOW), { paid: false }, 'three games on ONE day are not enough');
+  await finished(B, '2026-12-07');
+  const r = await settle(B, NOW);
+  assert.equal(r.paid, true);
+  assert.deepEqual([r.inviteeCoins, r.inviterCoins, r.promo], [1000, 2000, true]);
+  assert.deepEqual((await credits()).map((c) => [c.delta, c.reason]), [[1000, 'referral-invitee-promo'], [2000, 'referral-inviter-promo']]);
+});
+
+test('promo: an invitee with no phone on record gets the normal programme', async () => {
+  await promo();
+  await pending(A, B);
+  await games(B, 2);
+  const r = await settle(B, NOW);
+  assert.deepEqual([r.paid, r.inviteeCoins, r.inviterCoins, r.promo], [true, 100, 200, false]);
+});
+
+test('promo: off, outside its window, or over budget is the normal programme', async () => {
+  for (const over of [{ enabled: false }, { startUtc: '2026-12-11T00:00:00Z' }, { budgetCoins: 0 }]) {
+    await db.exec('truncate referrals, wallets, wallet_txns, player_stats, user_devices, games cascade;');
+    await db.exec(`delete from auth.users where id <> '${A}';`);
+    await promo(over);
+    await pending(A, B);
+    await device(B, 'b');
+    await games(B, 2);
+    const r = await settle(B, NOW);
+    assert.deepEqual([r.paid, r.inviteeCoins, r.promo], [true, 100, false], JSON.stringify(over));
+  }
+});
+
+test('promo: an inviter past the daily cap is not paid, the invitee still is', async () => {
+  await promo({ inviterDailyCap: 1 });
+  for (const [who, n] of [[B, 'b'], [C, 'c']]) {
+    await pending(A, who);
+    await device(who, n);
+    await games(who, 3);
+    await finished(who, '2026-12-06'); await finished(who, '2026-12-07');
+  }
+  assert.equal((await settle(B, NOW)).inviterPaid, true);
+  const second = await settle(C, NOW);
+  assert.deepEqual([second.paid, second.inviterPaid, second.inviteeCoins], [true, false, 1000]);
+});
+
+test('promo: the invite card quotes the promo and says when it ends, and items carry what was paid', async () => {
+  await promo();
+  const offer = (await list(A)).config;
+  // referral_list reads the clock itself; outside the test window it quotes the normal offer.
+  const live = Date.now() >= Date.parse('2026-12-01') && Date.now() < Date.parse('2026-12-15');
+  assert.deepEqual([offer.inviteeCoins, offer.inviterCoins], live ? [1000, 2000] : [100, 200]);
+  await pending(A, B);
+  await games(B, 2);
+  await settle(B, NOW);
+  const item = (await list(A)).invited[0];
+  assert.deepEqual([item.paidInviter, item.paidInvitee], [200, 100]);
 });

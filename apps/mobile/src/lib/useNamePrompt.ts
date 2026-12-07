@@ -18,6 +18,8 @@ import { useEffect, useState } from "react";
 import { getIdentity } from "./auth";
 import { askForName } from "./namePrompt";
 import { ensureSignedIn } from "../net/api";
+import { nameWaitsForFirstGame } from "./firstGameFlow";
+import { useConfig } from "../store/configStore";
 import { useProfile } from "../store/profileStore";
 
 /** Should ChooseNameScreen be on screen right now? */
@@ -51,5 +53,11 @@ export function useNamePrompt(): boolean {
     };
   }, [promptSeen]);
 
+  // With the instant first game on, the name is asked after the game and its
+  // reward, not before it (lib/firstGameFlow.ts).
+  const rewardEnabled = useConfig((s) => s.config.event.firstGameReward.enabled);
+  const introSeen = useProfile((s) => s.introSeen);
+  const stage = useProfile((s) => s.firstGameStage);
+  if (nameWaitsForFirstGame(rewardEnabled, introSeen, stage)) return false;
   return askForName({ promptSeen, isGuest });
 }

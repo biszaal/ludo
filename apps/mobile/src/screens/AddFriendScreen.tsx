@@ -25,6 +25,7 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as Clipboard from "expo-clipboard";
 import { TableBackground } from "../components/TableBackground";
+import { ScreenHeader } from "../components/ScreenHeader";
 import { Button } from "../components/Button";
 import { Surface3D } from "../components/Surface3D";
 import { AvatarGlyph } from "../components/Avatar";
@@ -33,12 +34,11 @@ import { SkeletonBlock, SkeletonGroup, SkeletonLine } from "../components/Skelet
 import { useLoadPhase } from "../lib/useLoadPhase";
 import { useFriends } from "../store/friendsStore";
 import { useProfile } from "../store/profileStore";
-import { useNav } from "../store/navStore";
 import { lookupFriendCode, searchPlayerByName, type LookupReferral, type Profile } from "../net/api";
 import { friendShareMessage } from "../lib/referrals";
 import { useReferrals } from "../store/referralStore";
 import { tapLight } from "../lib/haptics";
-import { INVITE_BASE } from "../lib/inviteLinks";
+import { friendInviteUrl } from "../lib/inviteLinks";
 import { playSound } from "../lib/sound";
 import { font, palette, radius, space } from "../theme";
 import { useT } from "../i18n";
@@ -50,7 +50,6 @@ const CODE_SHAPE = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/;
 
 export function AddFriendScreen() {
   const t = useT();
-  const pop = useNav((s) => s.pop);
   const myCode = useFriends((s) => s.myCode);
   const recentPlayers = useFriends((s) => s.recentPlayers);
   const recentLoaded = useFriends((s) => s.recentLoaded);
@@ -88,14 +87,26 @@ export function AddFriendScreen() {
     try {
       // The landing link opens the app for a friend who has it, and the store
       // page for one who doesn't — without it a shared code was a dead end.
-      await Share.share({ message: friendShareMessage(t, displayName, myCode, INVITE_BASE, rewardOn) });
+      await Share.share({ message: friendShareMessage(t, displayName, myCode, friendInviteUrl(myCode), rewardOn) });
     } catch {
       // user dismissed the sheet; nothing to report
     }
   };
 
-  const onLookup = async () => {
-    const raw = entry.trim();
+  const onLookup = () => lookup(entry);
+
+  // A friend's link landed here (lib/invite): fill the field and look it up.
+  const pendingCode = useFriends((s) => s.pendingCode);
+  useEffect(() => {
+    if (!pendingCode) return;
+    useFriends.getState().setPendingCode(null);
+    setEntry(pendingCode);
+    void lookup(pendingCode);
+    // lookup is recreated each render; the code is what matters.
+  }, [pendingCode]);
+
+  const lookup = async (value: string) => {
+    const raw = value.trim();
     if (raw.length === 0) return;
     setLooking(true);
     setError(null);
@@ -145,10 +156,7 @@ export function AddFriendScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: palette.tableBlue }}>
       <TableBackground />
-      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: space.xl, paddingTop: space.sm }}>
-        <Text style={{ fontFamily: font.display, fontSize: 22, color: palette.porcelain }}>{t("friends.addFriend")}</Text>
-        <Button label={t("common.back")} onPress={pop} variant="ghost" />
-      </View>
+      <ScreenHeader title={t("friends.addFriend")} />
 
       {/* Keyboard-aware because Android stopped resizing the window for the
           IME (see Sheet.tsx): a plain ScrollView never learned the keyboard was

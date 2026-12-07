@@ -15,6 +15,7 @@ import { getIdentity } from "../lib/identityClient";
 import { APP_VERSION } from "../lib/appVersion";
 import { GameReleasedError, OnlineAccount } from "../lib/onlineAccount";
 import type { ReferralsResponse } from "../lib/referrals";
+import type { Segment, SpinSource, SpinState } from "../lib/spin";
 
 export interface GameRow {
   id: string;
@@ -546,6 +547,20 @@ export interface WalletState {
   bonusClaimable: boolean;
   /** A once-a-day grant is available because the balance is at zero. */
   pityAvailable: boolean;
+  /** Double Daily Bonus weekend (0091). Absent on older servers or when the
+   *  read failed: treat as no event. */
+  doubleDaily?: DoubleDailyStatus;
+}
+
+export interface DoubleDailyStatus {
+  /** Enabled and inside the event's window, by the server's clock. */
+  inWindow: boolean;
+  /** In the window and the extra-coin budget isn't spent. */
+  active: boolean;
+  /** This player's claim today was doubled. */
+  doubledToday: boolean;
+  /** Today is the event's last claim day. */
+  lastDay: boolean;
 }
 
 /** Balance, streak and what's claimable — one round trip for the wallet UI. */
@@ -564,11 +579,39 @@ export interface DailyBonusResult {
   claimed: number;
   /** Gems paid by the streak finale; 0 on every other day. */
   gemsClaimed?: number;
+  /** Extra coins from the Double Daily Bonus weekend (0091), already in `balance`. */
+  doubled?: number;
 }
 
 export async function claimDailyBonus(): Promise<DailyBonusResult> {
   await ensureSignedIn();
   return await callGame<DailyBonusResult>("dailyBonus");
+}
+
+/** Reward spin (0086): what this player is owed, and the wheel the next spin uses. */
+export async function getSpinState(): Promise<SpinState> {
+  await ensureSignedIn();
+  return await callGame<SpinState>("spinState");
+}
+
+export type SpinClaim =
+  | {
+      ok: true;
+      /** The wheel the server actually drew from: animate on these, not the pre-tap wheel. */
+      wheel: string;
+      segments: Segment[];
+      segment: number;
+      prize: { coins?: number; gems?: number };
+      balance: number;
+      gems: number;
+      status: SpinState;
+    }
+  | { ok: false; reason: "disabled" | "not_owed" | "bad_source" };
+
+/** Take a spin. The server picks and pays; a retry with the same id never pays twice. */
+export async function claimSpin(source: SpinSource, requestId: string): Promise<SpinClaim> {
+  await ensureSignedIn();
+  return await callGame<SpinClaim>("spinClaim", { source, requestId });
 }
 
 /** Last-resort grant for a player sitting at zero, once a day. */
@@ -1100,6 +1143,34 @@ export async function getReferrals(): Promise<ReferralsResponse> {
   return await callGame<ReferralsResponse>("referrals");
 }
 
+/** The Play install referrer, sent once per install (lib/installSource). A friend
+ *  code in it records a referral server-side; `referral.attached` says so. */
+export async function reportInstallSource(
+  platform: string,
+  referrer: string,
+): Promise<{ recorded: boolean; referral?: { attached: boolean } }> {
+  await ensureSignedIn();
+  return await callGame("installSource", { platform, referrer });
+}
+
+/** This phone's ID, sent once per account (lib/deviceId). Hashed server-side. */
+export async function reportDevice(deviceId: string): Promise<void> {
+  await ensureSignedIn();
+  await callGame("deviceSeen", { deviceId });
+}
+
+export interface FirstGameReward {
+  granted: boolean;
+  coins: number;
+  gems: number;
+}
+
+/** The first-game reward (0094). The server decides; a refusal is `granted: false`. */
+export async function claimFirstGameReward(deviceId: string): Promise<FirstGameReward> {
+  await ensureSignedIn();
+  return await callGame<FirstGameReward>("firstGameReward", { deviceId });
+}
+
 /** Resolve an EXACT username (case-insensitive) to a player card. Shares the
  *  code-lookup throttle server-side, and returns the same opaque "not found"
  *  for an absent, blocked, bot or self match. */
@@ -1164,6 +1235,20 @@ export async function getPlayerStats(userIds: string[]): Promise<Record<string, 
     out[r.user_id as string] = { games_played: r.games_played as number, games_won: r.games_won as number };
   }
   return out;
+}
+
+/** How many online games this account has finished: 0 when it has no row yet,
+ *  null when the read failed. Unlike getPlayerStats, a failure is not read as
+ *  "never played" — the welcome intro must not open over a regular's Home
+ *  because the network blinked. */
+export async function getOnlineGamesPlayed(userId: string): Promise<number | null> {
+  const { data, error } = await getSupabase()
+    .from("player_stats")
+    .select("games_played")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) return null;
+  return (data?.games_played as number | undefined) ?? 0;
 }
 
 /**

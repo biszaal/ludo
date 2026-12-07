@@ -6,21 +6,29 @@
  * "no". This is the gate in front of that prompt: our own sheet, at a moment
  * of delight, and silence afterwards.
  *
- * Two moments count, and the first one to arrive wins — a first personal win,
- * or a daily-chest claim. A later win is not a moment (the delight was the
- * first one). A later claim is, once the cooldown from a "not now" has passed.
- * Pass-and-play never counts: there is no local "me" to have won.
+ * Three moments count, and the first one to arrive wins — a first personal
+ * win, a first finished game the player lost (most new players lose their
+ * first game and never reached the win trigger), or a daily-chest claim. A
+ * later win or game is not a moment. A later claim is, once the cooldown from a
+ * "not now" has passed. Pass-and-play never counts: there is no local "me" to
+ * have won or played.
  *
  * Pure. The sheet, the OS read, and `registerForPush` live in pushPromptOffer.
  */
 
-export type Delight = "first-win" | "claim";
+export type Delight = "first-win" | "first-game" | "claim";
 
 /** Personal wins already banked. `pass` stays 0 — that mode has no local winner. */
 export interface WinTotals {
   ai: { won: number };
   pass: { won: number };
   online: { won: number };
+}
+
+/** Finished games with a local seat: vs AI and online, never pass-and-play. */
+export interface PlayedTotals {
+  ai: { played: number };
+  online: { played: number };
 }
 
 export interface PromptSignals {
@@ -56,6 +64,10 @@ export class PushPrompt {
 
   static countWins(totals: WinTotals): number {
     return totals.ai.won + totals.pass.won + totals.online.won;
+  }
+
+  static countPlayed(totals: PlayedTotals): number {
+    return totals.ai.played + totals.online.played;
   }
 
   static shouldOffer(s: PromptSignals): boolean {

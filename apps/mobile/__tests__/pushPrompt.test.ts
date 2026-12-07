@@ -87,3 +87,20 @@ describe("PushPrompt.countWins", () => {
     expect(PushPrompt.countWins({ ai: { won: 1 }, pass: { won: 0 }, online: { won: 2 } })).toBe(3);
   });
 });
+
+describe("PushPrompt first finished game", () => {
+  it("offers on a first game the player lost", () => {
+    expect(PushPrompt.shouldOffer(signals({ delight: "first-game" }))).toBe(true);
+  });
+
+  it("respects the same gates as every other moment", () => {
+    expect(PushPrompt.shouldOffer(signals({ delight: "first-game", granted: true }))).toBe(false);
+    expect(PushPrompt.shouldOffer(signals({ delight: "first-game", declinedAt: NOW - DAY }))).toBe(false);
+  });
+
+  it("counts finished games with a local seat, never pass-and-play", () => {
+    expect(PushPrompt.countPlayed({ ai: { played: 1 }, online: { played: 2 } })).toBe(3);
+    const withPass = { ai: { played: 0 }, pass: { played: 4 }, online: { played: 0 } };
+    expect(PushPrompt.countPlayed(withPass)).toBe(0);
+  });
+});
