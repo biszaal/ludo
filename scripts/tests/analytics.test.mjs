@@ -11,6 +11,7 @@ before(async()=>{
  create function auth.uid() returns uuid language sql as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
  insert into auth.users values('${user}');set request.jwt.claim.sub='${user}';`);
  await db.exec(await readFile(new URL('../../supabase/migrations/0079_opt_in_analytics.sql',import.meta.url),'utf8'));
+ await db.exec(await readFile(new URL('../../supabase/migrations/0090_push_prompt_events.sql',import.meta.url),'utf8'));
 });
 after(async()=>await db?.close());
 beforeEach(async()=>await db.exec('truncate product_events,product_analytics_consent'));
@@ -36,4 +37,10 @@ test('authenticated callers cannot bypass consent or read event history directly
   for(const action of ['insert','update','select']) assert.equal((await q(`select has_table_privilege('authenticated','${table}','${action}') ok`))[0].ok,false);
  }
  assert.equal((await q("select has_function_privilege('anon','record_product_event(text,text)','execute') ok"))[0].ok,false);
+});
+test('the notification-ask events are accepted, and the old names still are (0090)',async()=>{
+ await q('select set_product_analytics_consent(true)');
+ for(const name of ['push_prompt_shown','push_prompt_allowed','push_prompt_declined','session_started','rewarded_ad_delivered'])
+  assert.equal((await q(`select record_product_event('${name}','k-${name}') ok`))[0].ok,true);
+ await assert.rejects(q("select record_product_event('push_prompt_maybe','x')"),/check constraint/);
 });

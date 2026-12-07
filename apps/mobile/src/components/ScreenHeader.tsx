@@ -1,7 +1,11 @@
 /**
- * Shared secondary-screen header: title left, optional pills on the right,
- * and a drawn back chevron — replaces six copy-pasted header rows. Back sits
- * rightmost so the pills group with it like the Home header's chip cluster.
+ * Shared secondary-screen header: a drawn back chevron at the far left, the
+ * title beside it, optional pills on the right.
+ *
+ * Back sits LEFT because that is where iOS and Android both put it; on the
+ * right it read as a dead end on pushed screens and as a mystery button on the
+ * tabs. Tab roots (Shop, Friends, Account) pass `back={false}`: the dock is
+ * their way home, and a back arrow on a top-level tab is non-standard.
  */
 
 import type { ReactNode } from "react";
@@ -12,30 +16,34 @@ import { useNav } from "../store/navStore";
 import { playSound } from "../lib/sound";
 import { tapLight } from "../lib/haptics";
 import { font, palette, radius, space } from "../theme";
+import { useT } from "../i18n";
 
-export function ScreenHeader({ title, right }: { title: string; right?: ReactNode }) {
+export function ScreenHeader({ title, right, back = true }: { title: string; right?: ReactNode; back?: boolean }) {
   const pop = useNav((s) => s.pop);
+  const t = useT();
   return (
     <ContentColumn
       style={{
         flexDirection: "row",
-        justifyContent: "space-between",
         alignItems: "center",
+        gap: space.md,
         paddingHorizontal: space.xl,
         paddingTop: space.sm,
+        // Same row height with or without the 44pt back button, so a tab and
+        // a pushed screen put their content at the same place.
+        minHeight: 44 + space.sm,
       }}
     >
-      <Text style={{ fontFamily: font.display, fontSize: 22, color: palette.porcelain }}>{title}</Text>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-        {right}
+      {back ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Back"
+          accessibilityLabel={t("common.back")}
           onPress={pop}
           onPressIn={() => {
             playSound("tap");
             tapLight();
           }}
+          hitSlop={8}
           style={({ pressed }) => ({
             width: 44,
             height: 44,
@@ -50,7 +58,14 @@ export function ScreenHeader({ title, right }: { title: string; right?: ReactNod
         >
           <BackChevron size={16} />
         </Pressable>
-      </View>
+      ) : null}
+      <Text
+        numberOfLines={1}
+        style={{ flex: 1, fontFamily: font.display, fontSize: 22, color: palette.porcelain }}
+      >
+        {title}
+      </Text>
+      {right ? <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>{right}</View> : null}
     </ContentColumn>
   );
 }

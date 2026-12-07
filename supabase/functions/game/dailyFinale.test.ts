@@ -104,3 +104,46 @@ Deno.test("an old server that sends no prev_streak keeps the paying behaviour", 
   assertEquals((await body(await opDailyBonus(client, ME))).gemsClaimed, 5);
   assertEquals(gemCalls.length, 1);
 });
+
+// Double Daily Bonus weekend (0091): the extra is the database's call, and the
+// claim's answer adds it to the balance and reports it.
+function stubWithEvent(extra: number | null) {
+  const client = {
+    rpc: (name: string) => {
+      if (name === "rate_limit_hit") return Promise.resolve({ data: true, error: null });
+      if (name === "daily_bonus_claim") {
+        return Promise.resolve({ data: [{ balance: 600, streak_day: 3, claimed: 100, already: false, prev_streak_day: 2 }], error: null });
+      }
+      if (name === "event_double_daily_grant") {
+        return extra === null ? Promise.resolve({ data: null, error: { message: "boom" } }) : Promise.resolve({ data: extra, error: null });
+      }
+      return Promise.resolve({ data: null, error: null });
+    },
+    from: (table: string) => ({
+      select: () => ({
+        eq: () => ({
+          maybeSingle: () => Promise.resolve({
+            data: table === "app_config"
+              ? { value: { gems: { enabled: true }, economy: { gemDay: 7, gemAmount: 5 } } }
+              : { user_id: ME, balance: 600, gems: 0, streak_day: 3, last_bonus_on: null, last_pity_at: null },
+            error: null,
+          }),
+          single: () => Promise.resolve({ data: { user_id: ME, balance: 600, gems: 0 }, error: null }),
+        }),
+      }),
+    }),
+  } as unknown as SupabaseClient;
+  return client;
+}
+
+Deno.test("a doubled claim adds the extra to the balance and says so", async () => {
+  const r = (await (await opDailyBonus(stubWithEvent(100), ME)).json()) as { balance: number; claimed: number; doubled: number };
+  assertEquals([r.balance, r.claimed, r.doubled], [700, 100, 100]);
+});
+
+Deno.test("no event, or a failed grant, leaves the claim exactly as before", async () => {
+  for (const extra of [0, null]) {
+    const r = (await (await opDailyBonus(stubWithEvent(extra), ME)).json()) as { balance: number; claimed: number; doubled: number };
+    assertEquals([r.balance, r.claimed, r.doubled], [600, 100, 0]);
+  }
+});

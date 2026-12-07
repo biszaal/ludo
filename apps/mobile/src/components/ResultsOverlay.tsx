@@ -20,13 +20,14 @@
  */
 
 import { useEffect, useState } from "react";
-import { Text, View, useWindowDimensions } from "react-native";
+import { ScrollView, Text, View, useWindowDimensions } from "react-native";
 import Animated, { Easing, FadeIn, FadeInDown } from "react-native-reanimated";
 import type { GameState } from "@ludo/engine";
 import { Button } from "./Button";
 import { Confetti } from "./Confetti";
 import { AvatarGlyph } from "./Avatar";
 import { AddFriendButton } from "./AddFriendButton";
+import { ComeBackTomorrow } from "./ComeBackTomorrow";
 import { Surface3D } from "./Surface3D";
 import { computeStandings, ordinal, tokensToWin } from "../lib/standings";
 import { eligibleSeats, type Proposal } from "../lib/rematch";
@@ -35,6 +36,7 @@ import { useLayout } from "../lib/useLayout";
 import { font, palette, radius, space, teamColor, teamTint } from "../theme";
 import { colorLabel } from "../i18n";
 import { useT } from "../i18n";
+import { flagEmoji } from "../lib/flags";
 
 
 /** Online rematch voting. Omitted in local play, where Rematch just restarts. */
@@ -57,6 +59,8 @@ interface ResultsOverlayProps {
   nameFor?: (playerId: string) => string | null;
   /** Avatar id for a seat (null → color chip). */
   avatarFor?: (playerId: string) => string | null;
+  /** ISO country for the flag before each name (0083). */
+  countryFor?: (playerId: string) => string | null;
   /** Hidden when undefined (local play with no previous setup to repeat).
    *  Ignored when `rematch` is supplied — online, the button opens a vote. */
   onRematch?: () => void;
@@ -77,11 +81,17 @@ interface ResultsOverlayProps {
    *  first; short when revealed from the celebration screen (a tapped button
    *  must answer immediately). */
   enterDelayMs?: number;
+  /** The viewer won: offer "Challenge a friend" (shares their friend link). */
+  onChallenge?: () => void;
+  /** Open a free room and send its link on WhatsApp. Shown in the secondary
+   *  slot when Challenge a friend isn't (the winner has that one), so the
+   *  column never grows by a button. */
+  onPlayWithFriends?: () => void;
   onHome: () => void;
 }
 
 /** 2 → "2nd", 3 → "3rd", 4 → "4th" (ranks only ever run 1–4). */
-export function ResultsOverlay({ state, nameFor, avatarFor, onRematch, rematch, footnote, canAddFriends = false, stake = 0, live = false, onBackToGame, enterDelayMs = 900, onHome }: ResultsOverlayProps) {
+export function ResultsOverlay({ state, nameFor, avatarFor, countryFor, onRematch, rematch, footnote, canAddFriends = false, stake = 0, live = false, onBackToGame, enterDelayMs = 900, onChallenge, onPlayWithFriends, onHome }: ResultsOverlayProps) {
   const t = useT();
   const userIdOf = (playerId: string) => state.players.find((p) => p.id === playerId)?.userId ?? null;
   const { width, height } = useWindowDimensions();
@@ -114,8 +124,6 @@ export function ResultsOverlay({ state, nameFor, avatarFor, onRematch, rematch, 
         // bubbles) and would otherwise draw over this overlay on iOS.
         zIndex: 40,
         backgroundColor: "rgba(20,23,28,0.94)",
-        paddingHorizontal: space.xl,
-        justifyContent: "space-between",
       }}
     >
       {/* The burst is the final whistle — a mid-match peek at the standings
@@ -135,8 +143,18 @@ export function ResultsOverlay({ state, nameFor, avatarFor, onRematch, rematch, 
         />
       )}
 
-      {/* Winner block */}
-      <Animated.View entering={FadeInDown.delay(enterDelayMs + 150).duration(320).easing(Easing.out(Easing.cubic))} style={{ alignItems: "center", marginTop: height * 0.14, gap: space.md }}>
+      {/* Scrolls only when it must. On a tall phone the content is shorter
+          than the screen and lays out as before (winner top, actions bottom);
+          on a small one (iPhone SE, 360x640 Android, large text) the actions
+          used to run off the bottom and the rows overlapped the text above. */}
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ flexGrow: 1, justifyContent: "space-between", paddingHorizontal: space.xl, gap: space.md }}
+        showsVerticalScrollIndicator={false}
+        bounces={false}
+      >
+      {/* Winner block. Less air above it on a short screen. */}
+      <Animated.View entering={FadeInDown.delay(enterDelayMs + 150).duration(320).easing(Easing.out(Easing.cubic))} style={{ alignItems: "center", marginTop: height * (height < 760 ? 0.06 : 0.14), gap: space.md }}>
         {winnerAvatar ? (
           <AvatarGlyph id={winnerAvatar} size={72} />
         ) : (
@@ -198,6 +216,10 @@ export function ResultsOverlay({ state, nameFor, avatarFor, onRematch, rematch, 
               </Text>
               <View style={{ width: 12, height: 12, borderRadius: radius.pill, backgroundColor: teamColor[s.color] }} />
               <Text style={{ flex: 1, fontFamily: font.semibold, fontSize: 15, color: palette.porcelain }}>
+                {(() => {
+                  const flag = flagEmoji(countryFor?.(s.playerId));
+                  return flag ? `${flag} ` : "";
+                })()}
                 {nameFor?.(s.playerId) ?? colorLabel(s.color)}
               </Text>
               {!gone && canAddFriends && userIdOf(s.playerId) ? <AddFriendButton userId={userIdOf(s.playerId)!} /> : null}
@@ -237,11 +259,30 @@ export function ResultsOverlay({ state, nameFor, avatarFor, onRematch, rematch, 
         ) : onRematch ? (
           <Button label={t("game.rematch")} onPress={onRematch} />
         ) : null}
+        {onChallenge && !live ? (
+          // The proudest moment in the app: the primary action when there is no
+          // rematch to offer, a second one beside it when there is.
+          <Button
+            label={t("results.challenge")}
+            onPress={onChallenge}
+            variant={rematch || onRematch ? "ghost" : "fill"}
+          />
+        ) : onPlayWithFriends && !live ? (
+          <Button
+            label={t("results.playWithFriends")}
+            onPress={onPlayWithFriends}
+            variant={rematch || onRematch ? "ghost" : "fill"}
+          />
+        ) : null}
+        {/* Below the actions that matter now, above the way out: the reason to
+            open the app tomorrow. Not while watching the rest of a live match. */}
+        {!live ? <ComeBackTomorrow /> : null}
         <Button label="Home" onPress={onHome} variant="ghost" />
         {footnote ? (
           <Text style={{ fontFamily: font.regular, fontSize: 13, color: palette.mutedSteel, textAlign: "center" }}>{footnote}</Text>
         ) : null}
       </View>
+      </ScrollView>
     </Animated.View>
   );
 }

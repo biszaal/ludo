@@ -1,6 +1,8 @@
 /**
- * In-game pause sheet: quick sound/music/haptics toggles, How to play, and
- * Leave. The game stays live behind the dim backdrop (tap it to resume).
+ * In-game menu sheet: quick sound/music/haptics toggles, How to play, and
+ * Leave. The game stays live behind the dim backdrop (tap it to close), which
+ * is why the sheet is titled "Menu" and not "Paused": online, the turn clock
+ * keeps running while it is open.
  * Online leave asks an inline confirmation — opponents keep playing.
  *
  * A seat that has already finished also gets "See standings" here, so choosing
@@ -28,9 +30,12 @@ interface PauseMenuProps {
   /** Set only for a seat that has already brought all four tokens home: reopen
    *  the standings they may have dismissed to watch the rest of the match. */
   onSeeStandings?: () => void;
+  /** Online, and it is this seat's turn: the clock is running behind the sheet.
+   *  Shown as a gold line at the top that closes the menu when tapped. */
+  yourTurn?: boolean;
 }
 
-export function PauseMenu({ onResume, onLeave, confirmLeave = false, forfeitCoins = 0, onSeeStandings }: PauseMenuProps) {
+export function PauseMenu({ onResume, onLeave, confirmLeave = false, forfeitCoins = 0, onSeeStandings, yourTurn = false }: PauseMenuProps) {
   const t = useT();
   const settings = useSettings();
   const push = useNav((s) => s.push);
@@ -45,7 +50,7 @@ export function PauseMenu({ onResume, onLeave, confirmLeave = false, forfeitCoin
         exiting={FadeOut.duration(160)}
         style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: "rgba(20,23,28,0.72)" }}
       >
-        <Pressable accessibilityLabel={t("game.resume")} style={{ flex: 1 }} onPress={onResume} />
+        <Pressable accessibilityLabel={t("common.close")} style={{ flex: 1 }} onPress={onResume} />
       </Animated.View>
 
       <Animated.View
@@ -74,11 +79,32 @@ export function PauseMenu({ onResume, onLeave, confirmLeave = false, forfeitCoin
         }}
       >
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-          <Text style={{ fontFamily: font.display, fontSize: 20, color: palette.porcelain }}>{t("game.paused")}</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel={t("game.resume")} onPress={onResume} hitSlop={8}>
+          <Text style={{ fontFamily: font.display, fontSize: 20, color: palette.porcelain }}>{t("game.menu")}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel={t("common.close")} onPress={onResume} hitSlop={8}>
             <Text style={{ fontFamily: font.semibold, fontSize: 22, color: palette.mutedSteel }}>×</Text>
           </Pressable>
         </View>
+
+        {yourTurn ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("game.menuYourTurn")}
+            accessibilityLiveRegion="polite"
+            onPress={onResume}
+            style={({ pressed }) => ({
+              minHeight: 40,
+              justifyContent: "center",
+              paddingHorizontal: space.md,
+              borderRadius: radius.pill,
+              backgroundColor: "rgba(245,197,66,0.14)",
+              borderWidth: 1,
+              borderColor: "rgba(245,197,66,0.55)",
+              opacity: pressed ? 0.8 : 1,
+            })}
+          >
+            <Text style={{ fontFamily: font.semibold, fontSize: 14, color: "#F5C542", textAlign: "center" }}>{t("game.menuYourTurn")}</Text>
+          </Pressable>
+        ) : null}
 
         <SettingRow label={t("settings.soundEffects")} value={settings.soundOn} onChange={settings.setSound} />
         <SettingRow label={t("settings.music")} value={settings.musicOn} onChange={settings.setMusic} />

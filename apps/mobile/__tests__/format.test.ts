@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { formatCompact, formatExact } from "../src/lib/format";
+import { formatCompact, formatExact, NAME_MAX, shortName } from "../src/lib/format";
 
 describe("formatCompact", () => {
   it("shows small balances exactly", () => {
@@ -60,5 +60,22 @@ describe("formatExact", () => {
   it("is defensive about null and negatives", () => {
     expect(formatExact(null)).toBe("0");
     expect(formatExact(-1234)).toBe("-1,234");
+  });
+});
+
+describe("shortName", () => {
+  it("leaves names that fit alone", () => {
+    expect(shortName("Bishal")).toBe("Bishal");
+    expect(shortName("a".repeat(NAME_MAX))).toBe("a".repeat(NAME_MAX));
+  });
+
+  it("cuts long names to the limit, ellipsis included", () => {
+    expect(shortName("guest575794")).toBe("guest5757…");
+    expect(Array.from(shortName("x".repeat(40)))).toHaveLength(NAME_MAX);
+  });
+
+  it("never splits an emoji, and trims stray spaces", () => {
+    expect(shortName("😀😀😀😀😀😀😀😀😀😀😀")).toBe("😀😀😀😀😀😀😀😀😀…");
+    expect(shortName("  Sam  ")).toBe("Sam");
   });
 });
