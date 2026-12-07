@@ -1,3 +1,4 @@
+import { cleanDisplayName, MAX_DISPLAY_NAME_LENGTH } from "../lib/displayName";
 /**
  * Local player identity — display name, avatar and dice skin, persisted on
  * device. Used for local games and (from the online milestone) synced to the
@@ -12,8 +13,9 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { kvStorage } from "../lib/storage";
+import type { FirstGameStage } from "../lib/firstGameFlow";
 
-export const MAX_NAME_LENGTH = 20;
+export const MAX_NAME_LENGTH = MAX_DISPLAY_NAME_LENGTH;
 
 export function makeGuestName(): string {
   return `guest${Math.floor(100000 + Math.random() * 900000)}`;
@@ -49,8 +51,33 @@ interface ProfileState {
    */
   savePromptAt: number | null;
   savePromptCount: number;
+  /**
+   * Has this device shown the welcome intro, or decided it is not for this
+   * player? (lib/firstGame.ts) Not migrated: an existing install defaults to
+   * false and is retired the moment its stats or its account show a game.
+   */
+  introSeen: boolean;
+  /**
+   * Has Home opened the first-game spin by itself? It does that once, the
+   * first time it finds the spin owed (a player's first finished game), as
+   * the reward moment; after that the tile's badge is the only nudge. Not
+   * migrated: an existing install defaults to false, so a player who never
+   * claimed theirs gets the one automatic opening too.
+   */
+  firstSpinShown: boolean;
+  /**
+   * Where this phone is in the instant first game (lib/firstGameFlow.ts):
+   * "none" until the game is started for a brand-new player, "playing" while
+   * it runs, "reward" once it has ended and the reward and name steps are owed,
+   * "done" for good. Not migrated: an existing install reads "none" and is
+   * retired by the intro rule before it can ever move.
+   */
+  firstGameStage: FirstGameStage;
+  setFirstGameStage: (stage: FirstGameStage) => void;
   setName: (name: string) => void;
   markNamePromptSeen: () => void;
+  markIntroSeen: () => void;
+  markFirstSpinShown: () => void;
   markSavePromptShown: (at: number) => void;
   /** Back to never-asked — for a deliberate sign-out or account deletion, where
    *  the device is starting a new guest's life over. */
@@ -69,13 +96,19 @@ export const useProfile = create<ProfileState>()(
       namePromptSeen: false,
       savePromptAt: null,
       savePromptCount: 0,
+      introSeen: false,
+      firstSpinShown: false,
+      firstGameStage: "none",
+      setFirstGameStage: (stage) => set({ firstGameStage: stage }),
       avatarId: "orbit-moss",
       diceSkinId: "classic",
       setName: (name) => {
-        const trimmed = name.slice(0, MAX_NAME_LENGTH);
+        const trimmed = cleanDisplayName(name);
         set({ displayName: trimmed.trim().length === 0 ? get().guestName : trimmed });
       },
       markNamePromptSeen: () => set({ namePromptSeen: true }),
+      markIntroSeen: () => set({ introSeen: true }),
+      markFirstSpinShown: () => set({ firstSpinShown: true }),
       markSavePromptShown: (at) =>
         set((st) => ({ savePromptAt: at, savePromptCount: st.savePromptCount + 1 })),
       resetSavePrompt: () => set({ savePromptAt: null, savePromptCount: 0 }),

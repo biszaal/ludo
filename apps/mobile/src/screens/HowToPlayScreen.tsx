@@ -1,5 +1,5 @@
 /**
- * How to play — six illustrated rules sections. Static content; diagrams render
+ * How to play — the illustrated rules sections, then the two modes. Static content; diagrams render
  * in the player's selected board theme. Reachable from Settings and (later) the
  * in-game pause menu.
  */
@@ -7,11 +7,13 @@
 import { ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { TableBackground } from "../components/TableBackground";
+import { ScreenHeader } from "../components/ScreenHeader";
 import { ContentColumn } from "../components/ContentColumn";
-import { Button } from "../components/Button";
 import { useLayout } from "../lib/useLayout";
 import {
+  BlitzDiagram,
   CaptureDiagram,
+  FrenzyDiagram,
   HomeColumnDiagram,
   ObjectiveDiagram,
   RollSixDiagram,
@@ -20,12 +22,11 @@ import {
 } from "../components/HowToPlayDiagrams";
 import { resolveBoardTheme } from "../render/boardThemes";
 import { useT } from "../i18n";
-import { useNav } from "../store/navStore";
 import { useSettings } from "../store/settingsStore";
 import { font, palette, radius, space } from "../theme";
 
 /**
- * The six sections, as KEYS rather than text.
+ * The sections, as KEYS rather than text.
  *
  * The strings move to the catalog; what stays here is the order and which
  * diagram goes with which rule, which is the part that is actually about this
@@ -38,13 +39,14 @@ const SECTIONS = [
   { key: "safe", title: "rules.safeSquares", body: "rules.safeSquaresBody", Diagram: SafeSquareDiagram },
   { key: "home", title: "rules.homeStretch", body: "rules.homeStretchBody", Diagram: HomeColumnDiagram },
   { key: "win", title: "rules.winning", body: "rules.winningBody", Diagram: WinDiagram },
+  { key: "blitz", title: "rules.blitz", body: "rules.blitzBody", Diagram: BlitzDiagram },
+  { key: "frenzy", title: "rules.frenzy", body: "rules.frenzyBody", Diagram: FrenzyDiagram },
 ] as const;
 
 export function HowToPlayScreen() {
   const { width } = useWindowDimensions();
   const { maxWidth } = useLayout();
   const theme = resolveBoardTheme(useSettings((s) => s.boardThemeId));
-  const pop = useNav((s) => s.pop);
   const t = useT();
   // Diagrams size to the (capped) column, not the full iPad width.
   const diagramWidth = Math.min(width, maxWidth ?? width) - space.xl * 2 - space.lg * 2;
@@ -52,10 +54,7 @@ export function HowToPlayScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: palette.tableBlue }}>
       <TableBackground />
-      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: space.xl, paddingTop: space.sm }}>
-        <Text style={{ fontFamily: font.display, fontSize: 22, color: palette.porcelain }}>{t("rules.title")}</Text>
-        <Button label={t("common.back")} onPress={pop} variant="ghost" />
-      </View>
+      <ScreenHeader title={t("rules.title")} />
 
       <ScrollView contentContainerStyle={{ paddingTop: space.lg, paddingBottom: space.xxl, alignItems: "center" }}>
         <ContentColumn style={{ paddingHorizontal: space.xl, gap: space.lg }}>

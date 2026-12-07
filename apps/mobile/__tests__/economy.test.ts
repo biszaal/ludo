@@ -4,7 +4,7 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { canAfford, dailyBonusLadder, nextDailyBonus, payoutSplit, potFor, utcDay } from "../src/lib/economy";
+import { canAfford, dailyBonusLadder, nextDailyBonus, payoutSplit, potFor, utcDay, tomorrowsBonus, eventBanner } from "../src/lib/economy";
 
 const economy = { dailyBonusBase: 50, streakStep: 25, streakMaxDay: 7 };
 const ladderEconomy = { ...economy, gemDay: 7, gemAmount: 5 };
@@ -146,5 +146,53 @@ describe("utcDay", () => {
 
   it("rolls at UTC midnight, not local midnight", () => {
     expect(utcDay(new Date("2026-08-10T00:00:00.000Z"))).toBe("2026-08-10");
+  });
+});
+
+describe("tomorrowsBonus", () => {
+  const eco = { dailyBonusBase: 50, streakStep: 25, streakMaxDay: 7, gemDay: 7, gemAmount: 5 };
+  const ladder = dailyBonusLadder(eco);
+
+  it("promises nothing while today's bonus is unclaimed (the streak may have broken)", () => {
+    expect(tomorrowsBonus({ streakDay: 3, bonusClaimable: true }, eco, true)).toEqual({ kind: "waiting" });
+  });
+
+  it("is the next rung of the ladder once today's is claimed", () => {
+    for (let streak = 1; streak <= 5; streak++) {
+      const t = tomorrowsBonus({ streakDay: streak, bonusClaimable: false }, eco, true);
+      expect(t).toMatchObject({ kind: "tomorrow", day: streak + 1, coins: ladder[streak]!.coins, gems: 0, streak });
+    }
+  });
+
+  it("pays the finale's gems only on arriving at day 7, and only with gems on", () => {
+    expect(tomorrowsBonus({ streakDay: 6, bonusClaimable: false }, eco, true)).toMatchObject({ day: 7, coins: 200, gems: 5 });
+    expect(tomorrowsBonus({ streakDay: 6, bonusClaimable: false }, eco, false)).toMatchObject({ day: 7, gems: 0 });
+    // Already at the clamp: 200 again, no gems (0057).
+    expect(tomorrowsBonus({ streakDay: 7, bonusClaimable: false }, eco, true)).toMatchObject({ day: 7, coins: 200, gems: 0 });
+  });
+});
+
+describe("eventBanner (Double Daily Bonus weekend)", () => {
+  const ev = (over: Partial<{ inWindow: boolean; active: boolean; doubledToday: boolean; lastDay: boolean }> = {}) => ({
+    inWindow: true, active: true, doubledToday: false, lastDay: false, ...over,
+  });
+
+  it("shows nothing outside the window, or with no event read", () => {
+    expect(eventBanner(null, true)).toBeNull();
+    expect(eventBanner(ev({ inWindow: false }), true)).toBeNull();
+  });
+
+  it("invites the 2x claim while it is waiting and the budget lasts", () => {
+    expect(eventBanner(ev(), true)).toBe("claim");
+  });
+
+  it("after a doubled claim: tomorrow on day one, thanks on the last day", () => {
+    expect(eventBanner(ev({ doubledToday: true }), false)).toBe("tomorrow");
+    expect(eventBanner(ev({ doubledToday: true, lastDay: true }), false)).toBe("thanks");
+  });
+
+  it("once the budget is spent, points at the spin instead of promising 2x", () => {
+    expect(eventBanner(ev({ active: false }), true)).toBe("spin");
+    expect(eventBanner(ev(), false)).toBe("spin");
   });
 });

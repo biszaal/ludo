@@ -21,6 +21,10 @@ export interface DailyBonusState {
   /** UTC day (YYYY-MM-DD) the sheet last auto-opened on; null = never. */
   lastAutoShownDay: string | null;
   noteAutoShown: (day: string) => void;
+  /** When the player last claimed a chest or won a game (ms); null = never.
+   *  The chest reminder is aimed a day after it. */
+  lastPlayAt: number | null;
+  notePlayed: (at: number) => void;
 }
 
 export const useDailyBonus = create<DailyBonusState>()(
@@ -28,6 +32,8 @@ export const useDailyBonus = create<DailyBonusState>()(
     (set) => ({
       lastAutoShownDay: null,
       noteAutoShown: (day) => set({ lastAutoShownDay: day }),
+      lastPlayAt: null,
+      notePlayed: (at) => set({ lastPlayAt: at }),
     }),
     {
       name: "ludo-daily-bonus",
@@ -43,12 +49,18 @@ export const useDailyBonus = create<DailyBonusState>()(
  *
  * `bonusClaimable` comes from the server and is false the instant a claim
  * lands, so this cannot re-open behind a claim already made on another device.
+ *
+ * `playedBefore` holds it shut until the player has finished a first game. A
+ * brand-new player comes from the name screen straight to Home, and the
+ * calendar (then the notification ask that follows a claim) would be two
+ * popups in front of PLAY before they have seen a game.
  */
 export function shouldAutoShow(
   s: Pick<DailyBonusState, "lastAutoShownDay">,
   bonusClaimable: boolean,
   today: string,
+  playedBefore: boolean,
 ): boolean {
-  if (!bonusClaimable) return false;
+  if (!bonusClaimable || !playedBefore) return false;
   return s.lastAutoShownDay !== today;
 }

@@ -7,11 +7,15 @@
  * stay direct, gated by RLS.
  */
 
+import type { OnlineMode } from "../lib/standings";
 import type { Color, GameState } from "@ludo/engine";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabase } from "../lib/supabase";
 import { getIdentity } from "../lib/identityClient";
 import { APP_VERSION } from "../lib/appVersion";
+import { GameReleasedError, OnlineAccount } from "../lib/onlineAccount";
+import type { ReferralsResponse } from "../lib/referrals";
+import type { Segment, SpinSource, SpinState } from "../lib/spin";
 
 export interface GameRow {
   id: string;
@@ -103,6 +107,8 @@ export interface Membership {
   myPlayerId: string;
   /** Coins each seat pays when the game starts (0 = friendly). */
   stake?: number;
+  /** Absent on old servers: classic. */
+  mode?: OnlineMode;
 }
 
 /**
@@ -230,6 +236,12 @@ async function callGame<T>(
   payload: Record<string, unknown> = {},
   timeoutMs = CALL_TIMEOUT_MS,
 ): Promise<T> {
+  // After the signed-in user changes, a retry still holds the previous game id.
+  // Refusing it here is what stops that call leaving the device at all.
+  const namedGame = payload.gameId;
+  if (typeof namedGame === "string" && !OnlineAccount.allows(namedGame)) {
+    throw new GameReleasedError();
+  }
   const supabase = getSupabase();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const startedAt = Date.now();
@@ -276,16 +288,18 @@ async function callGame<T>(
 
 /** Open a private room. `stake` is the per-seat pot (0 = friendly); the server
  *  validates it against its tier list and collects it at start, not now. */
-export async function createGame(stake = 0): Promise<Membership> {
+export async function createGame(stake = 0, mode: OnlineMode = "classic"): Promise<Membership> {
   const userId = await ensureSignedIn();
-  const res = await callGame<RoomResult>("create", { stake });
-  return { gameId: res.gameId, roomCode: res.roomCode, userId, myPlayerId: res.playerId, stake: res.stake ?? 0 };
+  const res = await callGame<RoomResult>("create", mode === "classic" ? { stake } : { stake, mode });
+  return { gameId: res.gameId, roomCode: res.roomCode, userId, myPlayerId: res.playerId, stake: res.stake ?? 0, mode: res.mode };
 }
 
 export async function joinGame(rawCode: string): Promise<Membership> {
   const userId = await ensureSignedIn();
-  const res = await callGame<RoomResult>("join", { code: rawCode });
-  return { gameId: res.gameId, roomCode: res.roomCode, userId, myPlayerId: res.playerId, stake: res.stake ?? 0 };
+  // `features` is how the server knows this build can sit at a Blitz table. A
+  // capability rather than a version, because JS can ship over the air.
+  const res = await callGame<RoomResult>("join", { code: rawCode, features: ["blitz"] });
+  return { gameId: res.gameId, roomCode: res.roomCode, userId, myPlayerId: res.playerId, stake: res.stake ?? 0, mode: res.mode };
 }
 
 interface RoomResult {
@@ -294,6 +308,8 @@ interface RoomResult {
   playerId: string;
   /** Per-seat entry. Absent on old servers; treat as a friendly game. */
   stake?: number;
+  /** Absent on old servers: classic. */
+  mode?: OnlineMode;
 }
 
 /**
@@ -412,6 +428,8 @@ export interface QuickMatchResult {
   v?: number | null;
   /** Entry coins debited for this match. */
   stake?: number;
+  /** The mode of the room this actually seated you in. Absent on old servers. */
+  mode?: OnlineMode;
   /** The room's table size (2 = 1v1, 4 = free-for-all). */
   size?: number;
 }
@@ -436,8 +454,8 @@ const PLATFORM_BACKOFF_MS = [400, 900];
  * ONLY safe for ops that can be asked twice with no second effect — the retry
  * fires precisely when we cannot know whether the first attempt ran, so an op
  * that would act twice must not use this. `quickMatch` qualifies because the
- * server answers a re-tap with the room the caller is already waiting in
- * (see quick.ts) rather than opening a second one.
+ * payload carries a persistent request key. Retrying after cancellation
+ * cannot open a second room or charge again.
  *
  * A verdict still throws on the first attempt, exactly as before.
  */
@@ -463,7 +481,7 @@ async function idempotentCall<T>(
  *  Laddered: a cold edge worker turns the first tap of a quiet evening into a
  *  502, and pressing PLAY is the worst possible moment to hand someone a dead
  *  end. Safe to re-ask — the server hands back the room already claimed. */
-export async function quickMatch(size: 2 | 4, stake?: number): Promise<QuickMatchResult> {
+export async function quickMatch(size: 2 | 4, stake?: number, mode: OnlineMode = "classic"): Promise<QuickMatchResult> {
   const userId = await ensureSignedIn();
   const res = await idempotentCall<{
     gameId: string;
@@ -473,7 +491,8 @@ export async function quickMatch(size: 2 | 4, stake?: number): Promise<QuickMatc
     v?: number | null;
     stake?: number;
     size?: number;
-  }>("quickMatch", stake == null ? { size } : { size, stake });
+    mode?: OnlineMode;
+  }>("quickMatch", { size, requestId: newActionId(), ...(stake == null ? {} : { stake }), ...(mode === "classic" ? {} : { mode }) });
   return {
     gameId: res.gameId,
     userId,
@@ -483,6 +502,7 @@ export async function quickMatch(size: 2 | 4, stake?: number): Promise<QuickMatc
     v: res.v ?? null,
     stake: res.stake,
     size: res.size,
+    mode: res.mode,
   };
 }
 
@@ -527,6 +547,20 @@ export interface WalletState {
   bonusClaimable: boolean;
   /** A once-a-day grant is available because the balance is at zero. */
   pityAvailable: boolean;
+  /** Double Daily Bonus weekend (0091). Absent on older servers or when the
+   *  read failed: treat as no event. */
+  doubleDaily?: DoubleDailyStatus;
+}
+
+export interface DoubleDailyStatus {
+  /** Enabled and inside the event's window, by the server's clock. */
+  inWindow: boolean;
+  /** In the window and the extra-coin budget isn't spent. */
+  active: boolean;
+  /** This player's claim today was doubled. */
+  doubledToday: boolean;
+  /** Today is the event's last claim day. */
+  lastDay: boolean;
 }
 
 /** Balance, streak and what's claimable — one round trip for the wallet UI. */
@@ -545,11 +579,39 @@ export interface DailyBonusResult {
   claimed: number;
   /** Gems paid by the streak finale; 0 on every other day. */
   gemsClaimed?: number;
+  /** Extra coins from the Double Daily Bonus weekend (0091), already in `balance`. */
+  doubled?: number;
 }
 
 export async function claimDailyBonus(): Promise<DailyBonusResult> {
   await ensureSignedIn();
   return await callGame<DailyBonusResult>("dailyBonus");
+}
+
+/** Reward spin (0086): what this player is owed, and the wheel the next spin uses. */
+export async function getSpinState(): Promise<SpinState> {
+  await ensureSignedIn();
+  return await callGame<SpinState>("spinState");
+}
+
+export type SpinClaim =
+  | {
+      ok: true;
+      /** The wheel the server actually drew from: animate on these, not the pre-tap wheel. */
+      wheel: string;
+      segments: Segment[];
+      segment: number;
+      prize: { coins?: number; gems?: number };
+      balance: number;
+      gems: number;
+      status: SpinState;
+    }
+  | { ok: false; reason: "disabled" | "not_owed" | "bad_source" };
+
+/** Take a spin. The server picks and pays; a retry with the same id never pays twice. */
+export async function claimSpin(source: SpinSource, requestId: string): Promise<SpinClaim> {
+  await ensureSignedIn();
+  return await callGame<SpinClaim>("spinClaim", { source, requestId });
 }
 
 /** Last-resort grant for a player sitting at zero, once a day. */
@@ -597,8 +659,10 @@ export async function adRewardStatus(
  * table to clients and moved both writes to the server, which can do the
  * token-keyed write the device actually means.
  *
- * Both swallow their errors at the call site (see lib/push.ts): push is an
- * enhancement over a delivery path that already works.
+ * The call site does not surface either failure (see lib/push.ts): push is an
+ * enhancement over a delivery path that already works. registerForPush reports
+ * a thrown failure to Sentry; pushDisable stays quiet, because a missing row
+ * is the success case.
  */
 export async function pushRegister(token: string, platform: "ios" | "android"): Promise<void> {
   await ensureSignedIn();
@@ -850,8 +914,10 @@ export async function rematchClose(gameId: string): Promise<TurnResult> {
 
 /** Quit the room for good: active game → tokens removed and turns skipped;
  *  waiting lobby → the seat is freed. Fire-and-forget on the way out. */
-export async function leaveAction(gameId: string): Promise<void> {
-  await callGame<unknown>("leave", { gameId });
+export async function leaveAction(gameId: string, waitingOnly = false): Promise<{ ok?: boolean; cancelled?: boolean; state?: GameState; v?: number } | void> {
+  return waitingOnly
+    ? await idempotentCall("leave", { gameId, waitingOnly: true })
+    : await callGame("leave", { gameId });
 }
 
 export interface Profile {
@@ -860,16 +926,25 @@ export interface Profile {
   avatar_id: string;
   /** Equipped dice skin id, or null for classic (inherits the viewer's board theme). */
   dice_skin: string | null;
+  /** ISO country for the flag beside the name (0083); null or absent = no flag. */
+  country?: string | null;
 }
+
+const PROFILE_COLUMNS = "user_id, display_name, avatar_id, dice_skin";
 
 /** Fetch profiles for a set of users; missing rows simply aren't returned. */
 export async function getProfiles(userIds: string[]): Promise<Profile[]> {
   if (userIds.length === 0) return [];
   const supabase = getSupabase();
-  const { data, error } = await supabase
+  // The flag column arrives with migration 0083. Against a server that doesn't
+  // have it yet, the wider select errors as a whole, and names and avatars would
+  // vanish from every table with it. So one retry with the old columns.
+  const withCountry = await supabase
     .from("profiles")
-    .select("user_id, display_name, avatar_id, dice_skin")
+    .select(`${PROFILE_COLUMNS}, country`)
     .in("user_id", userIds);
+  if (!withCountry.error) return (withCountry.data ?? []) as Profile[];
+  const { data, error } = await supabase.from("profiles").select(PROFILE_COLUMNS).in("user_id", userIds);
   if (error) return []; // profiles are cosmetic — never block on them
   return (data ?? []) as Profile[];
 }
@@ -879,6 +954,8 @@ export interface MyProfile {
   displayName: string;
   /** When the one allowed username change was spent; null = still available. */
   nameChangedAt: string | null;
+  /** Whether my flag is shown to other players (0083); null = unknown (old server). */
+  countryShown?: boolean | null;
 }
 
 /**
@@ -904,16 +981,40 @@ export async function getMyProfile(): Promise<MyProfile | null> {
   } catch {
     return null;
   }
-  const { data, error } = await supabase
+  const wide = await supabase
     .from("profiles")
-    .select("display_name, name_changed_at")
+    .select("display_name, name_changed_at, country_hidden")
     .eq("user_id", userId)
     .maybeSingle();
+  // An older server has no country_hidden column (0083): read what it has.
+  const { data, error } = wide.error
+    ? await supabase.from("profiles").select("display_name, name_changed_at").eq("user_id", userId).maybeSingle()
+    : wide;
   if (error || !data) return null;
+  const hidden = (data as { country_hidden?: unknown }).country_hidden;
   return {
     displayName: (data.display_name as string) ?? "",
     nameChangedAt: (data.name_changed_at as string | null) ?? null,
+    countryShown: typeof hidden === "boolean" ? !hidden : null,
   };
+}
+
+/**
+ * Show or hide my flag (0083), on my own row (RLS: self-update). Hiding also
+ * clears the stored country, so nothing about where I play is left readable;
+ * showing it again lets the server fill it from my next request.
+ */
+export async function setCountryShown(shown: boolean): Promise<boolean> {
+  const supabase = getSupabase();
+  let userId: string;
+  try {
+    userId = await ensureSignedIn();
+  } catch {
+    return false;
+  }
+  const patch = shown ? { country_hidden: false } : { country_hidden: true, country: null };
+  const { error } = await supabase.from("profiles").update(patch).eq("user_id", userId);
+  return !error;
 }
 
 /**
@@ -1021,9 +1122,53 @@ export async function getMyFriendCode(): Promise<string | null> {
 
 /** Resolve a friend code to a player card. Throws with a user-facing message
  *  (not found, rate limited) — the caller surfaces it inline. */
-export async function lookupFriendCode(code: string): Promise<{ user: Profile; stats: PublicStats }> {
+/** Set on a code lookup that recorded a referral (0082): the new player is told
+ *  what they get for playing. Absent on every other lookup, and from old servers. */
+export interface LookupReferral {
+  attached: true;
+  inviteeCoins: number;
+  gamesRequired: number;
+}
+
+export async function lookupFriendCode(
+  code: string,
+): Promise<{ user: Profile; stats: PublicStats; referral?: LookupReferral }> {
   await ensureSignedIn();
-  return await callGame<{ user: Profile; stats: PublicStats }>("friendLookup", { code });
+  return await callGame<{ user: Profile; stats: PublicStats; referral?: LookupReferral }>("friendLookup", { code });
+}
+
+/** The invite card: who this player brought, who brought them, and the offer. */
+export async function getReferrals(): Promise<ReferralsResponse> {
+  await ensureSignedIn();
+  return await callGame<ReferralsResponse>("referrals");
+}
+
+/** The Play install referrer, sent once per install (lib/installSource). A friend
+ *  code in it records a referral server-side; `referral.attached` says so. */
+export async function reportInstallSource(
+  platform: string,
+  referrer: string,
+): Promise<{ recorded: boolean; referral?: { attached: boolean } }> {
+  await ensureSignedIn();
+  return await callGame("installSource", { platform, referrer });
+}
+
+/** This phone's ID, sent once per account (lib/deviceId). Hashed server-side. */
+export async function reportDevice(deviceId: string): Promise<void> {
+  await ensureSignedIn();
+  await callGame("deviceSeen", { deviceId });
+}
+
+export interface FirstGameReward {
+  granted: boolean;
+  coins: number;
+  gems: number;
+}
+
+/** The first-game reward (0094). The server decides; a refusal is `granted: false`. */
+export async function claimFirstGameReward(deviceId: string): Promise<FirstGameReward> {
+  await ensureSignedIn();
+  return await callGame<FirstGameReward>("firstGameReward", { deviceId });
 }
 
 /** Resolve an EXACT username (case-insensitive) to a player card. Shares the
@@ -1092,6 +1237,20 @@ export async function getPlayerStats(userIds: string[]): Promise<Record<string, 
   return out;
 }
 
+/** How many online games this account has finished: 0 when it has no row yet,
+ *  null when the read failed. Unlike getPlayerStats, a failure is not read as
+ *  "never played" — the welcome intro must not open over a regular's Home
+ *  because the network blinked. */
+export async function getOnlineGamesPlayed(userId: string): Promise<number | null> {
+  const { data, error } = await getSupabase()
+    .from("player_stats")
+    .select("games_played")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) return null;
+  return (data?.games_played as number | undefined) ?? 0;
+}
+
 /**
  * The row asked for is not there FOR THIS USER — deleted, or hidden because
  * they are not a participant (games/players are row-scoped by RLS, 0019).
@@ -1121,7 +1280,7 @@ async function withRetry<T>(fn: () => Promise<T>, tries = 3, delayMs = 400): Pro
     try {
       return await fn();
     } catch (e) {
-      if (e instanceof RowGoneError) throw e;
+      if (e instanceof RowGoneError || e instanceof GameReleasedError) throw e;
       if (--tries <= 0) throw e;
       await new Promise((resolve) => setTimeout(resolve, delayMs));
       delayMs *= 2;
@@ -1130,8 +1289,9 @@ async function withRetry<T>(fn: () => Promise<T>, tries = 3, delayMs = 400): Pro
 }
 
 export async function getLobby(gameId: string): Promise<LobbyPlayer[]> {
-  const supabase = getSupabase();
   return withRetry(async () => {
+    if (!OnlineAccount.allows(gameId)) throw new GameReleasedError();
+    const supabase = getSupabase();
     const { data, error } = await supabase
       .from("players")
       .select("id, user_id, color, seat, is_host, is_connected, is_bot, rematch_vote, rematch_voted_at")
@@ -1157,8 +1317,9 @@ export async function getLobby(gameId: string): Promise<LobbyPlayer[]> {
  * than encoded in a status code.
  */
 export async function fetchGame(gameId: string): Promise<GameRow> {
-  const supabase = getSupabase();
   return withRetry(async () => {
+    if (!OnlineAccount.allows(gameId)) throw new GameReleasedError();
+    const supabase = getSupabase();
     const { data, error } = await supabase
       .from("games")
       .select("id, room_code, host_user_id, status, state, current_turn_player_id, state_version, stake, turn_deadline")
@@ -1172,6 +1333,7 @@ export async function fetchGame(gameId: string): Promise<GameRow> {
 }
 
 export async function setConnected(gameId: string, userId: string, connected: boolean): Promise<void> {
+  if (!OnlineAccount.allows(gameId)) return;
   const supabase = getSupabase();
   // Coming back also clears the idle-strike counter — proof this was a
   // minimized app, not a closed one (the server auto-leaves at 3 strikes).
@@ -1239,6 +1401,7 @@ export interface GameSubscription {
  *  a secret. supabase-js keeps the socket's JWT current on auth state change,
  *  so nothing here has to call realtime.setAuth by hand. */
 export function subscribeGame(gameId: string, handlers: GameSubscription): RealtimeChannel {
+  if (!OnlineAccount.allows(gameId)) throw new GameReleasedError();
   const supabase = getSupabase();
   let everSubscribed = false;
   return supabase
@@ -1340,4 +1503,36 @@ export function lobbyEqual(a: LobbyPlayer[], b: LobbyPlayer[]): boolean {
 
 export function unsubscribe(channel: RealtimeChannel): void {
   getSupabase().removeChannel(channel);
+}
+
+
+/** A receipt is proof of this transaction, independent of spending or other credits. */
+export async function getGemPurchaseDelivery(receipt: import("../lib/purchases").GemReceipt): Promise<number | null> {
+  if (await ensureSignedIn() !== receipt.userId) return null;
+  const { data, error } = await getSupabase().from("iap_purchases")
+    .select("gems")
+    .eq("user_id", receipt.userId)
+    .eq("product_id", receipt.productId)
+    .eq("provider_txn_id", receipt.transactionId)
+    .eq("status", "credited")
+    .eq("fulfillment_verified", true)
+    .maybeSingle();
+  if (error) throw error;
+  // Recheck after I/O: an auth transition must not adopt another user's receipt.
+  if (await ensureSignedIn() !== receipt.userId) return null;
+  return typeof data?.gems === "number" ? data.gems : null;
+}
+
+
+export async function setProductAnalyticsConsent(enabled: boolean): Promise<void> {
+  await ensureSignedIn();
+  const { error } = await getSupabase().rpc("set_product_analytics_consent", { p_enabled: enabled });
+  if (error) throw error;
+}
+export async function recordProductEvent(name: import("../lib/analytics").ProductEvent, key: string): Promise<void> {
+  // Do not create accounts merely to collect analytics.
+  const { data } = await getSupabase().auth.getSession();
+  if (!data.session) return;
+  const { error } = await getSupabase().rpc("record_product_event", { p_name: name, p_key: key });
+  if (error) throw error;
 }

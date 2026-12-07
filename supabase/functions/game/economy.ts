@@ -94,7 +94,10 @@ export async function opConfig(
   const rows = data ?? [];
   const base = (rows.find((r) => r.key === "default")?.value ?? {}) as Json;
   const local = region ? ((rows.find((r) => r.key === region)?.value ?? {}) as Json) : {};
-  return json({ config: deepMerge(base, local), region: region || null });
+  // Server-only: the reward spin's tables and test-account allowlist (0086).
+  // The app gets each wheel from spinState, never from here.
+  const { spin: _serverOnly, ...config } = deepMerge(base, local);
+  return json({ config, region: region || null });
 }
 
 export async function opWalletGet(admin: SupabaseClient, userId: string): Promise<Response> {
@@ -104,7 +107,7 @@ export async function opWalletGet(admin: SupabaseClient, userId: string): Promis
 
 /** Everything the wallet UI needs in one round trip. */
 export async function opWalletState(admin: SupabaseClient, userId: string): Promise<Response> {
-  const w = await readWallet(admin, userId);
+  const [w, doubleDaily] = await Promise.all([readWallet(admin, userId), doubleDailyStatus(admin, userId)]);
   return json({
     balance: w.balance,
     purchasedBalance: w.purchased_balance,
@@ -112,7 +115,16 @@ export async function opWalletState(admin: SupabaseClient, userId: string): Prom
     streakDay: w.streak_day,
     bonusClaimable: w.last_bonus_on !== utcDay(),
     pityAvailable: pityReady(w),
+    // Double Daily Bonus weekend (0091). Absent when the read fails, which the
+    // app treats as "no event": a banner must never promise 2x the server won't pay.
+    ...(doubleDaily ? { doubleDaily } : {}),
   });
+}
+
+/** The Double Daily Bonus weekend as the banner needs it (0091), or null. */
+async function doubleDailyStatus(admin: SupabaseClient, userId: string): Promise<Json | null> {
+  const { data, error } = await admin.rpc("event_double_daily_status", { p_user: userId });
+  return error || !data || typeof data !== "object" ? null : (data as Json);
 }
 
 // --- Gems --------------------------------------------------------------------
@@ -276,12 +288,20 @@ export async function opDailyBonus(admin: SupabaseClient, userId: string): Promi
     }
   }
 
+  // Double Daily Bonus weekend (0091): the database decides whether this claim
+  // earns the extra (window, budget, once a day) and pays it as its own ledger
+  // row. Any failure there costs the player the bonus, never the claim.
+  let doubled = 0;
+  const extra = await admin.rpc("event_double_daily_grant", { p_user: userId, p_base: row.claimed });
+  if (!extra.error && typeof extra.data === "number" && extra.data > 0) doubled = extra.data;
+
   return json({
-    balance: row.balance,
+    balance: row.balance + doubled,
     gems,
     streakDay: streak,
     claimed: row.claimed,
     gemsClaimed,
+    doubled,
     bonusClaimable: false,
   });
 }
@@ -492,12 +512,12 @@ export async function opEntitlementsGet(admin: SupabaseClient, userId: string): 
     .maybeSingle();
   const wornSku = profile?.avatar_id ? `avatar.${profile.avatar_id as string}` : null;
   if (wornSku) {
+    // Already granted is the normal path, so it must not be an error: a plain
+    // insert here put an entitlements_pkey 409 in the logs on every shop load
+    // by anyone wearing an avatar they own. Same shape as opShopBuy's grant.
     await admin
       .from("entitlements")
-      .insert({ user_id: userId, sku: wornSku, source: "grant" })
-      .select("sku")
-      .maybeSingle();
-    // Duplicate key = already granted, which is the normal path. Ignored.
+      .upsert({ user_id: userId, sku: wornSku, source: "grant" }, { onConflict: "user_id,sku", ignoreDuplicates: true });
   }
 
   const [owned, catalog] = await Promise.all([

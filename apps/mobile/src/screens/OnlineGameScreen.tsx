@@ -14,6 +14,7 @@ import { GameView } from "../components/GameView";
 import { useOnlineStore } from "../store/onlineStore";
 import { useProfile } from "../store/profileStore";
 import { colorLabel, useT } from "../i18n";
+import { shortName } from "../lib/format";
 
 
 export function OnlineGameScreen() {
@@ -26,6 +27,7 @@ export function OnlineGameScreen() {
   const message = useOnlineStore((s) => s.message);
   const myPlayerId = useOnlineStore((s) => s.myPlayerId);
   const profiles = useOnlineStore((s) => s.profiles);
+  const isQuick = useOnlineStore((s) => s.isQuick);
   const roll = useOnlineStore((s) => s.roll);
   const selectToken = useOnlineStore((s) => s.selectToken);
   const reportPlayer = useOnlineStore((s) => s.reportPlayer);
@@ -94,9 +96,7 @@ export function OnlineGameScreen() {
   const leftOf = (playerId: string): boolean =>
     !!state.players.find((p) => p.id === playerId)?.hasLeft;
 
-  // A bot the host filled a friend room with. Reads the same players row as
-  // presence; quick-match fill-ins are never flagged, so this stays false for
-  // them and their camouflage holds.
+  // Every computer opponent is labelled through the live players row.
   const botOf = (playerId: string): boolean => {
     const player = state.players.find((p) => p.id === playerId);
     if (!player) return false;
@@ -110,6 +110,7 @@ export function OnlineGameScreen() {
     // underneath is not ready to be rolled yet.
     <View style={{ flex: 1 }}>
     <GameView
+      inviteFriendsAfter={isQuick}
       state={state}
       validMoves={validMoves}
       lastRoll={lastRoll}
@@ -120,7 +121,9 @@ export function OnlineGameScreen() {
       waitingLabel={
         autoPilot && myTurn
           ? t("game.autopilot")
-          : t("status.waitingFor", { name: profileOf(active.id)?.display_name ?? colorLabel(active.color) })
+          : t("status.waitingFor", {
+              name: shortName(profileOf(active.id)?.display_name ?? colorLabel(active.color)),
+            })
       }
       onRoll={() => void roll()}
       onSelectToken={(id) => void selectToken(id)}
@@ -144,10 +147,14 @@ export function OnlineGameScreen() {
       // may not be in the fetched cache yet, and I always know my own avatar.
       avatarFor={(playerId) =>
         botOf(playerId) ? null : isMe(playerId) ? myAvatar : (profileOf(playerId)?.avatar_id ?? null)}
+      // Flags (0083) come from the profile row for everyone, me included: the
+      // server sets the country, so there is no local copy to prefer. A labelled
+      // friend-room bot stays colour-only, like its name.
+      countryFor={(playerId) => (botOf(playerId) ? null : (profileOf(playerId)?.country ?? null))}
       // Local-first for my own seat: the profiles cache is fetched once per
       // user per session and skips users already cached (onlineStore's
       // fetchProfiles), so it can go stale if I re-equip a skin mid-session.
-      // Everyone else — hidden bots included, they carry an ordinary profiles
+      // Human opponents carry an ordinary profiles
       // row — resolves the same way a name or avatar does.
       diceSkinFor={(playerId) =>
         botOf(playerId) ? null : isMe(playerId) ? myDiceSkin : (profileOf(playerId)?.dice_skin ?? null)}

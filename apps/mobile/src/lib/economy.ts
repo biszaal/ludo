@@ -101,8 +101,53 @@ export function dailyBonusLadder(economy: {
   return days;
 }
 
+/**
+ * What the results screen can promise about tomorrow's daily bonus.
+ *
+ * Only a bonus already claimed TODAY makes tomorrow certain: the banked streak
+ * is today's, so tomorrow's claim (if it comes tomorrow) is the next rung,
+ * clamped at the ladder's top like the server's `least(prev + 1, max)`. Its
+ * gems follow the server's finale rule (0057): paid only when the streak
+ * ARRIVES at gemDay, never while it sits there, and only with gems on.
+ *
+ * While today's bonus is still unclaimed the client cannot tell whether the
+ * streak survived (it never sees last_bonus_on), so there is no amount to
+ * promise: "waiting" just points the player at today's.
+ */
+export type TomorrowBonus =
+  | { kind: "tomorrow"; day: number; coins: number; gems: number; streak: number; maxDay: number }
+  | { kind: "waiting" };
+
+export function tomorrowsBonus(
+  wallet: { streakDay: number; bonusClaimable: boolean },
+  economy: { dailyBonusBase: number; streakStep: number; streakMaxDay: number; gemDay: number; gemAmount: number },
+  gemsEnabled: boolean,
+): TomorrowBonus {
+  if (wallet.bonusClaimable) return { kind: "waiting" };
+  const streak = Math.max(1, Math.min(wallet.streakDay, economy.streakMaxDay));
+  const day = Math.min(streak + 1, economy.streakMaxDay);
+  const coins = economy.dailyBonusBase + economy.streakStep * (day - 1);
+  const gems = gemsEnabled && day === economy.gemDay && streak !== economy.gemDay ? economy.gemAmount : 0;
+  return { kind: "tomorrow", day, coins, gems, streak, maxDay: economy.streakMaxDay };
+}
+
 /** The current UTC calendar day as YYYY-MM-DD. Matches the server's utcDay(),
  *  which is what `bonusClaimable` and the claim's idempotency key turn on. */
 export function utcDay(at: Date = new Date()): string {
   return at.toISOString().slice(0, 10);
+}
+
+/** Which line the Double Daily Bonus weekend banner shows (0091), or null. */
+export type EventBanner = "claim" | "tomorrow" | "thanks" | "spin";
+
+export function eventBanner(
+  event: { inWindow: boolean; active: boolean; doubledToday: boolean; lastDay: boolean } | null,
+  bonusClaimable: boolean,
+): EventBanner | null {
+  if (!event || !event.inWindow) return null;
+  if (event.doubledToday) return event.lastDay ? "thanks" : "tomorrow";
+  // Unclaimed while the budget lasts: the 2x is waiting.
+  if (bonusClaimable && event.active) return "claim";
+  // Budget spent, or claimed today without the extra: point at the spin.
+  return "spin";
 }

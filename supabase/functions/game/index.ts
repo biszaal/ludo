@@ -63,6 +63,10 @@ import {
   opPresenceOnline,
 } from "./social.ts";
 import { opSendFeedback } from "./feedback.ts";
+import { opReferrals, settleReferrals } from "./referral.ts";
+import { opDeviceSeen, opInstallSource } from "./install.ts";
+import { opFirstGameReward } from "./firstGameReward.ts";
+import { opSpinClaim, opSpinState } from "./spin.ts";
 import { opBlockedList, opChat, opReportPlayer } from "./chat.ts";
 import { opPushDisable, opPushRegister } from "./push.ts";
 
@@ -114,13 +118,18 @@ Deno.serve(async (req: Request) => {
     // the guest reaper fires on, so it must sit in front of every op rather than
     // on whichever ones seemed representative. Deferred and swallowed: a failed
     // bookkeeping write must never cost someone their turn.
-    if (touchGate.should(userId)) afterResponse(admin.rpc("touch_activity", { p_user: userId }));
+    if (touchGate.should(userId)) {
+      afterResponse(admin.rpc("touch_activity", { p_user: userId }));
+      // A referred friend who played on day one is paid on their first request
+      // of a later day, whatever that request is (0082).
+      afterResponse(settleReferrals(admin, [userId]));
+    }
 
     switch (body.op) {
       case "create":
-        return await opCreate(admin, userId, body.stake == null ? null : Number(body.stake), appVersion);
+        return await opCreate(admin, userId, body.stake == null ? null : Number(body.stake), appVersion, body.mode);
       case "join":
-        return await opJoin(admin, userId, String(body.code ?? ""), appVersion);
+        return await opJoin(admin, userId, String(body.code ?? ""), appVersion, body.features);
       case "start":
         return await opStart(admin, userId, String(body.gameId), body.fill === true);
       case "prepareRoll":
@@ -141,7 +150,7 @@ Deno.serve(async (req: Request) => {
       case "rematchClose":
         return await opRematchClose(admin, userId, String(body.gameId));
       case "leave":
-        return await opLeave(admin, userId, String(body.gameId));
+        return await opLeave(admin, userId, String(body.gameId), body.waitingOnly === true);
       case "quickMatch":
         return await opQuickMatch(
           admin,
@@ -149,6 +158,8 @@ Deno.serve(async (req: Request) => {
           Number(body.size ?? 2),
           body.stake == null ? null : Number(body.stake),
           appVersion,
+          body.mode,
+          typeof body.requestId === "string" ? body.requestId : undefined,
         );
       case "quickBotFill":
         return await opQuickBotFill(admin, userId, String(body.gameId));
@@ -218,6 +229,18 @@ Deno.serve(async (req: Request) => {
         });
       case "friendsRecent":
         return await opFriendsRecent(admin, userId);
+      case "referrals":
+        return await opReferrals(admin, userId);
+      case "installSource":
+        return await opInstallSource(admin, userId, String(body.platform ?? ""), String(body.referrer ?? ""));
+      case "spinState":
+        return await opSpinState(admin, userId);
+      case "spinClaim":
+        return await opSpinClaim(admin, userId, String(body.source ?? ""), String(body.requestId ?? ""));
+      case "deviceSeen":
+        return await opDeviceSeen(admin, userId, String(body.deviceId ?? ""));
+      case "firstGameReward":
+        return await opFirstGameReward(admin, userId, String(body.deviceId ?? ""));
       case "presenceOnline":
         return await opPresenceOnline(admin, userId);
       case "pushRegister":

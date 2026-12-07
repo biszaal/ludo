@@ -12,7 +12,7 @@ import { useEffect, useState } from "react";
 import { Text, useWindowDimensions, View } from "react-native";
 import { Canvas } from "@shopify/react-native-skia";
 import { AvatarGlyph } from "./Avatar";
-import { BoardSurface } from "./Board";
+import { BoardSurface, plateRadius } from "./Board";
 import { Dice } from "./Dice";
 import { resolveBoardTheme, type BoardTheme } from "../render/boardThemes";
 import { resolveDiceSkin } from "../render/diceSkins";
@@ -74,7 +74,7 @@ export function CosmeticPreview({
 function BoardPreview({ themeId, size }: { themeId: string; size: number }) {
   const theme = resolveBoardTheme(themeId);
   return (
-    <View style={{ borderRadius: radius.md, overflow: "hidden", ...depth.shadow }}>
+    <View style={{ borderRadius: plateRadius(size), overflow: "hidden", ...depth.shadow }}>
       <Canvas style={{ width: size, height: size }}>
         <BoardSurface size={size} theme={theme} />
       </Canvas>

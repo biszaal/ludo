@@ -1,3 +1,7 @@
+import { inviteUrl, codeFromUrl, friendCodeFromUrl, friendInviteUrl, whatsappSendUrl } from "./inviteLinks";
+import { challengeShareMessage } from "./referrals";
+import { trackProductEvent } from "./analytics";
+import { t } from "../i18n";
 /**
  * Room invites: the share message that goes out (Messages, Messenger, anything
  * on the share sheet) and the deep-link handling that brings a friend in.
@@ -17,21 +21,63 @@ import { Share } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import * as Linking from "expo-linking";
 import { useOnlineStore } from "../store/onlineStore";
+import { useFriends } from "../store/friendsStore";
+import { useProfile } from "../store/profileStore";
+import { useReferrals } from "../store/referralStore";
+import { useNav } from "../store/navStore";
 
-function inviteUrl(code: string): string {
-  return Linking.createURL(`join/${code}`);
+/** The room invite's text: code, link, and the stake when there is one, so
+ *  nobody taps into a pot they didn't expect. */
+function roomInviteMessage(code: string, stake: number): string {
+  const pot = stake > 0 ? t("invite.stake", { stake }) : "";
+  return t("invite.message", { code, stake: pot, url: inviteUrl(code) });
 }
 
-/** Open the OS share sheet with the room invite. Best-effort (user may cancel).
- *  The stake goes in the text so nobody taps into a pot they didn't expect. */
+/** Open the OS share sheet with the room invite. Best-effort (user may cancel). */
 export async function shareInvite(code: string, stake = 0): Promise<void> {
   try {
-    const pot = stake > 0 ? ` We're playing for ${stake} coins.` : "";
-    await Share.share({
-      message: `Join my Ludo game! Room code: ${code}.${pot}\n${inviteUrl(code)}`,
-    });
+    const result = await Share.share({ message: roomInviteMessage(code, stake) });
+    if (result.action === Share.sharedAction) trackProductEvent("invite_shared");
   } catch {
     // user dismissed or no share targets — nothing to do
+  }
+}
+
+/**
+ * The room invite straight into WhatsApp, text typed, one tap from sending.
+ * WhatsApp is how most of our players' families and friend groups talk, and
+ * the share sheet made that two taps and a hunt. Without WhatsApp (the link
+ * can't be opened) it falls back to the share sheet.
+ *
+ * Counted as a share when WhatsApp opens: it can't report whether the
+ * message was then sent, so this overcounts slightly against the sheet path.
+ */
+export async function inviteRoomOnWhatsApp(code: string, stake = 0): Promise<void> {
+  try {
+    await Linking.openURL(whatsappSendUrl(roomInviteMessage(code, stake)));
+    trackProductEvent("invite_shared");
+  } catch {
+    await shareInvite(code, stake);
+  }
+}
+
+/**
+ * "Challenge a friend" from the win screen: the player's friend link, worded as
+ * a dare. A new player who arrives through it is attached to the referral
+ * programme on its existing rules (link source, 0084), so this adds no new way
+ * to earn coins. The coin line appears only while the programme is on.
+ */
+export async function shareChallenge(): Promise<void> {
+  if (!useFriends.getState().myCode) await useFriends.getState().loadMyCode();
+  const code = useFriends.getState().myCode;
+  if (!code) return;
+  const name = useProfile.getState().displayName;
+  const rewardOn = useReferrals.getState().data?.config.enabled === true;
+  try {
+    const result = await Share.share({ message: challengeShareMessage(t, name, code, friendInviteUrl(code), rewardOn) });
+    if (result.action === Share.sharedAction) trackProductEvent("invite_shared");
+  } catch {
+    // dismissed, or nothing to share to
   }
 }
 
@@ -45,26 +91,37 @@ export async function copyCode(code: string): Promise<void> {
 
 /** Extract a room code from a <scheme>://join/CODE url (null if it isn't one).
  *  Scheme-agnostic on purpose — see the note on SCHEME above. */
-function codeFromUrl(url: string | null): string | null {
-  if (!url) return null;
-  const parsed = Linking.parse(url);
-  // scheme://join/ABCD parses as hostname "join" + path "ABCD" (two slashes) or
-  // path "join/ABCD" (three) — normalize both.
-  const segments = [parsed.hostname, ...(parsed.path?.split("/") ?? [])].filter(
-    (s): s is string => !!s && s.length > 0,
-  );
-  if (segments[0]?.toLowerCase() !== "join") return null;
-  const code = (segments[1] ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4);
-  return code.length >= 3 ? code : null;
+
+/** Screens a friend link must not pull the player out of. */
+const BUSY_SCREENS = new Set(["localGame", "frenzyGame", "lobby", "onlineGame"]);
+
+/** A friend's link (?friend=CODE): open Add Friend with the code looked up,
+ *  which records the referral the same way typing it would. Mid-game, the code
+ *  just waits until they next open Add Friend. */
+function handleFriendLink(code: string): void {
+  useFriends.getState().setPendingCode(code);
+  const nav = useNav.getState();
+  const top = nav.stack[nav.stack.length - 1]?.name;
+  if (!top || top === "addFriend" || BUSY_SCREENS.has(top)) return;
+  nav.push("addFriend");
 }
 
 function handleUrl(url: string | null): void {
+  const friend = friendCodeFromUrl(url);
+  if (friend) return handleFriendLink(friend);
   const code = codeFromUrl(url);
   if (!code) return;
+  void joinInvitedRoom(code);
+}
+
+/** Join the room an invite named: from a link, or from the install referrer on
+ *  a first launch. Never yanks someone out of a live room/game they're in. */
+export async function joinInvitedRoom(code: string): Promise<void> {
   const online = useOnlineStore.getState();
-  // Never yank someone out of a live room/game they're already in.
   if (online.status !== "idle" && online.status !== "error") return;
-  void online.join(code);
+  await online.join(code);
+  const state = useOnlineStore.getState();
+  if (state.status === "lobby" || state.status === "active") trackProductEvent("invite_joined");
 }
 
 /** Join rooms from invite links (cold start + while running). Call once from App. */

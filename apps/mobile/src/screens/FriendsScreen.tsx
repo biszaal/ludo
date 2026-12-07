@@ -17,6 +17,8 @@ import { ScreenHeader } from "../components/ScreenHeader";
 import { useDockClearance } from "../components/TabDock";
 import { ContentColumn } from "../components/ContentColumn";
 import { SectionLabel } from "../components/SectionLabel";
+import { InviteCard } from "../components/InviteCard";
+import { useReferrals } from "../store/referralStore";
 import { Surface3D } from "../components/Surface3D";
 import { AvatarGlyph } from "../components/Avatar";
 import { PeopleGlyph } from "../components/HomeGlyphs";
@@ -38,6 +40,7 @@ import { SkeletonBlock, SkeletonGroup, SkeletonLine } from "../components/Skelet
 import { LoadFailed } from "../components/LoadFailed";
 import { useLoadPhase } from "../lib/useLoadPhase";
 import { useT } from "../i18n";
+import { flagEmoji } from "../lib/flags";
 
 export function FriendsScreen() {
   const t = useT();
@@ -58,6 +61,25 @@ export function FriendsScreen() {
   const roomCode = useOnlineStore((s) => s.roomCode);
   const onlineStatus = useOnlineStore((s) => s.status);
   const canInvite = !!roomCode && (onlineStatus === "lobby" || onlineStatus === "active");
+  // Not in a room: each friend row offers Play, which opens a free friends room
+  // and invites that friend into it. Removing a friend lives on their profile
+  // (tap the row): a destructive action shouldn't be the one thing every row
+  // leads with.
+  const canHost = !roomCode && (onlineStatus === "idle" || onlineStatus === "error");
+  const [starting, setStarting] = useState(false);
+  const playWith = async (uid: string) => {
+    if (starting) return;
+    setStarting(true);
+    try {
+      await useOnlineStore.getState().create(0);
+      const room = useOnlineStore.getState();
+      // create() reports its own failure; only a room that opened gets the invite.
+      // If the invite itself fails, the lobby's own Invite still works.
+      if (room.status === "lobby" && room.roomCode) await inviteToRoom(uid, room.roomCode, 0).catch(() => {});
+    } finally {
+      setStarting(false);
+    }
+  };
 
   // Re-tick so dots go grey as heartbeats age out, not only when data arrives.
   const [now, setNow] = useState(() => Date.now());
@@ -65,6 +87,8 @@ export function FriendsScreen() {
   useEffect(() => {
     void useFriends.getState().init();
     void refresh();
+    // Fresh numbers for the invite card every time Friends opens.
+    void useReferrals.getState().load({ force: true });
     // Ask for notification permission here rather than at launch: this is the
     // first screen where "a friend wants you to play" is a thing that could
     // actually happen, so the prompt arrives with its reason already on screen.
@@ -82,15 +106,9 @@ export function FriendsScreen() {
   const friendIds = sortFriendsByPresence(acceptedFriendIds(friendships, userId), presence, now);
 
   const nameOf = (uid: string) => profiles[uid]?.display_name ?? t("friends.ludoPlayer");
+  const countryOf = (uid: string) => profiles[uid]?.country ?? null;
   const avatarOf = (uid: string) => profiles[uid]?.avatar_id ?? "orbit-moss";
 
-  // Map an accepted friend's uid back to its friendship row id (for remove).
-  const rowIdForFriend = (uid: string) =>
-    friendships.find(
-      (f) =>
-        f.status === "accepted" &&
-        (f.requester_user_id === uid || f.addressee_user_id === uid),
-    )?.id;
 
   const dockPad = useDockClearance();
 
@@ -104,7 +122,7 @@ export function FriendsScreen() {
   return (
     <SafeAreaView edges={["top", "left", "right"]} style={{ flex: 1, backgroundColor: palette.tableBlue }}>
       <TableBackground />
-      <ScreenHeader title={t("friends.title")} />
+      <ScreenHeader title={t("friends.title")} back={false} />
 
       <ScrollView contentContainerStyle={{ paddingTop: space.lg, paddingBottom: space.xxl + dockPad, alignItems: "center" }}>
         <ContentColumn style={{ paddingHorizontal: space.xl, gap: space.xl }}>
@@ -113,6 +131,8 @@ export function FriendsScreen() {
             You're in room {roomCode} — invite a friend to join.
           </Text>
         ) : null}
+
+        <InviteCard />
 
         <Button label={t("friends.addFriend")} onPress={() => push("addFriend")} />
 
@@ -124,6 +144,7 @@ export function FriendsScreen() {
               <Row
                 key={r.id}
                 name={nameOf(r.requester_user_id)}
+                country={countryOf(r.requester_user_id)}
                 avatar={avatarOf(r.requester_user_id)}
                 onPress={() => void viewPlayer(r.requester_user_id)}
               >
@@ -158,6 +179,7 @@ export function FriendsScreen() {
               <Row
                 key={r.id}
                 name={nameOf(r.addressee_user_id)}
+                country={countryOf(r.addressee_user_id)}
                 avatar={avatarOf(r.addressee_user_id)}
                 onPress={() => void viewPlayer(r.addressee_user_id)}
               >
@@ -220,9 +242,9 @@ export function FriendsScreen() {
                       Button, unless you happen to be in a room. Standing in at
                       a Button's 44 would be right for the rarer case and 12pt
                       wrong for the one a player is almost always in, so this
-                      matches the pill: 32 tall, and about the width "Remove"
+                      matches the pill: 32 tall, and about the width "Play"
                       takes at 13pt plus its 12pt side padding. */}
-                  <SkeletonBlock width={76} height={32} rad={radius.pill} index={i + 1} />
+                  <SkeletonBlock width={58} height={32} rad={radius.pill} index={i + 1} />
                 </Surface3D>
               ))}
             </SkeletonGroup>
@@ -239,31 +261,22 @@ export function FriendsScreen() {
               <Row
                 key={uid}
                 name={nameOf(uid)}
+                country={countryOf(uid)}
                 avatar={avatarOf(uid)}
                 online={isOnline(presence[uid], now)}
                 onPress={() => void viewPlayer(uid)}
               >
                 {canInvite ? (
                   <Button compact label={t("common.invite")} onPress={() => void inviteToRoom(uid, roomCode!, stake)} />
-                ) : (
+                ) : canHost ? (
                   <TextLink
-                    label={t("common.remove")}
-                    onPress={() =>
-                      void (async () => {
-                        const id = rowIdForFriend(uid);
-                        if (!id) return;
-                        const ok = await confirm({
-                          title: `Remove ${nameOf(uid)}?`,
-                          message:
-                            t("friends.removeBody"),
-                          confirmLabel: t("common.remove"),
-                          destructive: true,
-                        });
-                        if (ok) await remove(id);
-                      })()
-                    }
+                    strong
+                    label={t("friends.play")}
+                    a11yLabel={t("friends.playA11y", { name: nameOf(uid) })}
+                    disabled={starting}
+                    onPress={() => void playWith(uid)}
                   />
-                )}
+                ) : null}
               </Row>
             ))
           )}
@@ -290,12 +303,15 @@ const IDENTITY_MIN = 150;
  *  they wrap as a pair — never one button stranded on a line of its own. */
 function Row({
   name,
+  country = null,
   avatar,
   online,
   onPress,
   children,
 }: {
   name: string;
+  /** ISO country for the flag before the name (0083). */
+  country?: string | null;
   avatar: string;
   online?: boolean;
   onPress: () => void;
@@ -337,6 +353,7 @@ function Row({
           style={{ flexShrink: 1, fontFamily: font.semibold, fontSize: 15, color: palette.porcelain }}
           numberOfLines={1}
         >
+          {flagEmoji(country) ? `${flagEmoji(country)} ` : ""}
           {name}
         </Text>
       </Pressable>
@@ -348,11 +365,27 @@ function Row({
 }
 
 /** Quiet secondary action as a bordered ghost chip (44pt tap target). */
-function TextLink({ label, onPress }: { label: string; onPress: () => void }) {
+/** The row's 32pt pill action. `strong` is the inviting one (Play): bright label
+ *  and edge, same geometry, so the skeleton rows still match. */
+function TextLink({
+  label,
+  onPress,
+  strong = false,
+  a11yLabel,
+  disabled = false,
+}: {
+  label: string;
+  onPress: () => void;
+  strong?: boolean;
+  a11yLabel?: string;
+  disabled?: boolean;
+}) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={a11yLabel ?? label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={onPress}
       hitSlop={6}
       style={({ pressed }) => ({
@@ -360,13 +393,16 @@ function TextLink({ label, onPress }: { label: string; onPress: () => void }) {
         paddingHorizontal: space.md,
         borderRadius: 999,
         borderWidth: 1,
-        borderColor: palette.hairline,
+        borderColor: strong ? palette.mutedSteel : palette.hairline,
+        backgroundColor: strong ? palette.liftedSlate : undefined,
         alignItems: "center",
         justifyContent: "center",
-        opacity: pressed ? 0.7 : 1,
+        opacity: disabled ? 0.5 : pressed ? 0.7 : 1,
       })}
     >
-      <Text style={{ fontFamily: font.medium, fontSize: 13, color: palette.mutedSteel }}>{label}</Text>
+      <Text style={{ fontFamily: strong ? font.semibold : font.medium, fontSize: 13, color: strong ? palette.porcelain : palette.mutedSteel }}>
+        {label}
+      </Text>
     </Pressable>
   );
 }

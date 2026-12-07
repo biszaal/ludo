@@ -44,6 +44,7 @@ import { appendGlyph } from "../render/boardGlyphs";
 import { artSeed, frameBand, frameDecor, plateTexture, yardEmblem, type Art } from "../render/boardArt";
 import { mulberry32 } from "../render/pipShapes";
 import { appendMotif, motifStyle } from "../render/faceMotifs";
+import { useScreenReader } from "../lib/useScreenReader";
 import { useT } from "../i18n";
 import {
   HOME_CELLS,
@@ -118,6 +119,12 @@ interface BoardProps {
    * in the same, easy-to-reach corner. Omit for a fixed default orientation.
    */
   viewColor?: PlayerColor;
+  /**
+   * Frenzy: only this color's pawns make hop sounds and hop ticks. Every seat
+   * moves at once there, and four seats hopping together is a din that buries
+   * your own pawn. Omitted, every pawn sounds (turn-based play: one mover).
+   */
+  soundColor?: PlayerColor;
 }
 
 /** Quarter-turns (90° CW) needed to bring each yard to the bottom-left. */
@@ -136,8 +143,9 @@ interface Spot {
  * Skia picture. Callers must keep `isMovable`/`onSelectToken` stable for this
  * to bite (GameView does).
  */
-export const Board = memo(function Board({ size, state, theme, isMovable, onSelectToken, viewColor }: BoardProps) {
+export const Board = memo(function Board({ size, state, theme, isMovable, onSelectToken, viewColor, soundColor }: BoardProps) {
   const t = useT();
+  const screenReader = useScreenReader();
   // Read once here, not per pawn. The movable-pawn bob is the single largest
   // sustained cost in normal play: a Skia canvas rasterizes in FULL whenever any
   // shared value inside it moves, so one repeating loop keeps all sixteen pawns
@@ -247,7 +255,7 @@ export const Board = memo(function Board({ size, state, theme, isMovable, onSele
       style={{
         width: size,
         height: size,
-        borderRadius: 18,
+        borderRadius: plateRadius(size),
         backgroundColor: theme.boardBase,
         // Lifts the board off the blue table (Ludo Club look).
         shadowColor: "#000",
@@ -317,6 +325,7 @@ export const Board = memo(function Board({ size, state, theme, isMovable, onSele
                   movable={isMovable(token.id)}
                   phase={tokenIndex(token.id) % 4}
                   fullMotion={fullMotion}
+                  quiet={soundColor !== undefined && token.color !== soundColor}
                 />
               ))}
           </Group>
@@ -331,7 +340,27 @@ export const Board = memo(function Board({ size, state, theme, isMovable, onSele
       {/* Single tap layer: selects the movable token NEAREST the tap, so fanned
           tokens sharing a cell are disambiguated precisely (no overlapping hit
           boxes stealing the touch). */}
-      {choosing && (
+      {screenReader && renderData.map(({ token, spot }) => {
+        const number = state.tokens.filter(pawn => pawn.color === token.color).findIndex(pawn => pawn.id === token.id) + 1;
+        const position = token.position === "home" ? t("game.pawnYard")
+          : token.position === "finished" ? t("game.pawnFinished")
+          : t(token.position.type === "track" ? "game.pawnTrack" : "game.pawnHomeLane", { number: token.position.index + 1 });
+        const movable = isMovable(token.id);
+        return (
+          <Pressable
+            key={token.id}
+            accessible
+            accessibilityRole="button"
+            accessibilityLabel={t("game.pawnA11y", { color: t(`color.${token.color}`), number, position })}
+            accessibilityHint={movable ? t("game.movePawn") : undefined}
+            accessibilityState={{ disabled: !movable }}
+            disabled={!movable}
+            onPress={() => { if (isMovable(token.id)) onSelectToken(token.id); }}
+            style={{ position: "absolute", left: Math.max(0, Math.min(size - 44, spot.x - 22)), top: Math.max(0, Math.min(size - 44, spot.y - 22)), width: 44, height: 44 }}
+          />
+        );
+      })}
+      {choosing && !screenReader && (
         <Pressable
           accessibilityLabel={t("game.boardA11y")}
           style={{ position: "absolute", left: 0, top: 0, width: size, height: size }}
@@ -393,7 +422,13 @@ export function BoardSurface({ size, theme, ornament = true }: { size: number; t
   // for byte as they always have.
   const plate: PlateWash = theme.plate ?? { colors: [shade(theme.boardBase, 0.02), shade(theme.boardBase, -0.07)] };
   const lip = theme.lip ?? "rgba(255,255,255,0.5)";
-  const edgeWidth = theme.edgeWidth ?? 2.5;
+  // The frame (plate corner, rim, lip) is drawn in fixed points tuned for a
+  // full-size board. Below FRAME_FULL_SIZE it shrinks with the board instead,
+  // so a shop thumbnail is the same board scaled down rather than a small
+  // board with a full-size 18pt corner that cuts into the yards.
+  const k = frameScale(size);
+  const plateR = plateRadius(size);
+  const edgeWidth = (theme.edgeWidth ?? 2.5) * k;
   const emboss = theme.emboss ?? { top: "rgba(255,255,255,0.75)", bottom: "rgba(0,0,0,0.06)" };
   // Undefined rather than 1 when unset: an opacity of 1 still asks Skia for a
   // layer, and every board that has ever shipped drew these without one.
@@ -432,11 +467,11 @@ export function BoardSurface({ size, theme, ornament = true }: { size: number; t
       {/* Plate: vertical light-to-dark wash + bevel (outer edge, inner light lip).
           The plate fills the full footprint; the track interior below is scaled
           in (BOARD_INTERIOR_SCALE) so a board-coloured frame rings the cells. */}
-      <RoundedRect x={0} y={0} width={size} height={size} r={18}>
+      <RoundedRect x={0} y={0} width={size} height={size} r={plateR}>
         <Wash w={plate} size={size} />
       </RoundedRect>
       {theme.plateTop ? (
-        <RoundedRect x={0} y={0} width={size} height={size} r={18}>
+        <RoundedRect x={0} y={0} width={size} height={size} r={plateR}>
           <Wash w={theme.plateTop} size={size} />
         </RoundedRect>
       ) : null}
@@ -449,7 +484,7 @@ export function BoardSurface({ size, theme, ornament = true }: { size: number; t
         </Group>
       ) : null}
       {theme.vignette ? (
-        <RoundedRect x={0} y={0} width={size} height={size} r={18}>
+        <RoundedRect x={0} y={0} width={size} height={size} r={plateR}>
           <RadialGradient
             c={vec(size / 2, size / 2)}
             r={size * 0.72}
@@ -458,10 +493,10 @@ export function BoardSurface({ size, theme, ornament = true }: { size: number; t
           />
         </RoundedRect>
       ) : null}
-      <RoundedRect x={1.5} y={1.5} width={size - 3} height={size - 3} r={16} color={theme.boardEdge} style="stroke" strokeWidth={edgeWidth}>
+      <RoundedRect x={1.5 * k} y={1.5 * k} width={size - 3 * k} height={size - 3 * k} r={16 * k} color={theme.boardEdge} style="stroke" strokeWidth={edgeWidth}>
         {theme.edgeDash ? <DashPathEffect intervals={theme.edgeDash} /> : null}
       </RoundedRect>
-      <RoundedRect x={4} y={4} width={size - 8} height={size - 8} r={14} color={lip} style="stroke" strokeWidth={1.5} />
+      <RoundedRect x={4 * k} y={4 * k} width={size - 8 * k} height={size - 8 * k} r={14 * k} color={lip} style="stroke" strokeWidth={1.5 * k} />
       {/* The worked edge, in the clear plate between the lip and the first
           yard tile. That gap is ~3.8% of the board, which is why the band is
           sized off `size` rather than off the cell. */}
@@ -475,7 +510,7 @@ export function BoardSurface({ size, theme, ornament = true }: { size: number; t
           grout exactly as before. */}
       {theme.interior ? (
         <>
-          <RoundedRect x={0} y={0} width={size} height={size} r={14}>
+          <RoundedRect x={0} y={0} width={size} height={size} r={14 * k}>
             <Wash w={theme.interior} size={size} />
           </RoundedRect>
           {/* A material belongs to the surface it is a material OF. A board
@@ -483,7 +518,7 @@ export function BoardSurface({ size, theme, ornament = true }: { size: number; t
               rail around it — and painting it on the plate would simply put it
               under the deck, where nothing would ever see it. */}
           {texture ? (
-            <Group clip={roundedClip(0, 0, size, 14)}>
+            <Group clip={roundedClip(0, 0, size, 14 * k)}>
               <ArtLayer art={texture} color={theme.texture!.color} alpha={theme.texture!.alpha} />
             </Group>
           ) : null}
@@ -983,29 +1018,29 @@ function cellInset(cell: number): number {
  * once, which is why the boards that draw one read as printed.
  */
 function bevelUpper(x: number, y: number, w: number, r: number) {
-  const p = Skia.Path.Make();
+  const p = Skia.PathBuilder.Make();
   p.moveTo(x, y + w - r);
   p.lineTo(x, y + r);
   p.arcToTangent(x, y, x + r, y, r);
   p.lineTo(x + w - r, y);
-  return p;
+  return p.detach();
 }
 
 /** The other half — the right and bottom edges. See bevelUpper. */
 function bevelLower(x: number, y: number, w: number, r: number) {
-  const p = Skia.Path.Make();
+  const p = Skia.PathBuilder.Make();
   p.moveTo(x + w, y + r);
   p.lineTo(x + w, y + w - r);
   p.arcToTangent(x + w, y + w, x + w - r, y + w, r);
   p.lineTo(x + r, y + w);
-  return p;
+  return p.detach();
 }
 
 /** Stroke path along a circle's top half — the slot recess's inner shadow. */
 function topArc(cx: number, cy: number, r: number) {
-  const p = Skia.Path.Make();
+  const p = Skia.PathBuilder.Make();
   p.addArc(Skia.XYWHRect(cx - r, cy - r, r * 2, r * 2), 180, 180);
-  return p;
+  return p.detach();
 }
 
 // --- 3D animated pawn -------------------------------------------------------
@@ -1037,6 +1072,8 @@ interface AnimatedPawnProps {
   /** False on a device that cannot afford the repeating bob — the lift is then
    *  held still, which leaves this canvas with nothing animating at all. */
   fullMotion: boolean;
+  /** Hops without the sound and the tick (see BoardProps.soundColor). */
+  quiet: boolean;
 }
 
 interface Spot2 {
@@ -1069,7 +1106,7 @@ const HOP_LIFT_R = 0.65;
  * referentially equal is a no-op for the intent/prev refs below — equal props
  * mean an unchanged `posKey`, which is the only thing they latch on.
  */
-const AnimatedPawn = memo(function AnimatedPawn({ waypoints, walk, stepMs, retrace, preRollMs, posKey, r, color, stroke, delay, movable, phase, fullMotion }: AnimatedPawnProps) {
+const AnimatedPawn = memo(function AnimatedPawn({ waypoints, walk, stepMs, retrace, preRollMs, posKey, r, color, stroke, delay, movable, phase, fullMotion, quiet }: AnimatedPawnProps) {
   const last = waypoints[waypoints.length - 1]!;
   const tx = useSharedValue(last.x);
   const ty = useSharedValue(last.y);
@@ -1138,12 +1175,12 @@ const AnimatedPawn = memo(function AnimatedPawn({ waypoints, walk, stepMs, retra
       const nowLanded = landingsBy(t, n, w.retrace, w.air);
       if (nowLanded > landed.value) {
         landed.value = nowLanded;
-        runOnJS(hopHaptic)();
+        if (!quiet) runOnJS(hopHaptic)();
       }
       const nowCued = cuesBy(t, n, w.retrace, w.leadCells, w.air);
       if (nowCued > cued.value) {
         cued.value = nowCued;
-        runOnJS(hopSound)();
+        if (!quiet) runOnJS(hopSound)();
       }
     },
   );
@@ -1180,7 +1217,7 @@ const AnimatedPawn = memo(function AnimatedPawn({ waypoints, walk, stepMs, retra
       // once.
       const onCue = (finished?: boolean) => {
         "worklet";
-        if (finished) runOnJS(hopSound)();
+        if (finished && !quiet) runOnJS(hopSound)();
       };
       if (!doWalk) {
         // A fly is one segment on each axis, so it keeps its own timings: there
@@ -1327,7 +1364,7 @@ export function PawnShape({ r, color, stroke }: { r: number; color: string; stro
   // Base-and-body silhouette: elliptical foot bulging to ±0.70r, sides pulling
   // in to a 0.20r-wide neck at -0.62r (the head sphere sits above it).
   const body = useMemo(() => {
-    const p = Skia.Path.Make();
+    const p = Skia.PathBuilder.Make();
     p.moveTo(-0.7 * r, 0.42 * r);
     p.quadTo(0, 0.7 * r, 0.7 * r, 0.42 * r); // foot underside
     p.quadTo(0.72 * r, 0.16 * r, 0.5 * r, 0.02 * r); // foot shoulder
@@ -1336,7 +1373,7 @@ export function PawnShape({ r, color, stroke }: { r: number; color: string; stro
     p.quadTo(-0.24 * r, -0.18 * r, -0.5 * r, 0.02 * r);
     p.quadTo(-0.72 * r, 0.16 * r, -0.7 * r, 0.42 * r);
     p.close();
-    return p;
+    return p.detach();
   }, [r]);
 
   return (
@@ -1435,12 +1472,12 @@ function startColor(idx: number, theme: BoardTheme): string {
 
 /** Lighten (amt > 0) or darken (amt < 0) a #RRGGBB color toward white/black. */
 function triangle(a: number[], b: number[], c: number[], cell: number) {
-  const p = Skia.Path.Make();
+  const p = Skia.PathBuilder.Make();
   p.moveTo(a[0]! * cell, a[1]! * cell);
   p.lineTo(b[0]! * cell, b[1]! * cell);
   p.lineTo(c[0]! * cell, c[1]! * cell);
   p.close();
-  return p;
+  return p.detach();
 }
 
 /**
@@ -1463,19 +1500,19 @@ function triangle(a: number[], b: number[], c: number[], cell: number) {
 function ArtLayer({ art, color, alpha, dx = 0, dy = 0 }: { art: Art; color: string; alpha: number; dx?: number; dy?: number }) {
   const buckets = useMemo(() => {
     const round = (a: number) => Math.round(Math.min(1, Math.max(0, a)) * 4) / 4;
-    const fills = new Map<number, ReturnType<typeof Skia.Path.Make>>();
-    const strokes = new Map<string, { path: ReturnType<typeof Skia.Path.Make>; w: number; a: number }>();
+    const fills = new Map<number, ReturnType<typeof Skia.PathBuilder.Make>>();
+    const strokes = new Map<string, { path: ReturnType<typeof Skia.PathBuilder.Make>; w: number; a: number }>();
 
     for (const d of art.dots) {
       const key = round(d.a);
       let p = fills.get(key);
-      if (!p) fills.set(key, (p = Skia.Path.Make()));
+      if (!p) fills.set(key, (p = Skia.PathBuilder.Make()));
       p.addCircle(d.x + dx, d.y + dy, d.r);
     }
     for (const m of art.marks) {
       const key = round(m.a);
       let p = fills.get(key);
-      if (!p) fills.set(key, (p = Skia.Path.Make()));
+      if (!p) fills.set(key, (p = Skia.PathBuilder.Make()));
       appendGlyph(p, m.glyph, m.x + dx, m.y + dy, m.r, m.rot, m.sx ?? 1, m.sy ?? 1);
     }
     for (const m of art.motifs) {
@@ -1486,13 +1523,13 @@ function ArtLayer({ art, color, alpha, dx = 0, dy = 0 }: { art: Art; color: stri
       if (style.style === "fill") {
         const key = round(m.a);
         let p = fills.get(key);
-        if (!p) fills.set(key, (p = Skia.Path.Make()));
+        if (!p) fills.set(key, (p = Skia.PathBuilder.Make()));
         appendMotif(p, m.kind, m.x + dx, m.y + dy, m.r);
       } else {
         const w = Math.round(style.width * m.r * 2) / 2;
         const key = `${round(m.a)}:${w}`;
         let entry = strokes.get(key);
-        if (!entry) strokes.set(key, (entry = { path: Skia.Path.Make(), w, a: round(m.a) }));
+        if (!entry) strokes.set(key, (entry = { path: Skia.PathBuilder.Make(), w, a: round(m.a) }));
         appendMotif(entry.path, m.kind, m.x + dx, m.y + dy, m.r);
       }
     }
@@ -1501,10 +1538,10 @@ function ArtLayer({ art, color, alpha, dx = 0, dy = 0 }: { art: Art; color: stri
       const w = Math.round(st.w * 2) / 2;
       const key = `${round(st.a)}:${w}`;
       let entry = strokes.get(key);
-      if (!entry) strokes.set(key, (entry = { path: Skia.Path.Make(), w, a: round(st.a) }));
+      if (!entry) strokes.set(key, (entry = { path: Skia.PathBuilder.Make(), w, a: round(st.a) }));
       st.pts.forEach(([x, y], i) => (i === 0 ? entry!.path.moveTo(x + dx, y + dy) : entry!.path.lineTo(x + dx, y + dy)));
     }
-    return { fills: [...fills.entries()], strokes: [...strokes.values()] };
+    return { fills: [...fills.entries()].map(([a, path]) => [a, path.detach()] as const), strokes: [...strokes.values()].map(({ path, ...style }) => ({ ...style, path: path.detach() })) };
   }, [art, dx, dy]);
 
   return (
@@ -1520,17 +1557,35 @@ function ArtLayer({ art, color, alpha, dx = 0, dy = 0 }: { art: Art; color: stri
 }
 
 /** The plate's own rounded rect, as a clip for the texture pass. */
+/** Boards at least this big draw the frame at its designed point sizes. */
+const FRAME_FULL_SIZE = 180;
+
+/** 1 for a full-size board; below FRAME_FULL_SIZE, the board's share of it. */
+function frameScale(size: number) {
+  return Math.min(1, size / FRAME_FULL_SIZE);
+}
+
+/**
+ * The plate's corner radius: 18 on any full-size board, and a tenth of the
+ * board below that. A view that clips a BoardSurface should round its corners
+ * by this, so the clip follows the plate instead of cutting it or leaving a gap.
+ */
+export function plateRadius(size: number) {
+  return 18 * frameScale(size);
+}
+
 function plateClip(size: number) {
-  const p = Skia.Path.Make();
-  p.addRRect(Skia.RRectXY(Skia.XYWHRect(0, 0, size, size), 18, 18));
-  return p;
+  const r = plateRadius(size);
+  const p = Skia.PathBuilder.Make();
+  p.addRRect(Skia.RRectXY(Skia.XYWHRect(0, 0, size, size), r, r));
+  return p.detach();
 }
 
 /** A round yard bed, as a clip for its emblem. */
 function circleClip(cx: number, cy: number, r: number) {
-  const p = Skia.Path.Make();
+  const p = Skia.PathBuilder.Make();
   p.addCircle(cx, cy, r);
-  return p;
+  return p.detach();
 }
 
 /** A yard plate's rounded rect, as a clip for its emblem. */
@@ -1541,15 +1596,16 @@ function circleClip(cx: number, cy: number, r: number) {
  */
 function frameRing(size: number) {
   const inset = (size * (1 - BOARD_INTERIOR_SCALE)) / 2;
-  const hole = Skia.Path.Make();
-  hole.addRRect(Skia.RRectXY(Skia.XYWHRect(inset, inset, size - inset * 2, size - inset * 2), 14, 14));
-  return Skia.Path.MakeFromOp(plateClip(size), hole, 2 /* Difference */) ?? plateClip(size);
+  const hole = Skia.PathBuilder.Make();
+  const r = 14 * frameScale(size);
+  hole.addRRect(Skia.RRectXY(Skia.XYWHRect(inset, inset, size - inset * 2, size - inset * 2), r, r));
+  return Skia.Path.MakeFromOp(plateClip(size), hole.detach(), 2 /* Difference */) ?? plateClip(size);
 }
 
 function roundedClip(x: number, y: number, w: number, r: number) {
-  const p = Skia.Path.Make();
+  const p = Skia.PathBuilder.Make();
   p.addRRect(Skia.RRectXY(Skia.XYWHRect(x, y, w, w), r, r));
-  return p;
+  return p.detach();
 }
 
 /**
@@ -1563,20 +1619,20 @@ function roundedClip(x: number, y: number, w: number, r: number) {
  */
 function markPath(theme: BoardTheme, cx: number, cy: number, outer: number, inner: number) {
   if (!theme.glyph || theme.glyph === "star") return starPath(cx, cy, outer, inner);
-  const p = Skia.Path.Make();
+  const p = Skia.PathBuilder.Make();
   appendGlyph(p, theme.glyph, cx, cy, outer);
-  return p;
+  return p.detach();
 }
 
 /** The centre medallion's path (render/faceMotifs.ts ornament, board-scaled). */
 function crestPath(kind: Parameters<typeof appendMotif>[1], cx: number, cy: number, r: number) {
-  const p = Skia.Path.Make();
+  const p = Skia.PathBuilder.Make();
   appendMotif(p, kind, cx, cy, r);
-  return p;
+  return p.detach();
 }
 
 function starPath(cx: number, cy: number, outer: number, inner: number, points = 5) {
-  const p = Skia.Path.Make();
+  const p = Skia.PathBuilder.Make();
   for (let i = 0; i < points * 2; i++) {
     const radius = i % 2 === 0 ? outer : inner;
     const angle = (Math.PI * i) / points - Math.PI / 2;
@@ -1586,5 +1642,5 @@ function starPath(cx: number, cy: number, outer: number, inner: number, points =
     else p.lineTo(x, y);
   }
   p.close();
-  return p;
+  return p.detach();
 }
