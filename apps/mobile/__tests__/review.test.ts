@@ -15,7 +15,12 @@ describe("shouldAskForReview", () => {
 
   it("waits for three finished games", () => {
     expect(shouldAskForReview({ ...base, gamesPlayed: REVIEW_MIN_GAMES - 1 })).toBe(false);
+  });
+
+  it("also asks on a first win before the third game, but not a second", () => {
     expect(shouldAskForReview({ ...base, gamesPlayed: 1, wins: 1 })).toBe(true);
+    expect(shouldAskForReview({ ...base, gamesPlayed: 2, wins: 1 })).toBe(true);
+    expect(shouldAskForReview({ ...base, gamesPlayed: 2, wins: 2 })).toBe(false);
   });
 
   it("asks at most once per 90 days", () => {
