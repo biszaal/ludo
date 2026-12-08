@@ -24,10 +24,11 @@ export class ReviewOffer {
     try {
       const totals = useStats.getState().totals;
       const gamesPlayed = totals.ai.played + totals.pass.played + totals.online.played;
+      const wins = totals.ai.won + totals.pass.won + totals.online.won;
       const raw = await kvStorage().getItem(ASKED_AT_KEY);
       const lastAskedAt = raw ? Number(raw) : null;
       const now = Date.now();
-      if (!shouldAskForReview({ won: true, gamesPlayed, lastAskedAt: Number.isFinite(lastAskedAt) ? lastAskedAt : null, now })) return;
+      if (!shouldAskForReview({ won: true, gamesPlayed, wins, lastAskedAt: Number.isFinite(lastAskedAt) ? lastAskedAt : null, now })) return;
       if (!(await StoreReview.isAvailableAsync())) return;
       // Recorded first: if the dialog crashes the app, it is not asked again tomorrow.
       await kvStorage().setItem(ASKED_AT_KEY, String(now));

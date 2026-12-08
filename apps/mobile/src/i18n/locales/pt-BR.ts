@@ -234,6 +234,7 @@ export const ptBR: Strings = {
   "game.elapsedA11y": "Tempo de jogo {time}",
   "invite.message": "Entre na minha partida de Ludo! Código: {code}.{stake}\n{url}",
   "invite.whatsapp": "Convidar pelo WhatsApp",
+  "invite.shareLink": "Compartilhar link da sala",
   "invite.stake": " Estamos jogando por {stake} moedas.",
   "invite.friendMessage": "Me adicione como amigo no Ludo! Sou {name} e meu código de amigo é {code}.\n{url}",
   "referral.cardTitle": "Convide amigos: você ganha {inviterCoins} moedas e eles ganham {inviteeCoins}",

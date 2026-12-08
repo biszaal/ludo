@@ -238,6 +238,7 @@ export const hi: Strings = {
   "game.elapsedA11y": "खेल का समय {time}",
   "invite.message": "मेरे लूडो खेल में शामिल हों! रूम कोड: {code}।{stake}\n{url}",
   "invite.whatsapp": "WhatsApp पर बुलाएँ",
+  "invite.shareLink": "रूम का लिंक शेयर करें",
   "invite.stake": " हम {stake} सिक्कों के लिए खेल रहे हैं।",
   "invite.friendMessage": "लूडो पर मुझे दोस्त के रूप में जोड़ें! मैं {name} हूँ, मेरा फ़्रेंड कोड {code} है।\n{url}",
   "referral.cardTitle": "दोस्तों को बुलाएं: आपको {inviterCoins} सिक्के, उन्हें {inviteeCoins}",

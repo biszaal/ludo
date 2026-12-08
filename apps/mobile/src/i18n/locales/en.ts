@@ -255,6 +255,7 @@ export const en = {
   "game.elapsedA11y": "Game time {time}",
   "invite.message": "Join my Ludo game! Room code: {code}.{stake}\n{url}",
   "invite.whatsapp": "Invite on WhatsApp",
+  "invite.shareLink": "Share room link",
   "invite.stake": " We’re playing for {stake} coins.",
   "invite.friendMessage": "Add me on Ludo! I’m {name}, my friend code is {code}.\n{url}",
   "referral.cardTitle": "Invite friends: you get {inviterCoins} coins, they get {inviteeCoins}",

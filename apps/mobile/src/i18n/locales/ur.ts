@@ -237,6 +237,7 @@ export const ur: Strings = {
   "game.elapsedA11y": "کھیل کا وقت {time}",
   "invite.message": "میرے لڈو کھیل میں شامل ہوں! روم کوڈ: {code}۔{stake}\n{url}",
   "invite.whatsapp": "WhatsApp پر بلائیں",
+  "invite.shareLink": "روم کا لنک شیئر کریں",
   "invite.stake": " ہم {stake} سکوں کے لیے کھیل رہے ہیں۔",
   "invite.friendMessage": "لڈو پر مجھے دوست کے طور پر شامل کریں! میں {name} ہوں، میرا فرینڈ کوڈ {code} ہے۔\n{url}",
   "referral.cardTitle": "دوستوں کو بلائیں: آپ کو {inviterCoins} سکے، انہیں {inviteeCoins}",

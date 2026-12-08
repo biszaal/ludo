@@ -233,6 +233,7 @@ export const bn: Strings = {
   "game.elapsedA11y": "খেলার সময় {time}",
   "invite.message": "আমার লুডো খেলায় যোগ দিন! রুম কোড: {code}।{stake}\n{url}",
   "invite.whatsapp": "WhatsApp-এ আমন্ত্রণ জানান",
+  "invite.shareLink": "রুমের লিংক শেয়ার করুন",
   "invite.stake": " আমরা {stake} কয়েনের জন্য খেলছি।",
   "invite.friendMessage": "লুডুতে আমাকে বন্ধু হিসেবে যোগ করুন! আমি {name}, আমার ফ্রেন্ড কোড {code}।\n{url}",
   "referral.cardTitle": "বন্ধুদের আমন্ত্রণ জানান: আপনি পাবেন {inviterCoins} কয়েন, ওরা পাবে {inviteeCoins}",

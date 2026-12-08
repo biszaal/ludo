@@ -28,7 +28,7 @@ import { setBackInterceptor } from "../store/navStore";
 import { confirm } from "../store/confirmStore";
 import { seatColors } from "@ludo/engine";
 import { CoinGlyph } from "../components/CoinsPill";
-import { copyCode, inviteRoomOnWhatsApp } from "../lib/invite";
+import { copyCode, inviteRoomOnWhatsApp, shareInvite } from "../lib/invite";
 import { formatCompact } from "../lib/format";
 import { potFor } from "../lib/economy";
 import { font, palette, radius, space, teamColor } from "../theme";
@@ -175,6 +175,9 @@ export function LobbyScreen() {
                   groups already are, and a new player has no in-app friends
                   yet. It falls back to the share sheet without WhatsApp. */}
               <Button label={t("invite.whatsapp")} onPress={() => void inviteRoomOnWhatsApp(roomCode, stake)} />
+              {/* Any other app (Messenger, Viber, IMO, SMS): the OS share sheet
+                  with the same code and link. */}
+              <Button label={t("invite.shareLink")} variant="ghost" onPress={() => void shareInvite(roomCode, stake)} />
               {/* Opens the friends list in place. It used to go straight to the
                   OS share sheet, so inviting an in-app friend meant leaving the
                   lobby for the Friends screen to invite them back to it. */}
