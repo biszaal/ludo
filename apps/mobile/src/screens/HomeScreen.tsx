@@ -55,6 +55,7 @@ import { pollPresence, useFriends } from "../store/friendsStore";
 import { useNav } from "../store/navStore";
 import { useProfile } from "../store/profileStore";
 import { useRoomInvite } from "../store/roomInviteStore";
+import { useHomeSheet } from "../store/homeSheetStore";
 import { inviteRoomOnWhatsApp } from "../lib/invite";
 import { useSettings } from "../store/settingsStore";
 import { incomingRequests, onlineFriendCount } from "../lib/friendship";
@@ -119,6 +120,7 @@ export function HomeScreen() {
 
   const onlineStatus = useOnlineStore((s) => s.status);
   const invitePending = useRoomInvite((s) => s.pending);
+  const sheetRequested = useHomeSheet((s) => s.pending);
   const connecting = onlineStatus === "connecting";
 
   // A brand-new player meets the welcome intro, which ends on the choice of
@@ -267,12 +269,12 @@ export function HomeScreen() {
   useEffect(() => {
     // Never on top of the spin sheet or the intro; this runs again when they close.
     // The first-game spin goes first when it is about to open by itself.
-    if (!bonusClaimable || spinSheet || intro.show || firstSpinPending || invitePending || firstStage === "reward") return;
+    if (!bonusClaimable || spinSheet || intro.show || firstSpinPending || invitePending || sheetRequested || firstStage === "reward") return;
     const today = utcDay();
     if (!shouldAutoShow(useDailyBonus.getState(), true, today, playedBefore)) return;
     useDailyBonus.getState().noteAutoShown(today);
     setBonusSheet(true);
-  }, [bonusClaimable, playedBefore, spinSheet, intro.show, firstSpinPending, invitePending, firstStage]);
+  }, [bonusClaimable, playedBefore, spinSheet, intro.show, firstSpinPending, invitePending, sheetRequested, firstStage]);
 
   // The first-game spin opens by itself, once per device, the first time Home
   // finds it owed: right after a player's first finished game, the reward
@@ -280,10 +282,26 @@ export function HomeScreen() {
   // within a day). Dismissed, it never opens itself again; the tile keeps its
   // badge. Never over the intro or the bonus calendar.
   useEffect(() => {
-    if (!firstSpinPending || spinSheet || bonusSheet || intro.show || invitePending || firstStage === "reward") return;
+    if (!firstSpinPending || spinSheet || bonusSheet || intro.show || invitePending || sheetRequested || firstStage === "reward") return;
     useProfile.getState().markFirstSpinShown();
     setSpinSheet(true);
-  }, [firstSpinPending, spinSheet, bonusSheet, intro.show, invitePending, firstStage]);
+  }, [firstSpinPending, spinSheet, bonusSheet, intro.show, invitePending, sheetRequested, firstStage]);
+
+  // "Collect today's chest" / "Take your free spin" on a results screen: the
+  // game has been left, so open the sheet the player asked for. Ahead of the
+  // automatic ones above, which wait while a request is parked; cleared first,
+  // so a remount can't open it twice.
+  useEffect(() => {
+    if (!sheetRequested || spinSheet || bonusSheet || intro.show || invitePending || firstStage === "reward") return;
+    useHomeSheet.getState().clear();
+    if (sheetRequested === "spin") {
+      if (firstSpinPending) useProfile.getState().markFirstSpinShown();
+      setSpinSheet(true);
+    } else {
+      useDailyBonus.getState().noteAutoShown(utcDay());
+      setBonusSheet(true);
+    }
+  }, [sheetRequested, spinSheet, bonusSheet, intro.show, invitePending, firstStage, firstSpinPending]);
 
   // "Play with friends on WhatsApp" from a results screen: the game has been
   // left, so once the online store is idle, open a free room (create() takes

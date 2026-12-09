@@ -35,6 +35,7 @@ import { ContentColumn } from "./ContentColumn";
 import { useLayout } from "../lib/useLayout";
 import { PushPromptOffer } from "../lib/pushPromptOffer";
 import { useRoomInvite } from "../store/roomInviteStore";
+import { useHomeSheet } from "../store/homeSheetStore";
 import { ReviewOffer } from "../lib/reviewOffer";
 import {
   CHIP_COLUMN,
@@ -917,6 +918,14 @@ export function GameView({
             finished && inviteFriendsAfter
               ? () => {
                   useRoomInvite.getState().request();
+                  leaveAfterAd();
+                }
+              : undefined
+          }
+          onCollect={
+            finished
+              ? (sheet) => {
+                  useHomeSheet.getState().request(sheet);
                   leaveAfterAd();
                 }
               : undefined

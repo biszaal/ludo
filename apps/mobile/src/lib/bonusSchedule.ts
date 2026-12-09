@@ -101,13 +101,21 @@ export class ChestReminder {
     if (!facts.remindersOn || !facts.granted) {
       return { cancelId: CHEST_REMINDER_ID, schedule: null };
     }
-    // Already claimable: remind about THIS chest. Otherwise 24 hours after they
-    // last claimed or won (the time of day they actually play), but never
-    // before the next UTC reset, which is when the chest really opens again.
+    // Already claimable: a chest is waiting, but this runs off a wallet read,
+    // which means the player is in the app right now. Aiming at "now" fired the
+    // reminder under their thumb and never again, so a new player who never
+    // claimed day 1 got no day-2 reminder at all. Aim a day after they were last
+    // here instead (this visit, or a game that just finished).
+    // Otherwise 24 hours after they last claimed or won (the time of day they
+    // actually play), but never before the next UTC reset, which is when the
+    // chest really opens again.
     const reset = nextResetAfter(facts.now);
     const dayAfterPlay = facts.lastPlayAt ? new Date(facts.lastPlayAt.getTime() + DAY_MS) : null;
+    const dayAfterNow = new Date(facts.now.getTime() + DAY_MS);
     const unlocks = facts.claimable
-      ? facts.now
+      ? dayAfterPlay && dayAfterPlay.getTime() > dayAfterNow.getTime()
+        ? dayAfterPlay
+        : dayAfterNow
       : dayAfterPlay && dayAfterPlay.getTime() > reset.getTime()
         ? dayAfterPlay
         : reset;

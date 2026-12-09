@@ -13,6 +13,8 @@
 
 import { useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
+import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
+import { useFullMotion } from "../lib/useMotion";
 import { Surface3D } from "./Surface3D";
 import { MiniWheel } from "./SpinWheel";
 import { formatCountdown, tileTickMs, tileView, type SpinState } from "../lib/spin";
@@ -77,6 +79,7 @@ export function SpinTile({ state, onPress, height = 48 }: SpinTileProps) {
       style={{ flex: 1, minWidth: 0 }}
     >
       {({ pressed }) => (
+        <>
         <Surface3D
           rad={radius.md}
           pressed={pressed}
@@ -156,8 +159,35 @@ export function SpinTile({ state, onPress, height = 48 }: SpinTileProps) {
             </View>
           ) : null}
         </Surface3D>
+        {live ? <ReadyGlow /> : null}
+        </>
       )}
     </Pressable>
+  );
+}
+
+/**
+ * A slow gold breathing ring while a spin is owed. New players walked past the
+ * still tile: 4 of 99 took a daily spin in their first day, though one was owed
+ * from the first launch. Held at a steady glow, not looping, where motion is
+ * reduced (the same rule as PlayerChip's Breathe).
+ */
+function ReadyGlow() {
+  const fullMotion = useFullMotion();
+  const pulse = useSharedValue(0);
+  useEffect(() => {
+    pulse.value = fullMotion ? withRepeat(withTiming(1, { duration: 1400 }), -1, true) : 1;
+    return () => cancelAnimation(pulse);
+  }, [pulse, fullMotion]);
+  const style = useAnimatedStyle(() => ({ opacity: 0.25 + pulse.value * 0.6 }));
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        { position: "absolute", left: -2, right: -2, top: -2, bottom: -2, borderRadius: radius.md + 2, borderWidth: 2, borderColor: GOLD },
+        style,
+      ]}
+    />
   );
 }
 
