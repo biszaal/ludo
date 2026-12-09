@@ -130,9 +130,20 @@ describe("ChestReminder", () => {
     expect(plan.schedule?.at.getTime()).toBe(reminderTime(now, nextResetAfter(now)).getTime());
   });
 
-  it("aims an unclaimed chest at today, still through the same clock", () => {
+  it("aims an unclaimed chest a day out, not at now, so a player who never claims is still reminded", () => {
+    // The plan runs off a wallet read, which happens while the player is in
+    // the app. Aimed at "now", it fired under their thumb and never again.
     const plan = ChestReminder.plan({ remindersOn: true, granted: true, claimable: true, now });
-    expect(plan.schedule?.at.getTime()).toBe(reminderTime(now, now).getTime());
+    const dayLater = new Date(now.getTime() + 24 * 3_600_000);
+    expect(plan.schedule?.at.getTime()).toBe(reminderTime(now, dayLater).getTime());
+    expect(plan.schedule!.at.getTime()).toBeGreaterThan(now.getTime() + 20 * 3_600_000);
+  });
+
+  it("never lets an older play pull an unclaimed chest's reminder back to now", () => {
+    const playedAt = new Date(now.getTime() - 30 * 3_600_000);
+    const plan = ChestReminder.plan({ remindersOn: true, granted: true, claimable: true, now, lastPlayAt: playedAt });
+    const dayLater = new Date(now.getTime() + 24 * 3_600_000);
+    expect(plan.schedule?.at.getTime()).toBe(reminderTime(now, dayLater).getTime());
   });
 
   it("cancels the pending reminder and does not arm another when permission is missing", async () => {

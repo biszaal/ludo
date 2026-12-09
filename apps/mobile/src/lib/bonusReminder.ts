@@ -28,6 +28,8 @@ import { useWallet } from "../store/walletStore";
 import { useDailyBonus } from "../store/dailyBonusStore";
 import { useStats } from "../store/statsStore";
 import { useSpin } from "../store/spinStore";
+import { useConfig } from "../store/configStore";
+import { tomorrowsBonus } from "./economy";
 import { PushPrompt } from "./pushPrompt";
 import { CHEST_REMINDER_ID, ChestReminder } from "./bonusSchedule";
 import { t } from "../i18n";
@@ -42,9 +44,22 @@ const CHANNEL_ID = "daily-bonus";
  *  to lose. Day 1 has nothing at stake yet, so it doesn't pretend otherwise;
  *  it names the daily spin instead when spin is on, since that resets at the
  *  same UTC midnight as the chest (growth plan a3: one reminder, not two). */
-function body(streakDay: number): string {
+function body(streakDay: number, claimable: boolean): string {
   if (streakDay >= 2) return `Day ${streakDay + 1} of your streak is waiting. Miss a day and it starts over.`;
-  return useSpin.getState().state?.enabled ? t("notify.bonusBodySpin") : t("notify.bonusBody");
+  const spin = !!useSpin.getState().state?.enabled;
+  // With today's chest claimed, tomorrow's amount is known (the next rung), so
+  // say it: "75 coins" is a reason to come back, "free coins" is a slogan. An
+  // unclaimed chest's amount depends on whether the streak survived, which the
+  // app can't tell, so that one stays generic (lib/economy tomorrowsBonus).
+  const next = tomorrowsBonus(
+    { streakDay, bonusClaimable: claimable },
+    useConfig.getState().config.economy,
+    false,
+  );
+  if (next.kind === "tomorrow") {
+    return spin ? t("notify.bonusBodyCoinsSpin", { coins: next.coins }) : t("notify.bonusBodyCoins", { coins: next.coins });
+  }
+  return spin ? t("notify.bonusBodySpin") : t("notify.bonusBody");
 }
 
 function lastPlayed(): Date | null {
@@ -102,7 +117,7 @@ export async function scheduleBonusReminder(claimable: boolean, streakDay: numbe
           identifier: id,
           content: {
             title: t("notify.bonusTitle"),
-            body: body(streakDay),
+            body: body(streakDay, claimable),
             data: { type: "daily-bonus" },
           },
           trigger: {

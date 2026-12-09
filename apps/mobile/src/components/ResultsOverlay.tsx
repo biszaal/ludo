@@ -37,6 +37,7 @@ import { font, palette, radius, space, teamColor, teamTint } from "../theme";
 import { colorLabel } from "../i18n";
 import { useT } from "../i18n";
 import { flagEmoji } from "../lib/flags";
+import type { HomeSheet } from "../store/homeSheetStore";
 
 
 /** Online rematch voting. Omitted in local play, where Rematch just restarts. */
@@ -87,11 +88,13 @@ interface ResultsOverlayProps {
    *  slot when Challenge a friend isn't (the winner has that one), so the
    *  column never grows by a button. */
   onPlayWithFriends?: () => void;
+  /** Leave for Home and open the chest or spin sheet there (homeSheetStore). */
+  onCollect?: (sheet: HomeSheet) => void;
   onHome: () => void;
 }
 
 /** 2 → "2nd", 3 → "3rd", 4 → "4th" (ranks only ever run 1–4). */
-export function ResultsOverlay({ state, nameFor, avatarFor, countryFor, onRematch, rematch, footnote, canAddFriends = false, stake = 0, live = false, onBackToGame, enterDelayMs = 900, onChallenge, onPlayWithFriends, onHome }: ResultsOverlayProps) {
+export function ResultsOverlay({ state, nameFor, avatarFor, countryFor, onRematch, rematch, footnote, canAddFriends = false, stake = 0, live = false, onBackToGame, enterDelayMs = 900, onChallenge, onPlayWithFriends, onCollect, onHome }: ResultsOverlayProps) {
   const t = useT();
   const userIdOf = (playerId: string) => state.players.find((p) => p.id === playerId)?.userId ?? null;
   const { width, height } = useWindowDimensions();
@@ -276,7 +279,7 @@ export function ResultsOverlay({ state, nameFor, avatarFor, countryFor, onRematc
         ) : null}
         {/* Below the actions that matter now, above the way out: the reason to
             open the app tomorrow. Not while watching the rest of a live match. */}
-        {!live ? <ComeBackTomorrow /> : null}
+        {!live ? <ComeBackTomorrow onCollect={onCollect} /> : null}
         <Button label="Home" onPress={onHome} variant="ghost" />
         {footnote ? (
           <Text style={{ fontFamily: font.regular, fontSize: 13, color: palette.mutedSteel, textAlign: "center" }}>{footnote}</Text>
