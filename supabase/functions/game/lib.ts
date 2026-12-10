@@ -449,6 +449,9 @@ export const LIMITS = {
    * capped at 2000 characters by the table's own check, and read by a person.
    */
   feedback: 12,
+  // One report per finished day, so a phone back online after a week sends
+  // about seven at once. The ceiling only bounds a looping client.
+  offlinePlay: 30,
   // Read-only ops. These are ABUSE ceilings on invocations and database reads,
   // not gameplay limits — every one of them is already authorized, and none can
   // move currency. Set well above what a foregrounded app reaches.
