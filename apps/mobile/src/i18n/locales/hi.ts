@@ -471,7 +471,7 @@ export const hi: Strings = {
   "notify.bonusBodyCoins": "आपके {coins} मुफ़्त सिक्के इंतज़ार कर रहे हैं। लेने के लिए दबाएँ।",
   "notify.bonusBodyCoinsSpin": "आपके {coins} मुफ़्त सिक्के और एक मुफ़्त स्पिन इंतज़ार कर रहे हैं। लेने के लिए दबाएँ।",
   "notify.promptTitle": "याद दिलाएँ?",
-  "notify.promptBody": "जब आपका रोज़ का संदूक तैयार होगा, हम बता देंगे।",
+  "notify.promptBody": "कल के संदूक में मुफ़्त सिक्के इंतज़ार कर रहे हैं। तैयार होने पर हम बता देंगे।",
   "notify.promptYes": "याद दिलाएँ",
   "notify.promptNo": "अभी नहीं",
 

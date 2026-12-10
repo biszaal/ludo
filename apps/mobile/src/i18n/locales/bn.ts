@@ -466,7 +466,7 @@ export const bn: Strings = {
   "notify.bonusBodyCoins": "আপনার {coins}টি বিনামূল্যের কয়েন অপেক্ষা করছে। নিতে চাপ দিন।",
   "notify.bonusBodyCoinsSpin": "আপনার {coins}টি বিনামূল্যের কয়েন আর একটি ফ্রি স্পিন অপেক্ষা করছে। নিতে চাপ দিন।",
   "notify.promptTitle": "মনে করিয়ে দেব?",
-  "notify.promptBody": "আপনার দৈনিক সিন্দুক তৈরি হলে আমরা জানাব।",
+  "notify.promptBody": "কালকের সিন্দুকে বিনামূল্যের কয়েন অপেক্ষা করছে। তৈরি হলে আমরা জানাব।",
   "notify.promptYes": "মনে করিয়ে দিন",
   "notify.promptNo": "এখন না",
 
