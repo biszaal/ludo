@@ -41,7 +41,7 @@ export function ConfirmDialog() {
   const { maxWidth } = useLayout();
   if (!request) return null;
 
-  const { title, message, confirmLabel = t("common.confirm"), cancelLabel = t("common.cancel"), destructive = false, notice = false } = request;
+  const { title, message, confirmLabel = t("common.confirm"), cancelLabel = t("common.cancel"), destructive = false, notice = false, alternative } = request;
 
   return (
     <View accessibilityViewIsModal onAccessibilityEscape={() => answer(notice)} style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, alignItems: "center", justifyContent: "center" }}>
@@ -109,6 +109,19 @@ export function ConfirmDialog() {
             />
           </View>
         </View>
+        {alternative && !notice ? (
+          <Button
+            label={alternative.label}
+            variant="ghost"
+            onPress={() => {
+              // Answer first: the prompt resolves NO, so the action it guards
+              // can never run, and the dialog is gone before whatever the
+              // alternative opens.
+              answer(false);
+              alternative.onPress();
+            }}
+          />
+        ) : null}
       </Animated.View>
     </View>
   );
