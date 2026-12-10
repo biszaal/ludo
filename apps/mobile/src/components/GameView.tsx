@@ -387,7 +387,15 @@ export function GameView({
   const iWonRef = useRef(false);
   iWonRef.current = !!mySeat && !!championId && championId === mySeat.id;
   useEffect(() => {
-    if (!finished || celebrating || !sawCelebration.current) return;
+    if (!finished || celebrating) return;
+    // No celebration seen (say a 4-player table where this seat placed but
+    // never had the sheet): a player's first finished game still gets the
+    // reminder ask here, on the results screen. Home used to be the fallback,
+    // where the chest and spin sheets open first and the ask stood aside.
+    if (!sawCelebration.current) {
+      void PushPromptOffer.presentPendingFirstGame();
+      return;
+    }
     const won = iWonRef.current;
     void PushPromptOffer.presentPendingWin().then((shown) => {
       if (!shown && won) void ReviewOffer.afterWin();

@@ -498,7 +498,7 @@ export const en = {
   "notify.bonusBodyCoins": "Your {coins} free coins are waiting. Tap to claim them.",
   "notify.bonusBodyCoinsSpin": "Your {coins} free coins and a free spin are waiting. Tap to claim them.",
   "notify.promptTitle": "Want a reminder?",
-  "notify.promptBody": "We'll tell you when your daily chest is ready.",
+  "notify.promptBody": "Tomorrow's chest has free coins waiting. We'll tell you when it's ready.",
   "notify.promptYes": "Remind me",
   "notify.promptNo": "Not now",
 

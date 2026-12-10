@@ -469,7 +469,7 @@ export const es: Strings = {
   "notify.bonusBodyCoins": "Tus {coins} monedas gratis te esperan. Toca para reclamarlas.",
   "notify.bonusBodyCoinsSpin": "Tus {coins} monedas gratis y un giro gratis te esperan. Toca para reclamarlos.",
   "notify.promptTitle": "¿Quieres un aviso?",
-  "notify.promptBody": "Te avisamos cuando tu cofre diario esté listo.",
+  "notify.promptBody": "El cofre de mañana trae monedas gratis. Te avisamos cuando esté listo.",
   "notify.promptYes": "Avísame",
   "notify.promptNo": "Ahora no",
 

@@ -25,7 +25,7 @@ mechanism; divergent copy reads as two different apps.
 | --- | --- | --- |
 | App name | 30 | 24 |
 | Subtitle | 30 | 27 |
-| Keywords | 100 | 97 |
+| Keywords | 100 | 95 |
 | Promotional text | 170 | 167 |
 | Description | 4000 | 2908 |
 
@@ -42,9 +42,13 @@ Dice game, offline & online
 ```
 
 **Keywords** — no spaces, no plurals, no word already in the name or subtitle.
+From 1.3.5 (keywords change only with a new version). Apple combines words
+across name, subtitle and keywords, so `ludo`, `board`, `game` (name) and
+`offline` (subtitle) are already covered: `wifi`+`no` add "ludo no wifi" and
+`computer` adds "ludo vs computer". Dropped from 1.3.4: bot, race, table, fun.
 
 ```
-pachisi,2,4,player,multiplayer,friend,family,private,room,quick,match,bot,ai,race,party,table,fun
+pachisi,multiplayer,friend,family,private,room,quick,match,ai,computer,wifi,no,2,4,player,party
 ```
 
 **Promotional text** — not indexed, editable without review.

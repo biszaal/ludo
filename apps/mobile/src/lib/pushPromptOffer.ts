@@ -97,6 +97,13 @@ export class PushPromptOffer {
     return PushPromptOffer.consumeFirstGame();
   }
 
+  /** The results screen of a first finished game the player watched without
+   *  a celebration: the first-game ask only, never the first-win one, which
+   *  waits for its celebration. */
+  static presentPendingFirstGame(): Promise<boolean> {
+    return PushPromptOffer.consumeFirstGame();
+  }
+
   /** A daily chest was just claimed. That is the other delight, and it wins
    *  if it happens before the first win has been asked about. */
   static onClaim(): Promise<void> {
