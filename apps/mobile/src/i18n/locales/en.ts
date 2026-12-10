@@ -231,6 +231,8 @@ export const en = {
   "match.findingPlayers": "Finding players… {seated}/4",
   "match.finding": "Finding a match",
   "match.findingOpponent": "Finding an opponent…",
+  "match.opponentFound": "Opponent found. Setting up the table…",
+  "match.playersFound": "Players found. Setting up the table…",
   "match.lookingForOpponents": "Looking for opponents",
   "match.matchingYou": "Matching you with another player.",
   "match.dealing": "Dealing…",

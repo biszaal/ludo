@@ -13,6 +13,7 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabase } from "../lib/supabase";
 import { getIdentity } from "../lib/identityClient";
 import { APP_VERSION } from "../lib/appVersion";
+import type { SearchPhase } from "../lib/quickSearch";
 import { GameReleasedError, OnlineAccount } from "../lib/onlineAccount";
 import type { ReferralsResponse } from "../lib/referrals";
 import type { Segment, SpinSource, SpinState } from "../lib/spin";
@@ -914,9 +915,13 @@ export async function rematchClose(gameId: string): Promise<TurnResult> {
 
 /** Quit the room for good: active game → tokens removed and turns skipped;
  *  waiting lobby → the seat is freed. Fire-and-forget on the way out. */
-export async function leaveAction(gameId: string, waitingOnly = false): Promise<{ ok?: boolean; cancelled?: boolean; state?: GameState; v?: number } | void> {
+export async function leaveAction(
+  gameId: string,
+  waitingOnly = false,
+  cancel?: { searchMs: number; phase: SearchPhase },
+): Promise<{ ok?: boolean; cancelled?: boolean; state?: GameState; v?: number } | void> {
   return waitingOnly
-    ? await idempotentCall("leave", { gameId, waitingOnly: true })
+    ? await idempotentCall("leave", { gameId, waitingOnly: true, ...(cancel ?? {}) })
     : await callGame("leave", { gameId });
 }
 

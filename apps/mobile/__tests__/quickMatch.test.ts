@@ -212,7 +212,7 @@ describe("quick match", () => {
     await vi.advanceTimersByTimeAsync(PAST_FILL_MS);
 
     expect(api.quickBotFill).not.toHaveBeenCalled();
-    expect(api.leaveAction).toHaveBeenCalledWith("g1", true);
+    expect(api.leaveAction).toHaveBeenCalledWith("g1", true, expect.objectContaining({ phase: "waiting" }));
   });
 
   it("an instant pairing skips the lobby entirely", async () => {
@@ -364,7 +364,7 @@ it("a search-screen cancel stays cancellation-only after realtime activates the 
   expect(store.getState().status).toBe("active");
   vi.mocked(api.leaveAction).mockResolvedValueOnce({cancelled:false,state:dealtGame(),v:2});
   await store.getState().leave(true);
-  expect(api.leaveAction).toHaveBeenCalledWith("g1",true);
+  expect(api.leaveAction).toHaveBeenCalledWith("g1",true,expect.objectContaining({ phase: "waiting" }));
   expect(store.getState().status).toBe("active");
   expect(store.getState().gameId).toBe("g1");
 });

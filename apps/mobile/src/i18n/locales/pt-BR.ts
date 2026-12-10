@@ -211,6 +211,8 @@ export const ptBR: Strings = {
   "match.findingPlayers": "Procurando jogadores… {seated}/4",
   "match.finding": "Procurando partida",
   "match.findingOpponent": "Procurando adversário…",
+  "match.opponentFound": "Adversário encontrado. Preparando a mesa…",
+  "match.playersFound": "Jogadores encontrados. Preparando a mesa…",
   "match.lookingForOpponents": "Procurando adversários",
   "match.matchingYou": "Juntando você com outro jogador.",
   "match.dealing": "Preparando…",
