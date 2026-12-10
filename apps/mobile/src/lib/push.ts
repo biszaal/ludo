@@ -29,11 +29,12 @@ import Constants from "expo-constants";
 import { notifications, PERMISSION_REQUEST } from "./notifications";
 // Type-only: erased at compile time, so it never pulls the module in at runtime.
 import type { NotificationResponse } from "expo-notifications";
-import { pushDisable, pushRegister } from "../net/api";
+import { ensureSignedIn, pushDisable, pushRegister } from "../net/api";
 import { captureError } from "./crashReporting";
 import { useOnlineStore } from "../store/onlineStore";
 import { useNav } from "../store/navStore";
 import { useSettings } from "../store/settingsStore";
+import { PushPrompt } from "./pushPrompt";
 
 /**
  * One report per process. Friends, the invite sheet, and the settings toggle
@@ -144,6 +145,36 @@ export async function registerForPush(): Promise<boolean> {
   }
 }
 
+/**
+ * Once per launch: if notifications are already allowed, register this phone's
+ * token without showing anything (PushPrompt.shouldRegisterSilently).
+ *
+ * Waits for a session first, so an offline launch tries nothing and reports
+ * nothing. Registering again on a phone that already has its token is a
+ * harmless upsert, and also moves the token if this phone changed accounts.
+ */
+async function registerIfAllowed(): Promise<void> {
+  if (!Device.isDevice) return;
+  const N = notifications();
+  if (!N) return;
+  try {
+    await ensureSignedIn();
+  } catch {
+    return;
+  }
+  let granted = false;
+  let permissionKnown = false;
+  try {
+    granted = (await N.getPermissionsAsync()).granted;
+    permissionKnown = true;
+  } catch {
+    // unknown: leave it to the normal asks
+  }
+  if (!PushPrompt.shouldRegisterSilently({ permissionKnown, granted, pushOn: useSettings.getState().pushOn })) return;
+  // Granted already, so this cannot raise the OS dialog.
+  await registerForPush();
+}
+
 /** Drop this device's registration (the player turned notifications off). */
 export async function unregisterPush(): Promise<void> {
   if (!Device.isDevice) return;
@@ -223,5 +254,6 @@ export function initPush(): () => void {
   });
 
   const sub = N.addNotificationResponseReceivedListener(handleResponse);
+  void registerIfAllowed();
   return () => sub.remove();
 }
