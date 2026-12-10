@@ -9,7 +9,7 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { introEntry, playedAnyGame, welcomeIntro } from "../src/lib/firstGame";
+import { introEntry, onlinePlayedWhenUnreadable, playedAnyGame, welcomeIntro } from "../src/lib/firstGame";
 
 const TIERS = [100, 1000, 10000];
 const totals = (ai: number, pass: number, online: number) => ({
@@ -86,5 +86,21 @@ describe("playedAnyGame", () => {
     expect(playedAnyGame(totals(1, 0, 0))).toBe(true);
     expect(playedAnyGame(totals(0, 1, 0))).toBe(true);
     expect(playedAnyGame(totals(0, 0, 1))).toBe(true);
+  });
+});
+
+describe("onlinePlayedWhenUnreadable", () => {
+  it("treats a first launch with no connection and no earlier account as a new player", () => {
+    expect(onlinePlayedWhenUnreadable(true, false)).toBe(0);
+    expect(welcomeIntro({ seen: false, nameDone: true, localPlayed: 0, onlinePlayed: 0 })).toBe("show");
+  });
+
+  it("keeps waiting when an earlier account's token is on the phone (a reinstalled regular)", () => {
+    expect(onlinePlayedWhenUnreadable(true, true)).toBeNull();
+  });
+
+  it("keeps waiting when signed in but the count could not be read", () => {
+    expect(onlinePlayedWhenUnreadable(false, false)).toBeNull();
+    expect(onlinePlayedWhenUnreadable(false, true)).toBeNull();
   });
 });

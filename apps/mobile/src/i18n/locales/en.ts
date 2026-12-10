@@ -56,6 +56,7 @@ export const en = {
   "common.comingSoon": "Coming soon",
   "common.somethingWentWrong": "That didn't work. Try again.",
   "common.offline": "You're offline — waiting for a connection",
+  "common.signInFailed": "Couldn't connect. Check your internet and try again.",
 
   // --- Colours (seat labels) ------------------------------------------------
   "color.red": "Red",

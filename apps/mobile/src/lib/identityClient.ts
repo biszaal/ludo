@@ -17,6 +17,7 @@ import { getSupabase } from "./supabase";
 import { createIdentity, type Identity, type IdentitySession } from "./identity";
 import { setCrashUser } from "./crashReporting";
 import { OnlineAccount } from "./onlineAccount";
+import { t } from "../i18n";
 
 /** Keychain entry holding the refresh token. Renaming this strands every
  *  installed player's recovery token, so don't. */
@@ -52,9 +53,12 @@ export function getIdentity(): Identity {
       const { data, error } = await supabase.auth.signInAnonymously();
       const session = toIdentitySession(data.session);
       if (error || !session) {
-        throw new Error(
-          `Sign-in failed: ${error?.message ?? "unknown"}. Enable anonymous sign-ins in Supabase Auth.`,
-        );
+        // This message reaches the player (the online screens show e.message),
+        // so it says what they can do about it. Nearly every failure here is a
+        // dead or flaky connection. The old text was a setup hint for us
+        // ("enable anonymous sign-ins"), which only ever confused players; the
+        // server's own reason rides along as `cause` for the crash report.
+        throw Object.assign(new Error(t("common.signInFailed")), { cause: error ?? "no session" });
       }
       return session;
     },

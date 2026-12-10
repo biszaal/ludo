@@ -61,7 +61,17 @@ import { canApplyUpdate } from "./updateSafety";
  */
 const CHECK_INTERVAL_MS = 10 * 60 * 1000;
 
+/**
+ * After a failed check, the next one may run this soon instead of waiting the
+ * full interval, and one retry is scheduled for then. A failed check used to
+ * count as a check, so a player whose launch landed on a dead connection
+ * waited ten minutes (or the next cold start) for a fix that was already out.
+ */
+const RETRY_AFTER_FAILURE_MS = 60 * 1000;
+
 let lastCheckAtMs = 0;
+/** The one scheduled retry after a failure, so a run of failures never stacks timers. */
+let retryTimer: ReturnType<typeof setTimeout> | null = null;
 /** A check is already in flight; a second would race it for the same bundle. */
 let checking = false;
 /** Downloaded and waiting for a safe moment. Survives failed reload attempts. */
@@ -122,6 +132,15 @@ async function checkForUpdate(): Promise<void> {
     await applyIfSafe();
   } catch (e) {
     captureError(e, { where: "updates.check" });
+    // Don't let the failure count as a check: allow the next one a minute from
+    // now, and make sure there is one even if the app is never foregrounded.
+    lastCheckAtMs = now - CHECK_INTERVAL_MS + RETRY_AFTER_FAILURE_MS;
+    if (!retryTimer) {
+      retryTimer = setTimeout(() => {
+        retryTimer = null;
+        void checkForUpdate();
+      }, RETRY_AFTER_FAILURE_MS);
+    }
   } finally {
     checking = false;
   }
@@ -151,7 +170,11 @@ export function initUpdates(): () => void {
   };
 
   const sub = AppState.addEventListener("change", onChange);
-  return () => sub.remove();
+  return () => {
+    sub.remove();
+    if (retryTimer) clearTimeout(retryTimer);
+    retryTimer = null;
+  };
 }
 
 /**

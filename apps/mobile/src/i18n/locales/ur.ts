@@ -47,6 +47,7 @@ export const ur: Strings = {
   "common.comingSoon": "جلد آ رہا ہے",
   "common.somethingWentWrong": "یہ نہیں ہو سکا۔ دوبارہ کوشش کریں۔",
   "common.offline": "آپ آف لائن ہیں — کنکشن کا انتظار ہے",
+  "common.signInFailed": "رابطہ نہیں ہو سکا۔ اپنا انٹرنیٹ چیک کریں اور دوبارہ کوشش کریں۔",
 
   "color.red": "سرخ",
   "color.green": "سبز",

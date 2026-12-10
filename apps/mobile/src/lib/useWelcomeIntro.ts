@@ -2,19 +2,26 @@
  * The live wiring for the welcome intro's rule (lib/firstGame.ts): the phone's
  * stats and the account's online record on one side, the intro on the other.
  *
- * The account's record is read once per Home mount, and only while the intro
- * is still undecided. A failed read leaves it unknown, which waits: the intro
- * is never shown over a regular's Home because the network blinked.
+ * The account's record is read once per Home mount (with one retry after 3 s),
+ * and only while the intro is still undecided. A failed read leaves it
+ * unknown, which waits: the intro is never shown over a regular's Home because
+ * the network blinked. The one exception is a phone that could not sign in and
+ * has no earlier account in the keychain: a first launch offline, which goes
+ * ahead as a new player (lib/firstGame.ts onlinePlayedWhenUnreadable).
  */
 
 import { useCallback, useEffect, useState } from "react";
-import { welcomeIntro } from "./firstGame";
+import { onlinePlayedWhenUnreadable, welcomeIntro } from "./firstGame";
+import { getIdentity } from "./identityClient";
 import { introAction } from "./firstGameFlow";
 import { useConfig } from "../store/configStore";
 import { ensureSignedIn, getOnlineGamesPlayed } from "../net/api";
 import { useLaunch } from "../store/launchStore";
 import { useProfile } from "../store/profileStore";
 import { useStats, useStatsLoaded } from "../store/statsStore";
+
+/** Wait before the second and last attempt to read the account's record. */
+const RETRY_MS = 3_000;
 
 export function useWelcomeIntro(): { show: boolean; autoStart: boolean; done: () => void } {
   const seen = useProfile((s) => s.introSeen);
@@ -34,17 +41,45 @@ export function useWelcomeIntro(): { show: boolean; autoStart: boolean; done: ()
   useEffect(() => {
     if (seen) return;
     let alive = true;
-    void (async () => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    // Resolves with the count, or reports which step failed.
+    const read = async (): Promise<{ played: number } | { signInFailed: boolean }> => {
+      let userId: string;
       try {
-        const userId = await ensureSignedIn();
-        const played = await getOnlineGamesPlayed(userId);
-        if (alive) setOnlinePlayed(played);
+        userId = await ensureSignedIn();
       } catch {
-        // No session (offline first launch): unknown, so the intro waits.
+        return { signInFailed: true };
       }
+      try {
+        // null is the query's own "failed" answer.
+        const played = await getOnlineGamesPlayed(userId);
+        return played === null ? { signInFailed: false } : { played };
+      } catch {
+        return { signInFailed: false };
+      }
+    };
+    void (async () => {
+      let result = await read();
+      if (!alive) return;
+      if (!("played" in result)) {
+        // One more try: a first launch often races the radio waking up.
+        await new Promise<void>((resolve) => {
+          timer = setTimeout(resolve, RETRY_MS);
+        });
+        if (!alive) return;
+        result = await read();
+        if (!alive) return;
+      }
+      if ("played" in result) {
+        setOnlinePlayed(result.played);
+        return;
+      }
+      const hasToken = result.signInFailed ? await getIdentity().hasRecoveryToken() : true;
+      if (alive) setOnlinePlayed(onlinePlayedWhenUnreadable(result.signInFailed, hasToken));
     })();
     return () => {
       alive = false;
+      if (timer) clearTimeout(timer);
     };
   }, [seen]);
 

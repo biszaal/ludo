@@ -45,6 +45,7 @@ export const es: Strings = {
   "common.comingSoon": "Muy pronto",
   "common.somethingWentWrong": "No funcionó. Inténtalo de nuevo.",
   "common.offline": "Estás sin conexión — esperando la red",
+  "common.signInFailed": "No se pudo conectar. Revisa tu conexión a internet e inténtalo de nuevo.",
 
   "color.red": "Rojo",
   "color.green": "Verde",

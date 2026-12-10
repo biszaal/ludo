@@ -43,6 +43,7 @@ export const bn: Strings = {
   "common.comingSoon": "শীঘ্রই আসছে",
   "common.somethingWentWrong": "হলো না। আবার চেষ্টা করুন।",
   "common.offline": "আপনি অফলাইন — সংযোগের অপেক্ষায়",
+  "common.signInFailed": "সংযোগ করা যায়নি। আপনার ইন্টারনেট দেখে আবার চেষ্টা করুন।",
 
   "color.red": "লাল",
   "color.green": "সবুজ",

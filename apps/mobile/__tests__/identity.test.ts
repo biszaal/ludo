@@ -114,15 +114,67 @@ describe("ensureSignedIn", () => {
     expect(d.writeStash).toHaveBeenCalledWith("rt-new");
   });
 
-  it("does not wedge: a failed attempt is retried by the next caller", async () => {
+  it("does not wedge: a failed attempt is retried once its short backoff has passed", async () => {
+    let clock = 1_000;
     const signInAnonymously = vi
       .fn<IdentityDeps["signInAnonymously"]>()
       .mockRejectedValueOnce(new Error("offline"))
       .mockResolvedValueOnce({ userId: "new-guest", refreshToken: "rt-new" });
-    const d = deps({ signInAnonymously });
+    const d = deps({ signInAnonymously, now: () => clock });
     const { ensureSignedIn } = createIdentity(d);
 
     await expect(ensureSignedIn()).rejects.toThrow("offline");
+    clock += 1_000;
+    expect(await ensureSignedIn()).toBe("new-guest");
+  });
+
+  it("backs off on a dead network: callers inside the window share the last failure without a request", async () => {
+    // The friends heartbeat, presence poll and every store refresh all ask for
+    // a session. Offline, each one used to send its own sign-in request.
+    let clock = 1_000;
+    const signInAnonymously = vi.fn<IdentityDeps["signInAnonymously"]>().mockRejectedValue(new Error("offline"));
+    const d = deps({ signInAnonymously, now: () => clock });
+    const { ensureSignedIn } = createIdentity(d);
+
+    await expect(ensureSignedIn()).rejects.toThrow("offline");
+    await expect(ensureSignedIn()).rejects.toThrow("offline");
+    await expect(ensureSignedIn()).rejects.toThrow("offline");
+    expect(signInAnonymously).toHaveBeenCalledTimes(1);
+
+    // 1 s, then 2 s, 4 s, and never more than 8 s between attempts.
+    clock += 1_000;
+    await expect(ensureSignedIn()).rejects.toThrow("offline");
+    expect(signInAnonymously).toHaveBeenCalledTimes(2);
+    clock += 1_999;
+    await expect(ensureSignedIn()).rejects.toThrow("offline");
+    expect(signInAnonymously).toHaveBeenCalledTimes(2);
+    clock += 1;
+    await expect(ensureSignedIn()).rejects.toThrow("offline");
+    expect(signInAnonymously).toHaveBeenCalledTimes(3);
+    for (let i = 0; i < 6; i++) {
+      clock += 8_000;
+      await expect(ensureSignedIn()).rejects.toThrow("offline");
+    }
+    expect(signInAnonymously).toHaveBeenCalledTimes(9);
+  });
+
+  it("a success clears the backoff", async () => {
+    let clock = 1_000;
+    const signInAnonymously = vi
+      .fn<IdentityDeps["signInAnonymously"]>()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue({ userId: "new-guest", refreshToken: "rt-new" });
+    let session: { userId: string; refreshToken: string } | null = null;
+    const d = deps({ signInAnonymously, now: () => clock, getSession: vi.fn(async () => session) });
+    const { ensureSignedIn } = createIdentity(d);
+
+    await expect(ensureSignedIn()).rejects.toThrow("offline");
+    clock += 1_000;
+    expect(await ensureSignedIn()).toBe("new-guest");
+    session = null;
+    signInAnonymously.mockRejectedValueOnce(new Error("offline again"));
+    await expect(ensureSignedIn()).rejects.toThrow("offline again");
+    clock += 1_000;
     expect(await ensureSignedIn()).toBe("new-guest");
   });
 
@@ -134,5 +186,22 @@ describe("ensureSignedIn", () => {
     expect(d.clearStash).toHaveBeenCalled();
     // A deliberate sign-out must land on a fresh guest, not resurrect the old one.
     expect(await ensureSignedIn()).toBe("new-guest");
+  });
+});
+
+describe("hasRecoveryToken", () => {
+  it("is false on a phone that never signed in", async () => {
+    expect(await createIdentity(deps()).hasRecoveryToken()).toBe(false);
+  });
+
+  it("is true once an account has been remembered", async () => {
+    const identity = createIdentity(deps());
+    await identity.ensureSignedIn();
+    expect(await identity.hasRecoveryToken()).toBe(true);
+  });
+
+  it("treats an unreadable keychain as holding one, so unknown never reads as brand new", async () => {
+    const d = deps({ readStash: vi.fn(async () => Promise.reject(new Error("locked"))) });
+    expect(await createIdentity(d).hasRecoveryToken()).toBe(true);
   });
 });

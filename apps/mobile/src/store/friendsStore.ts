@@ -346,7 +346,9 @@ export function initPresence(): () => void {
     // anyone about by looking at how stale our presence row is, and a plain
     // heartbeat first would erase exactly that evidence (net/friends.ts).
     void friends.announceOnline();
-    timer = setInterval(() => void friends.heartbeat(), HEARTBEAT_MS);
+    // Offline, a beat fails every minute; the next one is the retry, and each
+    // failure used to land in the crash reports as an unhandled rejection.
+    timer = setInterval(() => void friends.heartbeat().catch(() => {}), HEARTBEAT_MS);
   };
   const stop = () => {
     if (timer) clearInterval(timer);
@@ -358,7 +360,8 @@ export function initPresence(): () => void {
       start();
     } else {
       stop();
-      void friends.markOffline();
+      // Best effort: the 90 s TTL marks us away anyway if this can't be sent.
+      void friends.markOffline().catch(() => {});
     }
   };
 
@@ -368,14 +371,16 @@ export function initPresence(): () => void {
   return () => {
     stop();
     sub.remove();
-    void friends.markOffline();
+    void friends.markOffline().catch(() => {});
   };
 }
 
 /** Poll everyone's dot while a screen that shows them is mounted. Returns an
  *  unsubscribe; safe to call from a useEffect. */
 export function pollPresence(): () => void {
-  void useFriends.getState().refreshPresence();
-  const timer = setInterval(() => void useFriends.getState().refreshPresence(), PRESENCE_POLL_MS);
+  // A failed poll keeps the dots we already have; the next poll retries.
+  const refresh = () => void useFriends.getState().refreshPresence().catch(() => {});
+  refresh();
+  const timer = setInterval(refresh, PRESENCE_POLL_MS);
   return () => clearInterval(timer);
 }
