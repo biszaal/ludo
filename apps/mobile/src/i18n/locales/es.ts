@@ -214,6 +214,8 @@ export const es: Strings = {
   "match.findingPlayers": "Buscando jugadores… {seated}/4",
   "match.finding": "Buscando partida",
   "match.findingOpponent": "Buscando rival…",
+  "match.opponentFound": "Rival encontrado. Preparando la mesa…",
+  "match.playersFound": "Jugadores encontrados. Preparando la mesa…",
   "match.lookingForOpponents": "Buscando rivales",
   "match.matchingYou": "Te estamos emparejando con otro jugador.",
   "match.dealing": "Repartiendo…",

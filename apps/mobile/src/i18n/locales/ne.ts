@@ -212,6 +212,8 @@ export const ne: Strings = {
   "match.findingPlayers": "खेलाडी खोज्दै… {seated}/4",
   "match.finding": "खेल खोज्दै",
   "match.findingOpponent": "प्रतिद्वन्द्वी खोज्दै…",
+  "match.opponentFound": "प्रतिद्वन्द्वी भेटियो। टेबल तयार हुँदैछ…",
+  "match.playersFound": "खेलाडी भेटिए। टेबल तयार हुँदैछ…",
   "match.lookingForOpponents": "खेलाडी खोज्दै",
   "match.matchingYou": "तपाईंलाई अर्को खेलाडीसँग जोड्दै।",
   "match.dealing": "मिलाउँदै…",

@@ -150,7 +150,11 @@ Deno.serve(async (req: Request) => {
       case "rematchClose":
         return await opRematchClose(admin, userId, String(body.gameId));
       case "leave":
-        return await opLeave(admin, userId, String(body.gameId), body.waitingOnly === true);
+        return await opLeave(admin, userId, String(body.gameId), body.waitingOnly === true, 0, {
+          searchMs: body.searchMs,
+          phase: body.phase,
+          appVersion,
+        });
       case "quickMatch":
         return await opQuickMatch(
           admin,

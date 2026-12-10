@@ -215,6 +215,8 @@ export const ur: Strings = {
   "match.findingPlayers": "کھلاڑی ڈھونڈ رہے ہیں… {seated}/4",
   "match.finding": "میچ ڈھونڈ رہے ہیں",
   "match.findingOpponent": "حریف ڈھونڈ رہے ہیں…",
+  "match.opponentFound": "حریف مل گیا۔ میز تیار ہو رہی ہے…",
+  "match.playersFound": "کھلاڑی مل گئے۔ میز تیار ہو رہی ہے…",
   "match.lookingForOpponents": "کھلاڑی ڈھونڈ رہے ہیں",
   "match.matchingYou": "آپ کو دوسرے کھلاڑی سے ملایا جا رہا ہے۔",
   "match.dealing": "لگایا جا رہا ہے…",

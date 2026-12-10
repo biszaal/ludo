@@ -216,6 +216,8 @@ export const hi: Strings = {
   "match.findingPlayers": "खिलाड़ी ढूँढ रहे हैं… {seated}/4",
   "match.finding": "मैच ढूँढ रहे हैं",
   "match.findingOpponent": "प्रतिद्वंद्वी ढूँढ रहे हैं…",
+  "match.opponentFound": "प्रतिद्वंद्वी मिल गया। टेबल तैयार हो रही है…",
+  "match.playersFound": "खिलाड़ी मिल गए। टेबल तैयार हो रही है…",
   "match.lookingForOpponents": "खिलाड़ी ढूँढ रहे हैं",
   "match.matchingYou": "आपको दूसरे खिलाड़ी से जोड़ा जा रहा है।",
   "match.dealing": "लगाया जा रहा है…",

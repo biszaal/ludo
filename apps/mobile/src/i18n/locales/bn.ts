@@ -211,6 +211,8 @@ export const bn: Strings = {
   "match.findingPlayers": "খেলোয়াড় খোঁজা হচ্ছে… {seated}/4",
   "match.finding": "খেলা খোঁজা হচ্ছে",
   "match.findingOpponent": "প্রতিপক্ষ খোঁজা হচ্ছে…",
+  "match.opponentFound": "প্রতিপক্ষ পাওয়া গেছে। টেবিল সাজানো হচ্ছে…",
+  "match.playersFound": "খেলোয়াড় পাওয়া গেছে। টেবিল সাজানো হচ্ছে…",
   "match.lookingForOpponents": "খেলোয়াড় খোঁজা হচ্ছে",
   "match.matchingYou": "আপনাকে আরেকজন খেলোয়াড়ের সাথে মেলানো হচ্ছে।",
   "match.dealing": "সাজানো হচ্ছে…",

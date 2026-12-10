@@ -21,6 +21,7 @@ import { chooseMove } from "@ludo/bot";
 import { TimerSet } from "../lib/timerSet";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import * as api from "../net/api";
+import { cancelReport, type QuickSearch } from "../lib/quickSearch";
 import { pushProfile } from "../net/profileSync";
 import { acceptChatPayload, applyChatEvent, CHAT_MAX_LEN, type ChatEvent } from "../lib/chat";
 import { ROLL_PACING_MS, dieHandoverMs, stateAnimationMs } from "../lib/moveTiming";
@@ -72,6 +73,9 @@ interface OnlineStore {
   isQuick: boolean;
   /** Quick-match table size (2 = 1v1, 4 = free-for-all) — drives the lobby copy. */
   quickSize: number;
+  /** The quick-match search on screen: when it began, when the seat fill is
+   *  due, and whether that fill request is in flight. Null outside a search. */
+  search: QuickSearch | null;
   /** The room's mode, for the lobby. In game, read variantOf(state) instead:
    *  a table reloaded from the database has only its state to go on. */
   mode: OnlineMode;
@@ -172,6 +176,7 @@ const INITIAL = {
   starting: false,
   isQuick: false,
   quickSize: 2,
+  search: null as QuickSearch | null,
   mode: "classic" as OnlineMode,
   rematchProposal: null as Proposal | null,
   rematchNotice: null as string | null,
@@ -273,6 +278,7 @@ export const useOnlineStore = create<OnlineStore>((set, get) => ({
 
   quickMatch: async (size, stake, mode = "classic") => {
     const generation = OnlineAccount.generationNow();
+    const searchStartedAt = Date.now();
     set({ status: "connecting", error: null });
     try {
       const m = mode === "classic" ? await api.quickMatch(size, stake) : await api.quickMatch(size, stake, mode);
@@ -295,6 +301,7 @@ export const useOnlineStore = create<OnlineStore>((set, get) => ({
         stake: m.stake ?? 0,
         lobby,
         status: "lobby",
+        search: { startedAt: searchStartedAt, fillDueAt: null, filling: false },
       });
       void syncThenFetchProfiles(synced, lobby);
       if (m.waiting) {
@@ -529,8 +536,11 @@ export const useOnlineStore = create<OnlineStore>((set, get) => ({
     if (gameId && isQuick && (waitingOnly || status === "lobby")) {
       cancelledSearch = gameId;
       timers.clear("quickFill");
+      // For the cancel counter (0095): how long this search ran and what the
+      // screen was doing when the player gave up on it.
+      const cancel = cancelReport(get().search, get().error, Date.now());
       try {
-        const result = await api.leaveAction(gameId, true);
+        const result = await api.leaveAction(gameId, true, cancel);
         if (get().gameId !== gameId) return;
         if (result?.cancelled === false && result.state) {
           applyTurnResult({ state: result.state, v: result.v ?? null }, false);
@@ -681,13 +691,22 @@ function clearQuickFill(): void {
   timers.clear("quickFill");
 }
 
+function setSearch(gameId: string, patch: Partial<QuickSearch>): void {
+  const st = useOnlineStore.getState();
+  if (st.gameId !== gameId || !st.search) return;
+  useOnlineStore.setState({ search: { ...st.search, ...patch } });
+}
+
 function armQuickFill(gameId: string): void {
+  const delay = QUICK_FILL_MIN_MS + Math.random() * QUICK_FILL_JITTER_MS;
+  setSearch(gameId, { fillDueAt: Date.now() + delay, filling: false });
   timers.set(
     "quickFill",
     () =>
       void (async () => {
       const st = useOnlineStore.getState();
       if (st.gameId !== gameId || st.status !== "lobby" || cancelledSearch === gameId) return;
+      setSearch(gameId, { filling: true });
       try {
         const res = await api.quickBotFill(gameId);
         // The bot just seated is a fresh row fetchProfiles has never seen —
@@ -705,12 +724,13 @@ function armQuickFill(gameId: string): void {
         // a resync will surface the truth.
         const current = useOnlineStore.getState();
         if (current.gameId === gameId) {
+          setSearch(gameId, { filling: false });
           scheduleResync(gameId);
           if (current.status === "lobby" && cancelledSearch !== gameId) armQuickFill(gameId);
         }
       }
       })(),
-    QUICK_FILL_MIN_MS + Math.random() * QUICK_FILL_JITTER_MS,
+    delay,
   );
 }
 

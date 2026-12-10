@@ -271,10 +271,11 @@ export async function opLeave(
   gameId: string,
   waitingOnly = false,
   attempt = 0,
+  cancelInfo: SearchCancelInfo = {},
 ): Promise<Response> {
   const { data: game } = await admin
     .from("games")
-    .select("id, host_user_id, status, state, state_version, is_quick, has_bots, stake, atomic_quick")
+    .select("id, host_user_id, status, state, state_version, is_quick, has_bots, stake, atomic_quick, created_at, quick_size, mode")
     .eq("id", gameId)
     .single();
   if (!game) return waitingOnly ? json({ cancelled: true }) : json({ error: "Game not found." });
@@ -287,8 +288,16 @@ export async function opLeave(
     return json({ cancelled: false, state: game.state, v });
   }
   if (game.status === "waiting" && game.atomic_quick) {
+    // Seats are read before the cancel, which frees them.
+    const { count: seated } = await admin
+      .from("players")
+      .select("id", { count: "exact", head: true })
+      .eq("game_id", gameId);
     const { data, error } = await admin.rpc("cancel_quick_match", { p_game: gameId, p_user: userId });
     if (error || !data) return safeError("quick.cancel", error, WRITE_FAILED);
+    if (waitingOnly && (data as { cancelled?: boolean }).cancelled === true) {
+      afterResponse(recordSearchCancel(admin, game, seated ?? 0, cancelInfo));
+    }
     return json(data);
   }
 
@@ -733,4 +742,47 @@ export async function opRematchClose(admin: SupabaseClient, userId: string, game
 
   const resolved = await resolveRematch(admin, gameId, game, prev, rows, true);
   return resolved ?? still;
+}
+
+/** What the app says about a cancelled search (0095). Old apps send nothing. */
+export interface SearchCancelInfo {
+  searchMs?: unknown;
+  phase?: unknown;
+  appVersion?: string | null;
+}
+
+const CANCEL_PHASES = new Set(["waiting", "filling", "error"]);
+
+/**
+ * One row in search_cancels: the shape of a cancelled quick-match search, with
+ * no user id. Runs after the response and swallows its own failure: a counter
+ * must never cost anyone their refund.
+ */
+async function recordSearchCancel(
+  admin: SupabaseClient,
+  game: { created_at?: unknown; quick_size?: unknown; mode?: unknown; stake?: unknown },
+  seated: number,
+  info: SearchCancelInfo,
+): Promise<void> {
+  try {
+    const created = Date.parse(String(game.created_at ?? ""));
+    const roomAgeMs = Number.isFinite(created) ? Math.max(0, Math.min(2_147_000_000, Date.now() - created)) : 0;
+    const rawMs = Number(info.searchMs);
+    const searchMs = Number.isFinite(rawMs) && rawMs >= 0 && rawMs <= 3_600_000 ? Math.round(rawMs) : null;
+    const phase = typeof info.phase === "string" && CANCEL_PHASES.has(info.phase) ? info.phase : null;
+    const size = Number(game.quick_size) === 4 ? 4 : 2;
+    const appVersion = typeof info.appVersion === "string" ? info.appVersion.slice(0, 32) : null;
+    await admin.from("search_cancels").insert({
+      room_age_ms: roomAgeMs,
+      search_ms: searchMs,
+      phase,
+      size,
+      mode: typeof game.mode === "string" && game.mode ? game.mode : "classic",
+      seated: Math.max(0, Math.min(4, seated)),
+      stake: Math.max(0, Number(game.stake) || 0),
+      app_version: appVersion,
+    });
+  } catch {
+    // A missing table (migration not applied) or a blip: the cancel already succeeded.
+  }
 }

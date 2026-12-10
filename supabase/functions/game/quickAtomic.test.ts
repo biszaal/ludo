@@ -126,3 +126,36 @@ Deno.test('a request key that is present but malformed is still refused', async 
   assertEquals(typeof res.error, 'string');
   assertEquals(f.calls.some((c) => c.name === 'quick_match_enter'), false);
 });
+Deno.test('a cancelled search records its shape in search_cancels, with no user id',async()=>{
+  const inserts:Record<string,unknown>[]=[];
+  const created=new Date(Date.now()-5000).toISOString();
+  const admin={
+    from:(table:string)=>table==='games'
+      ?{select:()=>({eq:()=>({single:()=>Promise.resolve({data:{id:GAME,status:'waiting',atomic_quick:true,is_quick:true,stake:100,quick_size:2,mode:'classic',created_at:created,state:null,state_version:1}})})})}
+      :table==='players'
+        ?{select:()=>({eq:()=>Promise.resolve({count:1})})}
+        :{insert:(row:Record<string,unknown>)=>{inserts.push(row);return Promise.resolve({error:null});}},
+    rpc:()=>Promise.resolve({data:{cancelled:true},error:null}),
+  } as unknown as SupabaseClient;
+  assertEquals((await body(await opLeave(admin,USER,GAME,true,0,{searchMs:5400.4,phase:'filling',appVersion:'1.3.4'}))).cancelled,true);
+  await new Promise((r)=>setTimeout(r,0));
+  assertEquals(inserts.length,1);
+  const row=inserts[0]!;
+  assertEquals([row.search_ms,row.phase,row.size,row.mode,row.seated,row.stake,row.app_version],[5400,'filling',2,'classic',1,100,'1.3.4']);
+  assertEquals((row.room_age_ms as number)>=5000,true);
+  assertEquals('user_id' in row,false);
+});
+Deno.test('a cancel counter ignores a phase it does not know and an absurd search time',async()=>{
+  const inserts:Record<string,unknown>[]=[];
+  const admin={
+    from:(table:string)=>table==='games'
+      ?{select:()=>({eq:()=>({single:()=>Promise.resolve({data:{id:GAME,status:'waiting',atomic_quick:true,is_quick:true,stake:0,quick_size:4,mode:'classic',created_at:new Date().toISOString(),state:null,state_version:1}})})})}
+      :table==='players'
+        ?{select:()=>({eq:()=>Promise.resolve({count:3})})}
+        :{insert:(row:Record<string,unknown>)=>{inserts.push(row);return Promise.resolve({error:null});}},
+    rpc:()=>Promise.resolve({data:{cancelled:true},error:null}),
+  } as unknown as SupabaseClient;
+  await opLeave(admin,USER,GAME,true,0,{searchMs:-1,phase:'drop table'});
+  await new Promise((r)=>setTimeout(r,0));
+  assertEquals([inserts[0]!.search_ms,inserts[0]!.phase,inserts[0]!.size,inserts[0]!.seated],[null,null,4,3]);
+});
