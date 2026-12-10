@@ -44,6 +44,7 @@ export const ne: Strings = {
   "common.comingSoon": "चाँडै आउँदैछ",
   "common.somethingWentWrong": "भएन। फेरि प्रयास गर्नुहोस्।",
   "common.offline": "तपाईं अफलाइन हुनुहुन्छ — कनेक्सन पर्खँदै",
+  "common.signInFailed": "जडान हुन सकेन। आफ्नो इन्टरनेट जाँच गरेर फेरि प्रयास गर्नुहोस्।",
 
   "color.red": "रातो",
   "color.green": "हरियो",

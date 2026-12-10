@@ -43,6 +43,7 @@ export const ptBR: Strings = {
   "common.comingSoon": "Em breve",
   "common.somethingWentWrong": "Não deu certo. Tente de novo.",
   "common.offline": "Você está offline — esperando a conexão",
+  "common.signInFailed": "Não foi possível conectar. Verifique sua internet e tente de novo.",
 
   "color.red": "Vermelho",
   "color.green": "Verde",

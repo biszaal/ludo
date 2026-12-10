@@ -51,6 +51,19 @@ export function welcomeIntro(s: IntroSignals): "show" | "wait" | "never" {
   return "show";
 }
 
+/**
+ * The online count to assume when the account's record could not be read.
+ *
+ * Only a phone that could not sign in at all AND holds no earlier account's
+ * recovery token is treated as brand new (0): that is a first launch with no
+ * connection, and waiting would leave the new player on a bare Home for the
+ * whole session. A failed count read on a signed-in account, or a phone with
+ * a token, stays unknown (null), which waits as before.
+ */
+export function onlinePlayedWhenUnreadable(signInFailed: boolean, hasRecoveryToken: boolean): number | null {
+  return signInFailed && !hasRecoveryToken ? 0 : null;
+}
+
 /** The entry the intro's online choices start at, or null to send the player to
  *  the setup popup instead, which is where "not enough coins" and the
  *  watch-an-ad entry live. */

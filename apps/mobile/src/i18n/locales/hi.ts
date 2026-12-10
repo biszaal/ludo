@@ -48,6 +48,7 @@ export const hi: Strings = {
   "common.comingSoon": "जल्द आ रहा है",
   "common.somethingWentWrong": "यह नहीं हो पाया। फिर कोशिश करें।",
   "common.offline": "आप ऑफ़लाइन हैं — कनेक्शन का इंतज़ार है",
+  "common.signInFailed": "कनेक्ट नहीं हो सका। अपना इंटरनेट जाँचें और फिर से कोशिश करें।",
 
   "color.red": "लाल",
   "color.green": "हरा",

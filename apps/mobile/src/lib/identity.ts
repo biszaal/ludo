@@ -48,7 +48,13 @@ export interface IdentityDeps {
   readStash: () => Promise<string | null>;
   writeStash: (refreshToken: string) => Promise<void>;
   clearStash: () => Promise<void>;
+  /** The clock, for the backoff. Defaults to Date.now. */
+  now?: () => number;
 }
+
+/** First wait after a failed sign-in, doubling per failure up to the cap. */
+const BACKOFF_FIRST_MS = 1_000;
+const BACKOFF_MAX_MS = 8_000;
 
 export interface Identity {
   /** The current user id, recovering or creating one as needed. Concurrent
@@ -59,6 +65,9 @@ export interface Identity {
   /** Drop the recovery token so the next sign-in starts a genuinely new guest.
    *  Only for a deliberate sign-out or account deletion. */
   forgetIdentity: () => Promise<void>;
+  /** Does the keychain hold an earlier account's recovery token? A failed read
+   *  answers true: unknown must not be mistaken for "brand new". */
+  hasRecoveryToken: () => Promise<boolean>;
 }
 
 export function createIdentity(deps: IdentityDeps): Identity {
@@ -66,6 +75,15 @@ export function createIdentity(deps: IdentityDeps): Identity {
   // cleared on settle (including rejection) so an offline launch retries rather
   // than caching the failure for the life of the process.
   let inFlight: Promise<string> | null = null;
+  const now = deps.now ?? Date.now;
+  // Backoff after a failure. Offline, the heartbeat, the presence poll and every
+  // store refresh each asked for a session, and each one sent its own sign-in
+  // request (and its own error report). Inside the window they share the last
+  // failure; the first caller after it tries the network again. Short and
+  // capped, so a player whose connection comes back waits seconds, not minutes.
+  let failures = 0;
+  let retryAt = 0;
+  let lastError: unknown = null;
 
   const remember = async (session: IdentitySession | null): Promise<void> => {
     if (!session?.refreshToken) return;
@@ -116,17 +134,41 @@ export function createIdentity(deps: IdentityDeps): Identity {
   return {
     ensureSignedIn: () => {
       if (inFlight) return inFlight;
-      const run = attempt().finally(() => {
-        if (inFlight === run) inFlight = null;
-      });
+      if (failures > 0 && now() < retryAt) return Promise.reject(lastError);
+      const run = attempt()
+        .then(
+          (userId) => {
+            failures = 0;
+            lastError = null;
+            return userId;
+          },
+          (error: unknown) => {
+            failures += 1;
+            retryAt = now() + Math.min(BACKOFF_MAX_MS, BACKOFF_FIRST_MS * 2 ** (failures - 1));
+            lastError = error;
+            throw error;
+          },
+        )
+        .finally(() => {
+          if (inFlight === run) inFlight = null;
+        });
       inFlight = run;
       return run;
     },
 
     rememberSession: remember,
 
+    hasRecoveryToken: async () => {
+      try {
+        return (await deps.readStash()) !== null;
+      } catch {
+        return true;
+      }
+    },
+
     forgetIdentity: async () => {
       inFlight = null;
+      failures = 0;
       try {
         await deps.clearStash();
       } catch {
