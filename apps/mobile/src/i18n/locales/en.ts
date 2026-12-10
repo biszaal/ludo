@@ -57,6 +57,15 @@ export const en = {
   "common.somethingWentWrong": "That didn't work. Try again.",
   "common.offline": "You're offline — waiting for a connection",
   "common.signInFailed": "Couldn't connect. Check your internet and try again.",
+  "account.guestDeleteBody": "You're playing as a guest. Your {coins} coins and {gems} gems are on this phone only, and a deleted guest account can't be brought back.",
+  "account.guestDeleteBodyNoBalance": "You're playing as a guest. Your coins, gems and looks are on this phone only, and a deleted guest account can't be brought back.",
+  "account.saveInstead": "Save my account instead",
+  "account.deleteForGoodTitle": "Delete for good?",
+  "account.deleteForGoodBody": "Everything on this guest account goes now, and there is no way to get it back.",
+  "account.deleteForGood": "Delete for good",
+  "guest.purchaseBody": "You're playing as a guest, so this phone is the only place your purchase exists. Save your account and it follows you to any phone.",
+  "guest.balanceBody": "You're playing as a guest. Save your account and your coins, gems and looks come with you if you change or lose your phone.",
+  "guest.playedBody": "You're playing as a guest, which lives on this phone only. Saving takes a moment and keeps everything if the phone doesn't.",
 
   // --- Colours (seat labels) ------------------------------------------------
   "color.red": "Red",

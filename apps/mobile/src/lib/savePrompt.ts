@@ -22,6 +22,8 @@
  * touches a store.
  */
 
+import { t } from "../i18n";
+
 /** Coins at which an account is worth more than the interruption costs. Roughly
  *  a few won games — enough that starting over would genuinely sting. */
 export const SAVE_PROMPT_MIN_COINS = 2_000;
@@ -99,26 +101,15 @@ export function savePromptReason(input: SavePromptInput): SavePromptReason | nul
 
 /** What the prompt says, per reason. Kept beside the rule so the two cannot
  *  drift: a prompt that fires for one reason and reads like another is worse
- *  than not asking. */
+ *  than not asking. Translated: this was English-only, in front of players
+ *  reading six other languages. */
 export function savePromptCopy(reason: SavePromptReason): { title: string; message: string } {
   switch (reason) {
     case "purchase":
-      return {
-        title: "Keep what you bought",
-        message:
-          "You're playing as a guest, so this device is the only place your purchase exists. Link an account and it follows you to any phone.",
-      };
+      return { title: t("guest.keepWhatYouBought"), message: t("guest.purchaseBody") };
     case "balance":
-      return {
-        title: "Don't lose your coins",
-        message:
-          "You're playing as a guest. Link an account and your coins, gems and cosmetics come with you if you change or lose your phone.",
-      };
+      return { title: t("guest.dontLoseCoins"), message: t("guest.balanceBody") };
     case "played":
-      return {
-        title: "Save your progress",
-        message:
-          "You're playing as a guest, which lives on this device only. Linking an account takes a moment and keeps everything if the phone doesn't.",
-      };
+      return { title: t("guest.saveYourProgress"), message: t("guest.playedBody") };
   }
 }

@@ -40,6 +40,12 @@ export interface ConfirmRequest {
    *  second dialog: the shell, the animation and the back-button handling are
    *  identical, and only the button row differs. */
   notice?: boolean;
+  /** A third way out: "no, but do this instead". Shown as its own full-width
+   *  button under the row. Tapping it answers the prompt NO (so the confirmed
+   *  action never runs) and then calls `onPress`. Used where cancelling alone
+   *  would leave the player without the safer path they actually need, such as
+   *  "Save my account instead" on a guest's delete. */
+  alternative?: { label: string; onPress: () => void };
 }
 
 interface ConfirmState {

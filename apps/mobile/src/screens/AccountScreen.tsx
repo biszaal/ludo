@@ -61,6 +61,8 @@ import { deleteAccount, getIdentity, signOutToGuest, type AuthIdentity } from ".
 import { useNav } from "../store/navStore";
 import { MAX_NAME_LENGTH, useProfile } from "../store/profileStore";
 import { confirm } from "../store/confirmStore";
+import { useWallet } from "../store/walletStore";
+import { deleteGuard } from "../lib/deleteGuard";
 import { SkeletonBlock, SkeletonGroup, SkeletonLine } from "../components/Skeleton";
 import { LoadFailed } from "../components/LoadFailed";
 import { useLoadPhase } from "../lib/useLoadPhase";
@@ -173,17 +175,34 @@ export function AccountScreen() {
 
   const onDeleteAccount = useCallback(() => {
     void (async () => {
+      // Unknown identity reads as a guest: the guarded path only adds a step,
+      // while the plain one could let a guest delete on a single tap.
+      const wallet = useWallet.getState();
+      const guard = deleteGuard({ isGuest: identity?.isGuest ?? true, coins: wallet.balance, gems: wallet.gems });
       const ok = await confirm({
         title: t("account.deleteAccountTitle"),
-        message:
-          t("account.deleteAccountBody"),
+        message: guard.message,
         confirmLabel: t("common.delete"),
         cancelLabel: t("common.keepIt"),
         destructive: true,
+        alternative: guard.offerSave
+          ? { label: t("account.saveInstead"), onPress: () => setAccountSheet("save") }
+          : undefined,
       });
-      if (ok) await deleteAccount().then(refreshIdentity);
+      if (!ok) return;
+      if (guard.secondConfirm) {
+        const sure = await confirm({
+          title: t("account.deleteForGoodTitle"),
+          message: t("account.deleteForGoodBody"),
+          confirmLabel: t("account.deleteForGood"),
+          cancelLabel: t("common.keepIt"),
+          destructive: true,
+        });
+        if (!sure) return;
+      }
+      await deleteAccount().then(refreshIdentity);
     })();
-  }, [refreshIdentity]);
+  }, [identity, refreshIdentity]);
 
   useEffect(() => {
     const name = draft.trim();
