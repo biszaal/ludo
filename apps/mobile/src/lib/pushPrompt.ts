@@ -70,6 +70,20 @@ export class PushPrompt {
     return totals.ai.played + totals.online.played;
   }
 
+  /**
+   * Register this phone's token without asking, because the OS already allows
+   * notifications.
+   *
+   * The other half of shouldOffer, which never asks a player who is already
+   * granted. Android 12 and older grant notifications at install, so those
+   * players were never asked AND never registered: no token, no push, and the
+   * biggest share of the Android return gap (10 Dec: 4 Android tokens ever
+   * against 11 on iOS). Off in settings still means off.
+   */
+  static shouldRegisterSilently(s: { permissionKnown: boolean; granted: boolean; pushOn: boolean }): boolean {
+    return s.permissionKnown && s.granted && s.pushOn;
+  }
+
   static shouldOffer(s: PromptSignals): boolean {
     if (!s.permissionKnown || s.granted || !s.canAskAgain || !s.pushOn || !s.remindersOn) return false;
     if (s.delight === "first-win" && s.winsBefore !== 0) return false;

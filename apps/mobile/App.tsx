@@ -141,8 +141,10 @@ export default function App() {
     const stopDeepLinks = initDeepLinks();
     const stopFriends = initFriends();
     const stopPresence = initPresence();
-    // Listener only — registration (and the OS permission prompt) is deferred
-    // to the screens where push is obviously worth something. See lib/push.ts.
+    // The tap listener, plus a silent registration when the OS already allows
+    // notifications (Android 12 and older, or a player who said yes before).
+    // The OS permission prompt itself stays deferred to the soft asks and the
+    // screens where push is obviously worth something. See lib/push.ts.
     const stopPush = initPush();
     // Watches the wallet and keeps the local "daily bonus ready" reminder
     // pointed at the next unclaimed one.

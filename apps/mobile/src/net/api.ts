@@ -9,7 +9,7 @@
 
 import type { OnlineMode } from "../lib/standings";
 import type { Color, GameState } from "@ludo/engine";
-import type { RealtimeChannel } from "@supabase/supabase-js";
+import { FunctionRegion, type RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabase } from "../lib/supabase";
 import { getIdentity } from "../lib/identityClient";
 import { APP_VERSION } from "../lib/appVersion";
@@ -260,7 +260,16 @@ async function callGame<T>(
     // appVersion goes on LAST so a payload cannot overwrite it: the server
     // decides what protocol this client can be spoken to in, and a caller must
     // not be able to misreport the build it is running.
-    supabase.functions.invoke("game", { body: { op, ...payload, appVersion: APP_VERSION } }),
+    supabase.functions.invoke("game", {
+      body: { op, ...payload, appVersion: APP_VERSION },
+      // Run next to the database. Unpinned, a call runs at the edge region
+      // nearest the player: Mumbai for South Asia and the Gulf, while the
+      // database is in Frankfurt, so every query inside the call crossed that
+      // distance (measured 10 Dec: p50 1.1-2.1 s from ap-south-1 against
+      // 0.12 s in eu-central-1). Pinned, the player's request makes that trip
+      // once and the queries stay local.
+      region: FunctionRegion.EuCentral1,
+    }),
     timeout,
   ]).finally(() => clearTimeout(timer));
   if (error) {

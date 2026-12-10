@@ -104,3 +104,24 @@ describe("PushPrompt first finished game", () => {
     expect(PushPrompt.countPlayed(withPass)).toBe(0);
   });
 });
+
+describe("PushPrompt.shouldRegisterSilently", () => {
+  it("closes the gap: a player the OS already allows is never offered the ask, so registers silently", () => {
+    // Android 12 and older grant notifications at install.
+    const granted = signals({ granted: true });
+    expect(PushPrompt.shouldOffer(granted)).toBe(false);
+    expect(PushPrompt.shouldRegisterSilently(granted)).toBe(true);
+  });
+
+  it("never for a player who has not granted: that goes through the soft ask", () => {
+    expect(PushPrompt.shouldRegisterSilently(signals({ granted: false }))).toBe(false);
+  });
+
+  it("respects notifications switched off in settings", () => {
+    expect(PushPrompt.shouldRegisterSilently(signals({ granted: true, pushOn: false }))).toBe(false);
+  });
+
+  it("does nothing when the permission could not be read", () => {
+    expect(PushPrompt.shouldRegisterSilently(signals({ permissionKnown: false, granted: true }))).toBe(false);
+  });
+});
