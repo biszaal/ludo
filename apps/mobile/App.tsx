@@ -38,6 +38,7 @@ import { initPush } from "./src/lib/push";
 import { initBonusReminder } from "./src/lib/bonusReminder";
 import { PushPromptOffer } from "./src/lib/pushPromptOffer";
 import { initInstallReports } from "./src/lib/installReport";
+import { warmSkiaShaders, WARMUP_BUDGET_MS } from "./src/lib/skiaWarmup";
 import { initUpdates } from "./src/lib/updates";
 import { initFriends, initPresence } from "./src/store/friendsStore";
 import { useConfig } from "./src/store/configStore";
@@ -204,9 +205,30 @@ export default function App() {
     return () => sub.remove();
   }, []);
 
+  // iOS: compile Home's GPU shaders off the main thread while the loading
+  // screen is up, so Home's first draw cannot stall on Apple's shader compiler
+  // (lib/skiaWarmup.ts). Capped at WARMUP_BUDGET_MS; elsewhere it is instant.
+  const [warmed, setWarmed] = useState(Platform.OS !== "ios");
+  useEffect(() => {
+    if (warmed) return;
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      setWarmed(true);
+    };
+    // The backstop, in case a batch overruns: the launch never waits much
+    // longer than the budget.
+    const backstop = setTimeout(finish, WARMUP_BUDGET_MS + 500);
+    void warmSkiaShaders().finally(finish);
+    return () => clearTimeout(backstop);
+    // Once per launch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Proceed once fonts load OR fail — never block the UI on a font error
   // (RN falls back to the system font).
-  const ready = fontsLoaded || fontError !== null;
+  const ready = (fontsLoaded || fontError !== null) && warmed;
 
   // The app stays unmounted until fonts are in, so no screen ever paints in the
   // system face and snaps. The loading screen then fades off the top of the
