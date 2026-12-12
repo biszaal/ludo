@@ -12,9 +12,11 @@
  * be skipped, only moved. iOS caches compiled shaders by their source, for the
  * app as a whole. So while the loading screen is up, this draws one of each
  * shape Home uses (rectangles, rounded rectangles, circles, paths, strokes,
- * dashes, linear and radial gradients, layers with opacity, clips, text) into
- * a small offscreen surface on the JS thread. The compiles happen here, the
- * main thread stays free, and Home's first draw finds them in the cache.
+ * dashes, linear and radial gradients, layers with opacity, clips) into a
+ * small offscreen surface on the JS thread. No text: the app draws none with
+ * Skia, and Skia.Font with no typeface threw here, which ended the run before
+ * it finished. The compiles happen here, the main thread stays free, and Home's
+ * first draw finds them in the cache.
  *
  * Best effort by design: capped at WARMUP_BUDGET_MS and checked between
  * batches, iOS only, and any failure just ends it. When the cache is already
@@ -101,11 +103,6 @@ function batches(surface: SkSurface): Array<() => void> {
       c.drawRRect(Skia.RRectXY(rect, 10, 10), paint("#f2c230"));
       if (pawn) c.drawPath(pawn, paint("#3b6fd9"));
       c.restore();
-      flush();
-    },
-    // Text.
-    () => {
-      c.drawText("Ludo 123", 10, 240, paint("#ffffff"), Skia.Font(undefined, 18));
       flush();
     },
   ];
