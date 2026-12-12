@@ -23,32 +23,37 @@ mechanism; divergent copy reads as two different apps.
 
 | Field | Limit | Used |
 | --- | --- | --- |
-| App name | 30 | 24 |
+| App name | 30 | 30 |
 | Subtitle | 30 | 27 |
-| Keywords | 100 | 95 |
+| Keywords | 100 | 96 |
 | Promotional text | 170 | 167 |
 | Description | 4000 | 2908 |
 
-**App name**
+**App name** — live in App Store Connect (checked on the public listing 12 Dec
+2026). This file used to say "Ludo: Classic Board Game"; the store has carried
+the name below since an earlier release.
 
 ```
-Ludo: Classic Board Game
+Ludo Classic Offline & Friends
 ```
 
-**Subtitle**
+**Subtitle** — live, same check.
 
 ```
-Dice game, offline & online
+Offline vs AI, with friends
 ```
 
 **Keywords** — no spaces, no plurals, no word already in the name or subtitle.
 From 1.3.5 (keywords change only with a new version). Apple combines words
-across name, subtitle and keywords, so `ludo`, `board`, `game` (name) and
-`offline` (subtitle) are already covered: `wifi`+`no` add "ludo no wifi" and
-`computer` adds "ludo vs computer". Dropped from 1.3.4: bot, race, table, fun.
+across name, subtitle and keywords. Already covered by the live name and
+subtitle: `ludo`, `classic`, `offline`, `friends`, `vs`, `ai`, `with` — so `ai`
+and `friend` from the earlier draft are wasted here. `board` and `game` are NOT
+in the live name and need to be keywords. `wifi`+`no` add "ludo no wifi",
+`computer` adds "ludo vs computer", `dice` adds "ludo dice game". Dropped for
+room: bot, race, table, fun, quick, party.
 
 ```
-pachisi,multiplayer,friend,family,private,room,quick,match,ai,computer,wifi,no,2,4,player,party
+board,game,dice,online,pachisi,multiplayer,family,private,room,match,computer,wifi,no,player,2,4
 ```
 
 **Promotional text** — not indexed, editable without review.
