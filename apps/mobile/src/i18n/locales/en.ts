@@ -649,4 +649,7 @@ export const en = {
   "firstGame.rewardTitle": "Nice game!",
   "firstGame.rewardBody": "A welcome gift for finishing your first game.",
   "firstGame.coinsNote": "Coins have no cash value and can't be cashed out.",
+  "firstGame.finishHint": "Finish this game for a welcome gift",
+  "firstGame.coinsA11y": "coins",
+  "firstGame.gemsA11y": "gems",
 } as const;

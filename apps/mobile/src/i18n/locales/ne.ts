@@ -615,4 +615,7 @@ export const ne: Strings = {
   "firstGame.rewardTitle": "राम्रो खेल!",
   "firstGame.rewardBody": "पहिलो खेल सकेकोमा स्वागत उपहार।",
   "firstGame.coinsNote": "सिक्काको नगद मूल्य छैन र निकाल्न मिल्दैन।",
+  "firstGame.finishHint": "यो खेल पूरा गर्नुहोस् र स्वागत उपहार पाउनुहोस्",
+  "firstGame.coinsA11y": "सिक्का",
+  "firstGame.gemsA11y": "जेम",
 };

@@ -615,4 +615,7 @@ export const ptBR: Strings = {
   "firstGame.rewardTitle": "Bela partida!",
   "firstGame.rewardBody": "Um presente de boas-vindas por terminar sua primeira partida.",
   "firstGame.coinsNote": "As moedas não têm valor em dinheiro e não podem ser sacadas.",
+  "firstGame.finishHint": "Termine esta partida e ganhe seu presente de boas-vindas",
+  "firstGame.coinsA11y": "moedas",
+  "firstGame.gemsA11y": "gemas",
 };

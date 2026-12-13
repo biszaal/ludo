@@ -617,4 +617,7 @@ export const es: Strings = {
   "firstGame.rewardTitle": "¡Buena partida!",
   "firstGame.rewardBody": "Un regalo de bienvenida por terminar tu primera partida.",
   "firstGame.coinsNote": "Las monedas no tienen valor en efectivo y no se pueden canjear por dinero.",
+  "firstGame.finishHint": "Termina esta partida y recibe tu regalo de bienvenida",
+  "firstGame.coinsA11y": "monedas",
+  "firstGame.gemsA11y": "gemas",
 };

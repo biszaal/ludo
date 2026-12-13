@@ -175,7 +175,9 @@ export function HomeScreen() {
   useEffect(() => {
     // After the name step (or its skip), offer to keep the progress: the
     // existing save-account rule decides, and the gem just paid makes it ask.
-    if (firstStage === "done" && nameSeen) savePrompt.check();
+    // "owed" counts too: a gift still waiting on a finished game must not hold
+    // the save-your-account prompt back indefinitely.
+    if ((firstStage === "done" || firstStage === "owed") && nameSeen) savePrompt.check();
   }, [firstStage, nameSeen, savePrompt]);
   const openQuick = (size: 2 | 4) => {
     setQuickSize(size);

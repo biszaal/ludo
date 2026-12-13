@@ -619,4 +619,7 @@ export const hi: Strings = {
   "firstGame.rewardTitle": "बढ़िया खेल!",
   "firstGame.rewardBody": "पहला खेल पूरा करने पर स्वागत उपहार।",
   "firstGame.coinsNote": "सिक्कों का कोई नकद मूल्य नहीं है और उन्हें भुनाया नहीं जा सकता।",
+  "firstGame.finishHint": "यह गेम पूरा करें और अपना वेलकम गिफ़्ट पाएँ",
+  "firstGame.coinsA11y": "सिक्के",
+  "firstGame.gemsA11y": "जेम्स",
 };
