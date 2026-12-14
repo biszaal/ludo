@@ -1,21 +1,22 @@
 /**
- * The instant first game: pure rules (wiring: HomeScreen, GameScreen, App).
+ * The welcome gift for a first game: pure rules (wiring: HomeScreen,
+ * GameScreen, useWelcomeIntro).
  *
  * Who gets it is decided by the welcome intro's own rule (lib/firstGame.ts):
  * the intro "show" decision is the only gate, so regulars and reinstalls of
- * played accounts never see this. When the server switch
- * (config event.firstGameReward.enabled) is on, that decision starts a game
- * against the computer, offline and with no stake, instead of opening the
- * intro. Skip is always on the board and goes to the lobby.
+ * played accounts never see this. A new player always meets the intro first,
+ * where the online games lead. When the server switch
+ * (config event.firstGameReward.enabled) is on, leaving the intro by any route
+ * (a game pick, Skip, or "I have a code") puts the gift on offer, and the
+ * first game they finish, online or offline, earns it.
  *
  * Stages, kept on the phone (profileStore.firstGameStage):
- *   none     -> nothing started
- *   playing  -> the first game was started for this player
- *   owed     -> that game was left unfinished without Skip (the menu, or the
- *               app was closed and the game lost: local games aren't saved);
- *               the next finished game of any kind still earns the reward
+ *   none     -> nothing on offer
+ *   playing  -> the gift was put on offer as the intro closed
+ *   owed     -> back on Home with nothing finished yet (a game left early, or
+ *               none started); the next finished game of any kind earns it
  *   reward   -> a game has been finished; the reward and name steps are owed
- *   done     -> finished for good; never again. Skip sets this directly.
+ *   done     -> settled for good; never again.
  *
  * The server still decides whether anything is paid (0094: account age, once
  * per account and phone), so an owed reward that comes too late just pays
@@ -24,13 +25,12 @@
 
 export type FirstGameStage = "none" | "playing" | "owed" | "reward" | "done";
 
-/** The intro decision turned into an action. */
-export function introAction(
-  decision: "show" | "wait" | "never",
-  rewardEnabled: boolean,
-): "intro" | "autoStart" | "wait" | "never" {
-  if (decision !== "show") return decision;
-  return rewardEnabled ? "autoStart" : "intro";
+/**
+ * The stage once the welcome intro closes. Every way out of the intro counts:
+ * a player who skips it and starts from PLAY is still new, and still owed.
+ */
+export function stageAfterIntro(stage: FirstGameStage, rewardEnabled: boolean): FirstGameStage {
+  return rewardEnabled && stage === "none" ? "playing" : stage;
 }
 
 /**
@@ -61,7 +61,7 @@ export function firstGameHint(
 }
 
 /**
- * Should the name screen stay out of the way? While the instant first game is
+ * Should the name screen stay out of the way? While the welcome gift is
  * on offer or under way, the name is asked after the reward, not before the
  * game. Returns true while it must wait.
  */

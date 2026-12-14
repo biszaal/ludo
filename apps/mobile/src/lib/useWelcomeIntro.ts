@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { onlinePlayedWhenUnreadable, welcomeIntro } from "./firstGame";
 import { getIdentity } from "./identityClient";
-import { introAction } from "./firstGameFlow";
+import { stageAfterIntro } from "./firstGameFlow";
 import { useConfig } from "../store/configStore";
 import { ensureSignedIn, getOnlineGamesPlayed } from "../net/api";
 import { useLaunch } from "../store/launchStore";
@@ -23,10 +23,10 @@ import { useStats, useStatsLoaded } from "../store/statsStore";
 /** Wait before the second and last attempt to read the account's record. */
 const RETRY_MS = 3_000;
 
-export function useWelcomeIntro(): { show: boolean; autoStart: boolean; done: () => void } {
+export function useWelcomeIntro(): { show: boolean; done: () => void } {
   const seen = useProfile((s) => s.introSeen);
-  // With the instant first game on, the name is asked after it, so the intro
-  // rule must not wait for the name screen (lib/firstGameFlow.ts).
+  // With the welcome gift on, the name is asked after the first game, so the
+  // intro rule must not wait for the name screen (lib/firstGameFlow.ts).
   const rewardEnabled = useConfig((s) => s.config.event.firstGameReward.enabled);
   const nameDone = useProfile((s) => s.namePromptSeen) || rewardEnabled;
   const launched = useLaunch((s) => s.launched);
@@ -92,14 +92,16 @@ export function useWelcomeIntro(): { show: boolean; autoStart: boolean; done: ()
     if (decision === "show" && launched) setOpen(true);
   }, [decision, seen, open, launched]);
 
-  const action = introAction(decision, rewardEnabled);
-  // Open means decided: the intro or the auto-started game, never both.
-  const autoStart = open && action === "autoStart";
-
+  // Every way out of the intro lands here, so this is where the gift goes on
+  // offer: the first game finished after it, of any kind, earns it.
   const done = useCallback(() => {
-    useProfile.getState().markIntroSeen();
+    const profile = useProfile.getState();
+    profile.markIntroSeen();
+    const enabled = useConfig.getState().config.event.firstGameReward.enabled;
+    const next = stageAfterIntro(profile.firstGameStage, enabled);
+    if (next !== profile.firstGameStage) profile.setFirstGameStage(next);
     setOpen(false);
   }, []);
 
-  return { show: open && !autoStart, autoStart, done };
+  return { show: open, done };
 }

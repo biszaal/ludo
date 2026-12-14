@@ -132,25 +132,22 @@ export function HomeScreen() {
   const playedBefore = playedAnyGame(statsLoaded ? totals : null);
   const intro = useWelcomeIntro();
 
-  // The instant first game (lib/firstGameFlow.ts). With the server switch on,
-  // the intro's own rule starts a game against the computer instead of opening
-  // the intro; Skip on the board comes back here with nothing played.
+  // The welcome gift (lib/firstGameFlow.ts). With the server switch on, closing
+  // the intro puts it on offer, and the first game finished after that, online
+  // or offline, earns it here on Home.
   const firstStage = useProfile((s) => s.firstGameStage);
   const atHome = useNav((s) => s.stack[s.stack.length - 1]?.name === "home");
   const [firstReward, setFirstReward] = useState<{ coins: number; gems: number } | null>(null);
   const claimingFirst = useRef(false);
-  useEffect(() => {
-    if (!intro.autoStart) return;
-    intro.done();
-    useProfile.getState().setFirstGameStage("playing");
-    newLocalGame({ players: 2, bots: 1, rules: {} });
-  }, [intro.autoStart, intro.done, newLocalGame]);
   const finishedGames = totals.ai.played + totals.pass.played + totals.online.played;
   useEffect(() => {
     if (!statsLoaded) return;
-    const next = stageOnHome(firstStage, finishedGames, !atHome);
+    // An online pick from the intro searches from Home before the lobby or
+    // board opens: that counts as in a game, or the name screen would cover
+    // the search.
+    const next = stageOnHome(firstStage, finishedGames, !atHome || connecting);
     if (next !== firstStage) useProfile.getState().setFirstGameStage(next);
-  }, [firstStage, finishedGames, atHome, statsLoaded]);
+  }, [firstStage, finishedGames, atHome, connecting, statsLoaded]);
   useEffect(() => {
     if (firstStage !== "reward" || !atHome || claimingFirst.current || firstReward) return;
     claimingFirst.current = true;

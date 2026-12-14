@@ -1,15 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { firstGameHint, introAction, nameWaitsForFirstGame, stageOnHome } from "../src/lib/firstGameFlow";
+import { firstGameHint, nameWaitsForFirstGame, stageAfterIntro, stageOnHome } from "../src/lib/firstGameFlow";
 
-describe("introAction", () => {
-  it("starts the game only when the switch is on", () => {
-    expect(introAction("show", true)).toBe("autoStart");
-    expect(introAction("show", false)).toBe("intro");
+describe("stageAfterIntro", () => {
+  it("puts the gift on offer however the intro is left, with the switch on", () => {
+    expect(stageAfterIntro("none", true)).toBe("playing");
   });
-  it("passes wait and never through, switch or not", () => {
-    for (const on of [true, false]) {
-      expect(introAction("wait", on)).toBe("wait");
-      expect(introAction("never", on)).toBe("never");
+  it("offers nothing with the switch off", () => {
+    expect(stageAfterIntro("none", false)).toBe("none");
+  });
+  it("never reopens a gift that is already under way or settled", () => {
+    for (const stage of ["playing", "owed", "reward", "done"] as const) {
+      expect(stageAfterIntro(stage, true)).toBe(stage);
     }
   });
 });

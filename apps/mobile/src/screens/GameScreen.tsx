@@ -11,7 +11,6 @@
 import { useState } from "react";
 import { Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Button } from "../components/Button";
 import { CoinGlyph } from "../components/CoinsPill";
 import { GemGlyph } from "../components/GemGlyph";
 import { GameView, type GameChat } from "../components/GameView";
@@ -91,16 +90,8 @@ export function GameScreen() {
     return displayName;
   };
 
-  // The instant first game (lib/firstGameFlow.ts): Skip is on the board the
-  // whole game and goes straight to the lobby. Skip is the one way to give up
-  // the welcome gift, so it retires the stage itself; any other way out
-  // (the menu, the app closing) leaves the gift owed to the next finished game.
-  const showSkip = firstStage === "playing" && state.status === "active";
-  const skipFirstGame = () => {
-    useProfile.getState().setFirstGameStage("done");
-    leaveGame();
-  };
-  // What finishing pays, said on the board while it is still on offer.
+  // The welcome gift (lib/firstGameFlow.ts): what finishing pays, said on the
+  // board while it is still on offer. Leaving early keeps it owed.
   const hint = firstGameHint(firstStage, firstReward, state.status === "active");
 
   return (
@@ -125,35 +116,32 @@ export function GameScreen() {
       viewColor={humanColor}
       chat={chat}
     />
-    {(showSkip || hint) && (
+    {hint && (
       <SafeAreaView pointerEvents="box-none" style={{ position: "absolute", top: 0, left: 0, right: 0, alignItems: "center" }}>
-        {showSkip && <Button label={t("intro.skip")} onPress={skipFirstGame} variant="ghost" compact />}
-        {hint && (
-          <View
-            pointerEvents="none"
-            accessible
-            accessibilityLabel={`${t("firstGame.finishHint")}: ${hint.coins > 0 ? `${hint.coins} ${t("firstGame.coinsA11y")}` : ""} ${hint.gems > 0 ? `${hint.gems} ${t("firstGame.gemsA11y")}` : ""}`.trim()}
-            style={{ marginTop: space.xs, maxWidth: "58%", alignItems: "center", gap: 2 }}
-          >
-            <Text style={{ fontFamily: font.medium, fontSize: 13, color: palette.mutedSteel, textAlign: "center" }}>
-              {t("firstGame.finishHint")}
-            </Text>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-              {hint.coins > 0 && (
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-                  <CoinGlyph size={14} />
-                  <Text style={{ fontFamily: font.display, fontSize: 14, color: palette.porcelain }}>{hint.coins}</Text>
-                </View>
-              )}
-              {hint.gems > 0 && (
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-                  <GemGlyph size={14} />
-                  <Text style={{ fontFamily: font.display, fontSize: 14, color: palette.porcelain }}>{hint.gems}</Text>
-                </View>
-              )}
-            </View>
+        <View
+          pointerEvents="none"
+          accessible
+          accessibilityLabel={`${t("firstGame.finishHint")}: ${hint.coins > 0 ? `${hint.coins} ${t("firstGame.coinsA11y")}` : ""} ${hint.gems > 0 ? `${hint.gems} ${t("firstGame.gemsA11y")}` : ""}`.trim()}
+          style={{ marginTop: space.xs, maxWidth: "58%", alignItems: "center", gap: 2 }}
+        >
+          <Text style={{ fontFamily: font.medium, fontSize: 13, color: palette.mutedSteel, textAlign: "center" }}>
+            {t("firstGame.finishHint")}
+          </Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+            {hint.coins > 0 && (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                <CoinGlyph size={14} />
+                <Text style={{ fontFamily: font.display, fontSize: 14, color: palette.porcelain }}>{hint.coins}</Text>
+              </View>
+            )}
+            {hint.gems > 0 && (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                <GemGlyph size={14} />
+                <Text style={{ fontFamily: font.display, fontSize: 14, color: palette.porcelain }}>{hint.gems}</Text>
+              </View>
+            )}
           </View>
-        )}
+        </View>
       </SafeAreaView>
     )}
     </View>

@@ -82,8 +82,8 @@ export interface AppConfig {
    *  not offer what an older function would silently deal as classic. */
   modes: { blitzOnline: boolean };
   /** Server-switched events. `firstGameReward` (0094) is off until the owner
-   *  turns it on: it also gates the instant first game, so with it off a new
-   *  player sees the welcome intro exactly as before. */
+   *  turns it on. It only adds the welcome gift for a first finished game; a
+   *  new player sees the welcome intro either way. */
   event: { firstGameReward: { enabled: boolean; coins: number; gems: number } };
   /**
    * Store-version floor, read from the same `config` document. Both empty
