@@ -53,7 +53,7 @@ export function useNamePrompt(): boolean {
     };
   }, [promptSeen]);
 
-  // With the instant first game on, the name is asked after the game and its
+  // With the welcome gift on, the name is asked after the first game and its
   // reward, not before it (lib/firstGameFlow.ts).
   const rewardEnabled = useConfig((s) => s.config.event.firstGameReward.enabled);
   const introSeen = useProfile((s) => s.introSeen);
