@@ -614,4 +614,7 @@ export const bn: Strings = {
   "firstGame.rewardTitle": "দারুণ খেলা!",
   "firstGame.rewardBody": "প্রথম খেলা শেষ করার জন্য স্বাগত উপহার।",
   "firstGame.coinsNote": "কয়েনের কোনো নগদ মূল্য নেই এবং তা নগদে রূপান্তর করা যায় না।",
+  "firstGame.finishHint": "এই গেমটি শেষ করুন আর পেয়ে যান স্বাগত উপহার",
+  "firstGame.coinsA11y": "কয়েন",
+  "firstGame.gemsA11y": "জেম",
 };

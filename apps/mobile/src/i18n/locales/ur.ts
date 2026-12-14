@@ -618,4 +618,7 @@ export const ur: Strings = {
   "firstGame.rewardTitle": "شاندار کھیل!",
   "firstGame.rewardBody": "پہلا کھیل مکمل کرنے پر خوش آمدیدی تحفہ۔",
   "firstGame.coinsNote": "سکوں کی کوئی نقد قیمت نہیں اور انہیں نقد میں تبدیل نہیں کیا جا سکتا۔",
+  "firstGame.finishHint": "یہ گیم مکمل کریں اور اپنا خوش آمدید تحفہ پائیں",
+  "firstGame.coinsA11y": "سکے",
+  "firstGame.gemsA11y": "جیمز",
 };
