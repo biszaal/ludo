@@ -69,6 +69,7 @@ import { opFirstGameReward } from "./firstGameReward.ts";
 import { opSpinClaim, opSpinState } from "./spin.ts";
 import { opBlockedList, opChat, opReportPlayer } from "./chat.ts";
 import { opPushDisable, opPushRegister } from "./push.ts";
+import { opOfflinePlay } from "./offlinePlay.ts";
 
 /**
  * The caller's idempotency key for one turn action, if their build sends one.
@@ -256,6 +257,14 @@ Deno.serve(async (req: Request) => {
         );
       case "pushDisable":
         return await opPushDisable(admin, userId, String(body.token ?? ""));
+      case "offlinePlay":
+        return await opOfflinePlay(admin, userId, {
+          reportId: body.reportId,
+          day: body.day,
+          platform: body.platform,
+          rows: body.rows,
+          appVersion,
+        });
       case "deleteAccount":
         return await opDeleteAccount(admin, userId);
       default:

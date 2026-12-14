@@ -797,6 +797,18 @@ export async function sendFeedback(
   });
 }
 
+/** One finished day of offline-game counts (migration 0096). No user data in
+ *  the payload; the session is only what the call is authorised with. */
+export async function reportOfflinePlay(report: {
+  reportId: string;
+  day: string;
+  platform: "ios" | "android";
+  rows: ReadonlyArray<{ kind: string; variant: string; players: number; started: number; finished: number }>;
+}): Promise<void> {
+  await ensureSignedIn();
+  await callGame<{ ok: true }>("offlinePlay", { ...report });
+}
+
 export async function deleteAccount(): Promise<void> {
   await ensureSignedIn();
   await callGame<{ ok: boolean }>("deleteAccount");
