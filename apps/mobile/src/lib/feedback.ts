@@ -25,6 +25,7 @@ import { resolveEmoji } from "./emoji";
 import { playSound } from "./sound";
 import * as haptics from "./haptics";
 import { colorLabel } from "../i18n";
+import { claimFirstGame } from "./firstGameClaimLive";
 
 
 // Only the four STARRED cells chime. The four start cells are also in the
@@ -161,17 +162,30 @@ function recordOnline(state: GameState, myPlayerId: string | null): void {
 
 /** Subscribe to the game stores. Call once from App.tsx; returns an unsubscribe. */
 export function initFeedback(): () => void {
+  // The welcome gift is claimed here, on the results screen, the moment the
+  // game is recorded: a new player who closes the app there never reaches
+  // Home, where it used to be claimed (lib/firstGameFlow.ts). No claim is due
+  // for anyone else, so this sends nothing for them.
   const unLocal = useGameStore.subscribe((s, prevS) => {
     diffAndFire(prevS.state, s.state, null);
-    if (justFinished(prevS.state, s.state)) recordLocal(s.state, s.botIds);
+    if (justFinished(prevS.state, s.state)) {
+      recordLocal(s.state, s.botIds);
+      void claimFirstGame();
+    }
   });
   const unFrenzy = useFrenzyStore.subscribe((s, prevS) => {
     diffAndFire(prevS.state, s.state, s.me);
-    if (justFinished(prevS.state, s.state)) recordLocal(s.state, s.botIds);
+    if (justFinished(prevS.state, s.state)) {
+      recordLocal(s.state, s.botIds);
+      void claimFirstGame();
+    }
   });
   const unOnline = useOnlineStore.subscribe((s, prevS) => {
     diffAndFire(prevS.state, s.state, s.myPlayerId);
-    if (justFinished(prevS.state, s.state)) recordOnline(s.state, s.myPlayerId);
+    if (justFinished(prevS.state, s.state)) {
+      recordOnline(s.state, s.myPlayerId);
+      void claimFirstGame();
+    }
     // Chatter: reactions play their own voice (laugh, cry, …) for everyone —
     // sender included, matching local play, where hearing your own emoji IS
     // the feedback. Texts chime on the receiving side only.
