@@ -129,16 +129,20 @@ Deno.test("a table with no bots never speaks", () => {
 });
 
 Deno.test("the per-game cap holds even when every roll says yes", () => {
-  // quiet caps at 2, average at 4, talkative at 7.
-  assertEquals(shouldSpeak("quiet", "botCaptured", 2, null, 0, always), false);
-  assertEquals(shouldSpeak("average", "botCaptured", 4, null, 0, always), false);
-  assertEquals(shouldSpeak("talkative", "botCaptured", 7, null, 0, always), false);
-  assertEquals(shouldSpeak("talkative", "botCaptured", 6, null, 0, always), true);
+  // quiet caps at 3, average at 6, talkative at 9.
+  assertEquals(shouldSpeak("quiet", "botCaptured", 3, null, 0, always), false);
+  assertEquals(shouldSpeak("quiet", "botCaptured", 2, null, 0, always), true);
+  assertEquals(shouldSpeak("average", "botCaptured", 6, null, 0, always), false);
+  assertEquals(shouldSpeak("average", "botCaptured", 5, null, 0, always), true);
+  assertEquals(shouldSpeak("talkative", "botCaptured", 9, null, 0, always), false);
+  assertEquals(shouldSpeak("talkative", "botCaptured", 8, null, 0, always), true);
 });
 
 Deno.test("the cooldown holds even when every roll says yes", () => {
   const now = 1_000_000;
+  assertEquals(CHAT_COOLDOWN_MS, 15_000);
   assertEquals(shouldSpeak("talkative", "botCaptured", 0, now - 1_000, now, always), false);
+  assertEquals(shouldSpeak("talkative", "botCaptured", 0, now - (CHAT_COOLDOWN_MS - 1), now, always), false);
   assertEquals(shouldSpeak("talkative", "botCaptured", 0, now - CHAT_COOLDOWN_MS, now, always), true);
 });
 
@@ -164,13 +168,19 @@ Deno.test("quiet bots are measurably quieter than talkative ones", () => {
   const quiet = rate("quiet");
   assert(talkative > average, `${talkative} should exceed ${average}`);
   assert(average > quiet, `${average} should exceed ${quiet}`);
-  // The subtle dial: even the chattiest seat stays under half the events.
-  assert(talkative < 0.5, `talkative ${talkative} should stay under half`);
+  // The subtle dial: even the chattiest seat answers about half of the most
+  // dramatic moments at most, and the middle of the pool about a quarter.
+  assert(talkative < 0.55, `talkative ${talkative} should stay near half`);
+  assert(average < 0.3, `average ${average} should stay near a quarter`);
 });
 
 Deno.test("a common moment is weighted below a dramatic one", () => {
   assert(VOICES.botSix.weight < VOICES.botCaptured.weight);
   assert(VOICES.humansClash.weight < VOICES.botCaptures.weight);
+  // The opener and the sign-off are likely, but still below a capture.
+  assertEquals(VOICES.gameStart.weight, 0.8);
+  assertEquals(VOICES.gameOver.weight, 0.9);
+  assert(VOICES.gameStart.weight < VOICES.botCaptured.weight);
 });
 
 Deno.test("personality is stable for an identity and spread across the pool", () => {
