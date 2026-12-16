@@ -65,8 +65,7 @@ import { shouldAutoShow, useDailyBonus } from "../store/dailyBonusStore";
 import { useStats, useStatsLoaded } from "../store/statsStore";
 import { introEntry, playedAnyGame } from "../lib/firstGame";
 import { stageOnHome } from "../lib/firstGameFlow";
-import { currentDeviceId } from "../lib/installReport";
-import { claimFirstGameReward } from "../net/api";
+import { claimFirstGame } from "../lib/firstGameClaimLive";
 import { FirstGameRewardSheet } from "../components/FirstGameRewardSheet";
 import { useWelcomeIntro } from "../lib/useWelcomeIntro";
 import { WelcomeIntro, type IntroChoice } from "../components/WelcomeIntro";
@@ -134,8 +133,10 @@ export function HomeScreen() {
 
   // The welcome gift (lib/firstGameFlow.ts). With the server switch on, closing
   // the intro puts it on offer, and the first game finished after that, online
-  // or offline, earns it here on Home.
+  // or offline, earns it. The claim goes when that game finishes; Home shows
+  // what was paid.
   const firstStage = useProfile((s) => s.firstGameStage);
+  const firstPayout = useProfile((s) => s.firstGamePayout);
   const atHome = useNav((s) => s.stack[s.stack.length - 1]?.name === "home");
   const [firstReward, setFirstReward] = useState<{ coins: number; gems: number } | null>(null);
   const claimingFirst = useRef(false);
@@ -149,25 +150,25 @@ export function HomeScreen() {
     if (next !== firstStage) useProfile.getState().setFirstGameStage(next);
   }, [firstStage, finishedGames, atHome, connecting, statsLoaded]);
   useEffect(() => {
-    if (firstStage !== "reward" || !atHome || claimingFirst.current || firstReward) return;
+    if (firstStage !== "reward" || !atHome || firstReward) return;
+    if (firstPayout) {
+      setFirstReward(firstPayout);
+      return;
+    }
+    // No answer kept: the call at the game's end failed, or that game finished
+    // before this build. Claim from here; a payment lands in firstPayout and
+    // brings this effect back to show it.
+    if (claimingFirst.current) return;
     claimingFirst.current = true;
-    void (async () => {
-      try {
-        const deviceId = await currentDeviceId();
-        const res = deviceId ? await claimFirstGameReward(deviceId) : null;
-        if (res?.granted) {
-          void useWallet.getState().refresh();
-          setFirstReward({ coins: res.coins, gems: res.gems });
-          return;
-        }
-      } catch {
-        // Offline or refused: no reward screen, and the name step carries on.
-      }
-      useProfile.getState().setFirstGameStage("done");
-    })().finally(() => {
-      claimingFirst.current = false;
-    });
-  }, [firstStage, atHome, firstReward]);
+    void claimFirstGame()
+      .then((outcome) => {
+        // Offline here too: no reward screen, and the name step carries on.
+        if (outcome === "failed") useProfile.getState().setFirstGameStage("done");
+      })
+      .finally(() => {
+        claimingFirst.current = false;
+      });
+  }, [firstStage, atHome, firstReward, firstPayout]);
   const nameSeen = useProfile((s) => s.namePromptSeen);
   useEffect(() => {
     // After the name step (or its skip), offer to keep the progress: the
@@ -503,7 +504,7 @@ export function HomeScreen() {
           gems={firstReward.gems}
           onClose={() => {
             setFirstReward(null);
-            useProfile.getState().setFirstGameStage("done");
+            useProfile.setState({ firstGameStage: "done", firstGamePayout: null });
           }}
         />
       )}

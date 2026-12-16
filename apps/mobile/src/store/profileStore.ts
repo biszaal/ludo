@@ -13,7 +13,7 @@ import { cleanDisplayName, MAX_DISPLAY_NAME_LENGTH } from "../lib/displayName";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { kvStorage } from "../lib/storage";
-import type { FirstGameStage } from "../lib/firstGameFlow";
+import type { FirstGamePayout, FirstGameStage } from "../lib/firstGameFlow";
 
 export const MAX_NAME_LENGTH = MAX_DISPLAY_NAME_LENGTH;
 
@@ -75,6 +75,13 @@ interface ProfileState {
    */
   firstGameStage: FirstGameStage;
   setFirstGameStage: (stage: FirstGameStage) => void;
+  /**
+   * What the welcome gift paid, kept from the moment the claim is answered
+   * (when the first game finishes) until Home shows it. Null when nothing is
+   * waiting to be shown. Not migrated: a stored profile without it reads null,
+   * and Home then claims an owed reward itself, as before.
+   */
+  firstGamePayout: FirstGamePayout | null;
   setName: (name: string) => void;
   markNamePromptSeen: () => void;
   markIntroSeen: () => void;
@@ -101,6 +108,7 @@ export const useProfile = create<ProfileState>()(
       firstSpinShown: false,
       firstGameStage: "none",
       setFirstGameStage: (stage) => set({ firstGameStage: stage }),
+      firstGamePayout: null,
       avatarId: "orbit-moss",
       diceSkinId: "classic",
       setName: (name) => {

@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { firstGameHint, nameWaitsForFirstGame, stageAfterIntro, stageOnHome } from "../src/lib/firstGameFlow";
+import {
+  afterClaim,
+  claimDue,
+  firstGameHint,
+  nameWaitsForFirstGame,
+  stageAfterIntro,
+  stageOnHome,
+} from "../src/lib/firstGameFlow";
 
 describe("stageAfterIntro", () => {
   it("puts the gift on offer however the intro is left, with the switch on", () => {
@@ -68,5 +75,38 @@ describe("firstGameHint", () => {
   it("hides when the switch is off or nothing would be paid", () => {
     expect(firstGameHint("playing", { ...on, enabled: false }, true)).toBeNull();
     expect(firstGameHint("playing", { enabled: true, coins: 0, gems: 0 }, true)).toBeNull();
+  });
+});
+
+describe("claimDue", () => {
+  it("claims the moment a game is finished while the gift is on offer", () => {
+    // The results screen, not Home: a new player who closes the app there
+    // must still be paid (16 Dec: the only new account did exactly that).
+    expect(claimDue("playing", 1, false)).toBe(true);
+    expect(claimDue("owed", 1, false)).toBe(true);
+  });
+  it("waits while nothing has been finished", () => {
+    expect(claimDue("playing", 0, false)).toBe(false);
+    expect(claimDue("owed", 0, false)).toBe(false);
+  });
+  it("claims an owed reward only while its answer is not on the phone yet", () => {
+    expect(claimDue("reward", 1, false)).toBe(true);
+    expect(claimDue("reward", 1, true)).toBe(false);
+  });
+  it("never claims before the offer or after it is settled", () => {
+    for (const s of ["none", "done"] as const) expect(claimDue(s, 3, false)).toBe(false);
+  });
+});
+
+describe("afterClaim", () => {
+  it("keeps what was paid for the reward screen on Home", () => {
+    expect(afterClaim({ granted: true, coins: 200, gems: 1 })).toEqual({
+      stage: "reward",
+      payout: { coins: 200, gems: 1 },
+    });
+  });
+  it("settles a refusal, or a phone with no ID, for good", () => {
+    expect(afterClaim({ granted: false, coins: 0, gems: 0 })).toEqual({ stage: "done", payout: null });
+    expect(afterClaim(null)).toEqual({ stage: "done", payout: null });
   });
 });

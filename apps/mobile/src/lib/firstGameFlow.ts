@@ -18,6 +18,13 @@
  *   reward   -> a game has been finished; the reward and name steps are owed
  *   done     -> settled for good; never again.
  *
+ * The claim is sent the moment that game finishes (lib/feedback.ts through
+ * lib/firstGameClaim.ts), on the results screen, because a new player who
+ * closes the app there never sees Home. What was paid is kept on the phone
+ * (profileStore.firstGamePayout) and shown when Home is next reached. Home
+ * still claims a reward it finds owed with no answer kept (the call failed, or
+ * the game finished before this rule shipped).
+ *
  * The server still decides whether anything is paid (0094: account age, once
  * per account and phone), so an owed reward that comes too late just pays
  * nothing and the stage moves to done.
@@ -68,4 +75,31 @@ export function firstGameHint(
 export function nameWaitsForFirstGame(rewardEnabled: boolean, introSeen: boolean, stage: FirstGameStage): boolean {
   if (stage === "playing" || stage === "reward") return true;
   return rewardEnabled && !introSeen && stage === "none";
+}
+
+/**
+ * Should the claim be sent now? As soon as a game is finished while the gift
+ * is on offer, and for a reward Home found owed whose answer is not on the
+ * phone yet. Sending twice cannot pay twice (the server pays once per account
+ * and phone), but it would show a refusal over a payment.
+ */
+export function claimDue(stage: FirstGameStage, gamesPlayed: number, answerKept: boolean): boolean {
+  if (stage === "playing" || stage === "owed") return gamesPlayed > 0;
+  return stage === "reward" && !answerKept;
+}
+
+export interface FirstGamePayout {
+  coins: number;
+  gems: number;
+}
+
+/**
+ * Where the server's answer leaves the phone: a payment keeps its amounts for
+ * the reward screen; a refusal (or a phone with no ID to send) settles it.
+ */
+export function afterClaim(
+  res: { granted: boolean; coins: number; gems: number } | null,
+): { stage: FirstGameStage; payout: FirstGamePayout | null } {
+  if (res?.granted) return { stage: "reward", payout: { coins: res.coins, gems: res.gems } };
+  return { stage: "done", payout: null };
 }
