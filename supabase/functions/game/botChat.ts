@@ -84,9 +84,9 @@ interface EventVoice {
 }
 
 export const VOICES: Record<BotEvent, EventVoice> = {
-  // Openers are charming once and grating four times over, so a table of three
-  // bots still usually opens quiet.
-  gameStart: { text: ["Good luck!"], emoji: ["thumbs"], weight: 0.5 },
+  // A "Good luck!" is what people at a real table say. Only one seat speaks
+  // per moment, so even a table of three bots opens with one hello at most.
+  gameStart: { text: ["Good luck!"], emoji: ["thumbs"], weight: 0.8 },
   // Taunting your own capture, the way a person does.
   botCaptures: { text: ["Sorry!", "Lucky!"], emoji: ["tease", "laugh"], weight: 1 },
   botCaptured: { text: ["Ouch!", "Nooo", "So close!"], emoji: ["cry", "shock", "angry"], weight: 1 },
@@ -97,18 +97,18 @@ export const VOICES: Record<BotEvent, EventVoice> = {
   botSix: { text: ["My turn!"], emoji: ["thumbs"], weight: 0.2 },
   botBusted: { text: ["Nooo", "Ouch!"], emoji: ["cry", "angry"], weight: 0.8 },
   humanStalled: { text: ["Hurry up!"], emoji: ["tease"], weight: 0.7 },
-  gameOver: { text: ["GG", "Well played", "One more?"], emoji: ["gg", "cheer"], weight: 0.6 },
+  gameOver: { text: ["GG", "Well played", "One more?"], emoji: ["gg", "cheer"], weight: 0.9 },
 };
 
 /** Base speak-rate and per-game budget for each personality. */
 const DIAL: Record<Personality, { rate: number; cap: number }> = {
-  talkative: { rate: 0.35, cap: 7 },
-  average: { rate: 0.15, cap: 4 },
-  quiet: { rate: 0.04, cap: 2 },
+  talkative: { rate: 0.5, cap: 9 },
+  average: { rate: 0.25, cap: 6 },
+  quiet: { rate: 0.08, cap: 3 },
 };
 
 /** No bot speaks twice inside this window, however eventful the game gets. */
-export const CHAT_COOLDOWN_MS = 25_000;
+export const CHAT_COOLDOWN_MS = 15_000;
 
 /**
  * Which personality an identity has.
