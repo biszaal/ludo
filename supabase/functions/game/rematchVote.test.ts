@@ -167,6 +167,8 @@ function fake(state: GameState, opts: { votes?: PlayerRow[]; hasBots?: boolean }
 
   self.admin = {
     rpc: (name: string) => {
+      // The weekend-event payout runs after settlement (0098); it is no settlement.
+      if (name === "event_friends_weekend_settle") return Promise.resolve({ data: 0, error: null });
       assertEquals(name, "settle_finished_game");
       self.settlements++;
       return Promise.resolve({ data: !self.settlementError, error: self.settlementError ? { message: self.settlementError } : null });

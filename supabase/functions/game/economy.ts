@@ -107,7 +107,12 @@ export async function opWalletGet(admin: SupabaseClient, userId: string): Promis
 
 /** Everything the wallet UI needs in one round trip. */
 export async function opWalletState(admin: SupabaseClient, userId: string): Promise<Response> {
-  const [w, doubleDaily] = await Promise.all([readWallet(admin, userId), doubleDailyStatus(admin, userId)]);
+  const [w, doubleDaily, weekendStreak, friendsWeekend] = await Promise.all([
+    readWallet(admin, userId),
+    doubleDailyStatus(admin, userId),
+    eventStatus(admin, "event_weekend_streak_status", userId),
+    eventStatus(admin, "event_friends_weekend_status", userId),
+  ]);
   return json({
     balance: w.balance,
     purchasedBalance: w.purchased_balance,
@@ -118,6 +123,9 @@ export async function opWalletState(admin: SupabaseClient, userId: string): Prom
     // Double Daily Bonus weekend (0091). Absent when the read fails, which the
     // app treats as "no event": a banner must never promise 2x the server won't pay.
     ...(doubleDaily ? { doubleDaily } : {}),
+    // The weekend events (0098), the same way: absent means no event.
+    ...(weekendStreak ? { weekendStreak } : {}),
+    ...(friendsWeekend ? { friendsWeekend } : {}),
   });
 }
 
@@ -125,6 +133,15 @@ export async function opWalletState(admin: SupabaseClient, userId: string): Prom
 async function doubleDailyStatus(admin: SupabaseClient, userId: string): Promise<Json | null> {
   const { data, error } = await admin.rpc("event_double_daily_status", { p_user: userId });
   return error || !data || typeof data !== "object" ? null : (data as Json);
+}
+
+/** A weekend event's status for this player (0098), sent only while its window
+ *  is open. Null when the read fails or the function is missing (a function
+ *  deployed ahead of its migration), which the app reads as "no event". */
+async function eventStatus(admin: SupabaseClient, fn: string, userId: string): Promise<Json | null> {
+  const { data, error } = await admin.rpc(fn, { p_user: userId });
+  if (error || !data || typeof data !== "object") return null;
+  return (data as Json).inWindow === true ? (data as Json) : null;
 }
 
 // --- Gems --------------------------------------------------------------------
@@ -295,13 +312,22 @@ export async function opDailyBonus(admin: SupabaseClient, userId: string): Promi
   const extra = await admin.rpc("event_double_daily_grant", { p_user: userId, p_base: row.claimed });
   if (!extra.error && typeof extra.data === "number" && extra.data > 0) doubled = extra.data;
 
+  // Weekend streak (0098): pays once, on the claim that completes every day of
+  // the window. Same contract: a failure costs the bonus, never the claim.
+  let weekendBonus = 0;
+  if (row.claimed > 0) {
+    const streakBonus = await admin.rpc("event_weekend_streak_grant", { p_user: userId });
+    if (!streakBonus.error && typeof streakBonus.data === "number" && streakBonus.data > 0) weekendBonus = streakBonus.data;
+  }
+
   return json({
-    balance: row.balance + doubled,
+    balance: row.balance + doubled + weekendBonus,
     gems,
     streakDay: streak,
     claimed: row.claimed,
     gemsClaimed,
     doubled,
+    weekendBonus,
     bonusClaimable: false,
   });
 }

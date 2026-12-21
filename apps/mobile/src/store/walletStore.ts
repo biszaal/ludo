@@ -57,6 +57,9 @@ interface WalletStore {
   pityAvailable: boolean;
   /** Double Daily Bonus weekend (0091), from the last wallet read; null = no event. */
   doubleDaily: api.DoubleDailyStatus | null;
+  /** The weekend events (0098), from the last wallet read; null = no event. */
+  weekendStreak: api.WeekendStreakStatus | null;
+  friendsWeekend: api.FriendsWeekendStatus | null;
   refreshing: boolean;
   refresh: () => Promise<void>;
   reset: () => void;
@@ -91,6 +94,8 @@ export const useWallet = create<WalletStore>((set, get) => ({
   bonusClaimable: false,
   pityAvailable: false,
   doubleDaily: null,
+  weekendStreak: null,
+  friendsWeekend: null,
   refreshing: false,
   gemPurchaseStatus: "idle",
 
@@ -99,7 +104,7 @@ export const useWallet = create<WalletStore>((set, get) => ({
     writeGen++;
     inFlight = null;
     set({ balance: null, gems: null, purchasedBalance: 0, streakDay: 0,
-      bonusClaimable: false, pityAvailable: false, doubleDaily: null, refreshing: false, gemPurchaseStatus: "idle" });
+      bonusClaimable: false, pityAvailable: false, doubleDaily: null, weekendStreak: null, friendsWeekend: null, refreshing: false, gemPurchaseStatus: "idle" });
   },
 
   reconcilePurchases: async () => {
@@ -144,6 +149,8 @@ export const useWallet = create<WalletStore>((set, get) => ({
           bonusClaimable: s.bonusClaimable,
           pityAvailable: s.pityAvailable,
           doubleDaily: s.doubleDaily ?? null,
+          weekendStreak: s.weekendStreak ?? null,
+          friendsWeekend: s.friendsWeekend ?? null,
         });
       } catch {
         // Offline or signed out — keep whatever we last knew; cosmetic only.
@@ -177,9 +184,12 @@ export const useWallet = create<WalletStore>((set, get) => ({
       bonusClaimable: false,
       // A doubled claim flips the weekend banner to "you got 2x today" at once.
       ...((res.doubled ?? 0) > 0 && get().doubleDaily ? { doubleDaily: { ...get().doubleDaily!, doubledToday: true } } : null),
+      // A paid streak bonus flips the weekend banner to "done" at once.
+      ...((res.weekendBonus ?? 0) > 0 && get().weekendStreak ? { weekendStreak: { ...get().weekendStreak!, paid: true } } : null),
     });
-    // The doubled half is coins the player just got too: the sheet's "+X" counts it.
-    return res.claimed + (res.doubled ?? 0);
+    // The doubled half and a streak bonus are coins the player just got too:
+    // the sheet's "+X" counts them.
+    return res.claimed + (res.doubled ?? 0) + (res.weekendBonus ?? 0);
   },
 
   claimPity: async () => {

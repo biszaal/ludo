@@ -1,26 +1,36 @@
 /**
- * The Double Daily Bonus weekend's line on Home (0091). Which line comes from
- * lib/economy eventBanner, off the server's own read of the event (window,
- * budget, today's claim), never the phone's clock. It sits in a strip the Home
+ * The event line on Home: the Double Daily Bonus weekend's (0091) or the
+ * weekend events' (0098). Which line comes from lib/economy eventBanner and
+ * weekendEventBanner, off the server's own read of each event (window, budget,
+ * this player's claims), never the phone's clock. It sits in a strip the Home
  * budget reserves (HOME_EVENT_STRIP), so nothing else is pushed off screen.
  */
 
 import { Pressable, Text } from "react-native";
 import type { EventBanner as Kind } from "../lib/economy";
 import { font, palette, radius, space } from "../theme";
-import { useT } from "../i18n";
+import { useT, type StringKey } from "../i18n";
 
 const GOLD = "#F5C542";
-const KEY: Record<Kind, string> = {
+const KEY: Record<Kind, StringKey> = {
   claim: "event.doubleClaim",
   tomorrow: "event.doubleTomorrow",
   thanks: "event.doubleThanks",
   spin: "event.doubleSpin",
+  streakClaim: "event.streakClaim",
+  streakFinish: "event.streakFinish",
+  streakTomorrow: "event.streakTomorrow",
+  streakDone: "event.streakDone",
+  friendsPlay: "event.friendsPlay",
+  friendsTomorrow: "event.friendsTomorrow",
 };
 
-export function EventBanner({ kind, height, onPress }: { kind: Kind; height: number; onPress: () => void }) {
+/** The lines that ask for a tap now, drawn in gold. */
+const ACTION: ReadonlySet<Kind> = new Set<Kind>(["claim", "streakClaim", "streakFinish", "friendsPlay"]);
+
+export function EventBanner({ kind, height, coins = 0, onPress }: { kind: Kind; height: number; coins?: number; onPress: () => void }) {
   const t = useT();
-  const text = t(KEY[kind] as "event.doubleClaim");
+  const text = t(KEY[kind], { coins });
   return (
     <Pressable
       accessibilityRole="button"
@@ -41,7 +51,7 @@ export function EventBanner({ kind, height, onPress }: { kind: Kind; height: num
         numberOfLines={2}
         adjustsFontSizeToFit
         minimumFontScale={0.8}
-        style={{ fontFamily: font.semibold, fontSize: 13, lineHeight: 17, color: kind === "claim" ? GOLD : palette.porcelain, textAlign: "center" }}
+        style={{ fontFamily: font.semibold, fontSize: 13, lineHeight: 17, color: ACTION.has(kind) ? GOLD : palette.porcelain, textAlign: "center" }}
       >
         {text}
       </Text>

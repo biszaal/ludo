@@ -4,7 +4,7 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { canAfford, dailyBonusLadder, nextDailyBonus, payoutSplit, potFor, utcDay, tomorrowsBonus, eventBanner } from "../src/lib/economy";
+import { canAfford, dailyBonusLadder, nextDailyBonus, payoutSplit, potFor, utcDay, tomorrowsBonus, eventBanner, weekendEventBanner } from "../src/lib/economy";
 
 const economy = { dailyBonusBase: 50, streakStep: 25, streakMaxDay: 7 };
 const ladderEconomy = { ...economy, gemDay: 7, gemAmount: 5 };
@@ -194,5 +194,45 @@ describe("eventBanner (Double Daily Bonus weekend)", () => {
   it("once the budget is spent, points at the spin instead of promising 2x", () => {
     expect(eventBanner(ev({ active: false }), true)).toBe("spin");
     expect(eventBanner(ev(), false)).toBe("spin");
+  });
+});
+
+describe("weekendEventBanner (weekend streak + Friends Weekend, 0098)", () => {
+  const streak = (over: Partial<{ inWindow: boolean; active: boolean; paid: boolean; onTrack: boolean; lastDay: boolean }> = {}) => ({
+    inWindow: true, active: true, paid: false, onTrack: true, lastDay: false, ...over,
+  });
+  const friends = (over: Partial<{ inWindow: boolean; active: boolean; paidToday: boolean; lastDay: boolean }> = {}) => ({
+    inWindow: true, active: true, paidToday: false, lastDay: false, ...over,
+  });
+
+  it("shows nothing with no event read, or outside the window", () => {
+    expect(weekendEventBanner(null, null, true)).toBeNull();
+    expect(weekendEventBanner(streak({ inWindow: false }), friends({ inWindow: false }), true)).toBeNull();
+  });
+
+  it("a waiting chest that moves the streak along leads, and says when it finishes it", () => {
+    expect(weekendEventBanner(streak(), friends(), true)).toBe("streakClaim");
+    expect(weekendEventBanner(streak({ lastDay: true }), friends(), true)).toBe("streakFinish");
+  });
+
+  it("then a friend game not yet played today", () => {
+    expect(weekendEventBanner(streak(), friends(), false)).toBe("friendsPlay");
+    expect(weekendEventBanner(null, friends(), true)).toBe("friendsPlay");
+  });
+
+  it("off track (Saturday missed) never promises the streak", () => {
+    expect(weekendEventBanner(streak({ onTrack: false, lastDay: true }), null, true)).toBeNull();
+    expect(weekendEventBanner(streak({ onTrack: false, lastDay: true }), friends(), true)).toBe("friendsPlay");
+  });
+
+  it("after the day's actions: streak done, then tomorrow's reminders", () => {
+    expect(weekendEventBanner(streak({ paid: true, lastDay: true }), friends({ paidToday: true, lastDay: true }), false)).toBe("streakDone");
+    expect(weekendEventBanner(streak(), friends({ paidToday: true }), false)).toBe("streakTomorrow");
+    expect(weekendEventBanner(null, friends({ paidToday: true }), false)).toBe("friendsTomorrow");
+    expect(weekendEventBanner(null, friends({ paidToday: true, lastDay: true }), false)).toBeNull();
+  });
+
+  it("a spent budget promises nothing", () => {
+    expect(weekendEventBanner(streak({ active: false }), friends({ active: false }), true)).toBeNull();
   });
 });
