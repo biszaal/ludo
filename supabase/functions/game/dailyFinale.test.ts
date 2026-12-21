@@ -107,9 +107,13 @@ Deno.test("an old server that sends no prev_streak keeps the paying behaviour", 
 
 // Double Daily Bonus weekend (0091): the extra is the database's call, and the
 // claim's answer adds it to the balance and reports it.
-function stubWithEvent(extra: number | null) {
+function stubWithEvent(extra: number | null, streak: number | null = 0, calls: string[] = []) {
   const client = {
     rpc: (name: string) => {
+      calls.push(name);
+      if (name === "event_weekend_streak_grant") {
+        return streak === null ? Promise.resolve({ data: null, error: { message: "boom" } }) : Promise.resolve({ data: streak, error: null });
+      }
       if (name === "rate_limit_hit") return Promise.resolve({ data: true, error: null });
       if (name === "daily_bonus_claim") {
         return Promise.resolve({ data: [{ balance: 600, streak_day: 3, claimed: 100, already: false, prev_streak_day: 2 }], error: null });
@@ -145,5 +149,19 @@ Deno.test("no event, or a failed grant, leaves the claim exactly as before", asy
   for (const extra of [0, null]) {
     const r = (await (await opDailyBonus(stubWithEvent(extra), ME)).json()) as { balance: number; claimed: number; doubled: number };
     assertEquals([r.balance, r.claimed, r.doubled], [600, 100, 0]);
+  }
+});
+
+// Weekend streak (0098): the database pays it on the claim that completes the
+// window; the claim's answer adds it to the balance and reports it.
+Deno.test("a streak bonus adds to the balance, beside a doubled claim", async () => {
+  const r = (await (await opDailyBonus(stubWithEvent(100, 50), ME)).json()) as { balance: number; doubled: number; weekendBonus: number };
+  assertEquals([r.balance, r.doubled, r.weekendBonus], [750, 100, 50]);
+});
+
+Deno.test("no streak bonus, or a failed grant, leaves the claim exactly as before", async () => {
+  for (const streak of [0, null]) {
+    const r = (await (await opDailyBonus(stubWithEvent(0, streak), ME)).json()) as { balance: number; claimed: number; weekendBonus: number };
+    assertEquals([r.balance, r.claimed, r.weekendBonus], [600, 100, 0]);
   }
 });

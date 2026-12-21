@@ -51,6 +51,10 @@ export async function settleIfFinished(admin: SupabaseClient, gameId: string, ne
   // A finished game may be the one that qualifies a referred player (0082).
   // After the response, so it never slows the final move.
   afterResponse(settleReferrals(admin, next.players.map((p) => p.userId).filter((id): id is string => !!id)));
+  // Friends Weekend (0098): the database reads the finished game itself and
+  // decides who qualifies. Idempotent per player and day, so the tick's retry
+  // or a rematch settling this result again pays nothing more.
+  afterResponse(admin.rpc("event_friends_weekend_settle", { p_game: gameId }));
 }
 
 /**

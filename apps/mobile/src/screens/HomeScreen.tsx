@@ -59,7 +59,7 @@ import { useHomeSheet } from "../store/homeSheetStore";
 import { inviteRoomOnWhatsApp } from "../lib/invite";
 import { useSettings } from "../store/settingsStore";
 import { incomingRequests, onlineFriendCount } from "../lib/friendship";
-import { eventBanner, nextDailyBonus, utcDay } from "../lib/economy";
+import { eventBanner, nextDailyBonus, utcDay, weekendEventBanner } from "../lib/economy";
 import { EventBanner } from "../components/EventBanner";
 import { shouldAutoShow, useDailyBonus } from "../store/dailyBonusStore";
 import { useStats, useStatsLoaded } from "../store/statsStore";
@@ -230,9 +230,13 @@ export function HomeScreen() {
   // that sized itself would have to float, and the only place left to float
   // over is the dock.
   const guest = useGuestStrip();
-  // The Double Daily Bonus weekend banner (0091) is budgeted the same way.
+  // The event banner is budgeted the same way: the Double Daily Bonus weekend
+  // (0091) when it runs, otherwise the weekend events (0098).
   const doubleDaily = useWallet((st) => st.doubleDaily);
-  const eventKind = eventBanner(doubleDaily, bonusClaimable);
+  const weekendStreak = useWallet((st) => st.weekendStreak);
+  const friendsWeekend = useWallet((st) => st.friendsWeekend);
+  const eventKind = eventBanner(doubleDaily, bonusClaimable) ?? weekendEventBanner(weekendStreak, friendsWeekend, bonusClaimable);
+  const eventCoins = (eventKind?.startsWith("friends") ? friendsWeekend?.coins : weekendStreak?.coins) ?? 0;
   const eventH = eventKind ? s(HOME_EVENT_STRIP) : 0;
   const stripH = (guest.visible ? s(HOME_GUEST_STRIP) : 0) + eventH;
 
@@ -353,15 +357,21 @@ export function HomeScreen() {
         <ProfileChip />
       </View>
 
-      {/* Double Daily Bonus weekend (0091): only in the event's window. While
-          the 2x claim is waiting it opens the bonus calendar (the claim is the
-          point); after that, the spin. */}
+      {/* Event banner, only inside an event's window. A waiting claim (the
+          2x one, or the chest that moves the weekend streak along) opens the
+          bonus calendar; a friend game still to play opens a free room and
+          sends its link on WhatsApp; anything already won, the spin. */}
       {eventKind ? (
         <View style={{ paddingHorizontal: space.lg, paddingTop: metrics.gap }}>
           <EventBanner
             kind={eventKind}
             height={eventH - metrics.gap}
-            onPress={() => (eventKind === "claim" ? setBonusSheet(true) : setSpinSheet(true))}
+            coins={eventCoins}
+            onPress={() => {
+              if (eventKind === "claim" || eventKind === "streakClaim" || eventKind === "streakFinish") setBonusSheet(true);
+              else if (eventKind === "friendsPlay") useRoomInvite.getState().request();
+              else setSpinSheet(true);
+            }}
           />
         </View>
       ) : null}

@@ -137,8 +137,12 @@ export function utcDay(at: Date = new Date()): string {
   return at.toISOString().slice(0, 10);
 }
 
-/** Which line the Double Daily Bonus weekend banner shows (0091), or null. */
-export type EventBanner = "claim" | "tomorrow" | "thanks" | "spin";
+/** Which line the Home event banner shows, or null: the Double Daily Bonus
+ *  weekend's (0091) or one of the weekend events' (0098). */
+export type EventBanner =
+  | "claim" | "tomorrow" | "thanks" | "spin"
+  | "streakClaim" | "streakFinish" | "streakTomorrow" | "streakDone"
+  | "friendsPlay" | "friendsTomorrow";
 
 export function eventBanner(
   event: { inWindow: boolean; active: boolean; doubledToday: boolean; lastDay: boolean } | null,
@@ -150,4 +154,31 @@ export function eventBanner(
   if (bonusClaimable && event.active) return "claim";
   // Budget spent, or claimed today without the extra: point at the spin.
   return "spin";
+}
+
+/** The weekend events' status as the banner needs it (0098). */
+export interface WeekendStreakView { inWindow: boolean; active: boolean; paid: boolean; onTrack: boolean; lastDay: boolean }
+export interface FriendsWeekendView { inWindow: boolean; active: boolean; paidToday: boolean; lastDay: boolean }
+
+/**
+ * Which weekend-event line Home shows (0098), or null. One strip, so one line:
+ * whatever the player can act on now comes first. A chest that moves the
+ * streak along is one tap, so it leads; then a friend game not yet played
+ * today; then what is already won. Everything comes from the server's read of
+ * the events (window, budget, this player's claims), never the phone's clock.
+ */
+export function weekendEventBanner(
+  streak: WeekendStreakView | null,
+  friends: FriendsWeekendView | null,
+  bonusClaimable: boolean,
+): EventBanner | null {
+  const s = streak?.inWindow ? streak : null;
+  const f = friends?.inWindow ? friends : null;
+  if (s && s.active && !s.paid && s.onTrack && bonusClaimable) return s.lastDay ? "streakFinish" : "streakClaim";
+  if (f && f.active && !f.paidToday) return "friendsPlay";
+  if (s && s.paid) return "streakDone";
+  // Today's chest claimed on the first day: tomorrow's claim completes it.
+  if (s && s.active && s.onTrack && !s.lastDay && !bonusClaimable) return "streakTomorrow";
+  if (f && f.paidToday && !f.lastDay) return "friendsTomorrow";
+  return null;
 }

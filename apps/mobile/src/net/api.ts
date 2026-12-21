@@ -560,6 +560,38 @@ export interface WalletState {
   /** Double Daily Bonus weekend (0091). Absent on older servers or when the
    *  read failed: treat as no event. */
   doubleDaily?: DoubleDailyStatus;
+  /** Weekend streak (0098). Sent only while its window is open. */
+  weekendStreak?: WeekendStreakStatus;
+  /** Friends Weekend (0098). Sent only while its window is open. */
+  friendsWeekend?: FriendsWeekendStatus;
+}
+
+/** Weekend streak (0098): claim the daily bonus on every day of the window. */
+export interface WeekendStreakStatus {
+  inWindow: boolean;
+  /** The budget can still pay one more bonus. */
+  active: boolean;
+  /** This player has had the bonus. */
+  paid: boolean;
+  /** Claimed on every earlier day of the window (true on the first day). */
+  onTrack: boolean;
+  /** Today is the window's last day. */
+  lastDay: boolean;
+  /** The bonus, in coins. */
+  coins: number;
+}
+
+/** Friends Weekend (0098): a finished private game with a friend, once a day. */
+export interface FriendsWeekendStatus {
+  inWindow: boolean;
+  /** The budget and this player's cap can still pay today's bonus. */
+  active: boolean;
+  /** This player has had today's bonus. */
+  paidToday: boolean;
+  /** Today is the window's last day. */
+  lastDay: boolean;
+  /** The bonus per day, in coins. */
+  coins: number;
 }
 
 export interface DoubleDailyStatus {
@@ -591,6 +623,8 @@ export interface DailyBonusResult {
   gemsClaimed?: number;
   /** Extra coins from the Double Daily Bonus weekend (0091), already in `balance`. */
   doubled?: number;
+  /** The weekend streak bonus (0098), paid by this claim; already in `balance`. */
+  weekendBonus?: number;
 }
 
 export async function claimDailyBonus(): Promise<DailyBonusResult> {
