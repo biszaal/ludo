@@ -27,7 +27,6 @@ export function OnlineGameScreen() {
   const message = useOnlineStore((s) => s.message);
   const myPlayerId = useOnlineStore((s) => s.myPlayerId);
   const profiles = useOnlineStore((s) => s.profiles);
-  const isQuick = useOnlineStore((s) => s.isQuick);
   const roll = useOnlineStore((s) => s.roll);
   const selectToken = useOnlineStore((s) => s.selectToken);
   const reportPlayer = useOnlineStore((s) => s.reportPlayer);
@@ -110,7 +109,7 @@ export function OnlineGameScreen() {
     // underneath is not ready to be rolled yet.
     <View style={{ flex: 1 }}>
     <GameView
-      inviteFriendsAfter={isQuick}
+      inviteFriendsAfter
       state={state}
       validMoves={validMoves}
       lastRoll={lastRoll}

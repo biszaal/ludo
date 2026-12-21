@@ -140,8 +140,10 @@ interface GameViewProps {
    *  phase for it to be computed from). */
   hint?: string;
   /** Offer "Play with friends on WhatsApp" on the results: leave the usual way,
-   *  then Home opens a free room and sends its link. Not for friend rooms,
-   *  whose Rematch already keeps the same friends together. */
+   *  then Home opens a free room and sends its link. Friend rooms get it too:
+   *  a finished room's own code can't be joined (join needs a waiting room,
+   *  and a rematch restarts the same row), so a fresh room is the only link
+   *  that works for bringing in someone new. */
   inviteFriendsAfter?: boolean;
   /** Controlled pause, for a game whose clocks must stop with the menu
    *  (Frenzy). Omitted, the view keeps its own. */
