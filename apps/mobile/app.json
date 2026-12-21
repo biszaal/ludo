@@ -6,7 +6,7 @@
       "ios",
       "android"
     ],
-    "version": "1.3.5",
+    "version": "1.3.6",
     "runtimeVersion": {
       "policy": "fingerprint"
     },
@@ -16,7 +16,7 @@
       "checkAutomatically": "ON_LOAD"
     },
     "orientation": "portrait",
-    "icon": "./assets/images/app-icon/icon.png",
+    "icon": "./assets/images/app-icon-christmas/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
@@ -185,8 +185,8 @@
       "package": "com.biszaal.mobile",
       "adaptiveIcon": {
         "backgroundColor": "#1B3FA6",
-        "foregroundImage": "./assets/images/app-icon/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/app-icon/android-icon-background.png",
+        "foregroundImage": "./assets/images/app-icon-christmas/android-icon-foreground.png",
+        "backgroundImage": "./assets/images/app-icon-christmas/android-icon-background.png",
         "monochromeImage": "./assets/images/app-icon/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,

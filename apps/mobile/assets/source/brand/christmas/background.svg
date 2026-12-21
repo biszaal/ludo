@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+    <radialGradient id="bg" cx="50%" cy="40%" r="75%">
+      <stop offset="0%" stop-color="#4C8DFF"/>
+      <stop offset="50%" stop-color="#2E62E8"/>
+      <stop offset="100%" stop-color="#1B3FA6"/>
+    </radialGradient>
+    <linearGradient id="dieFace" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="70%" stop-color="#F2F5FB"/>
+      <stop offset="100%" stop-color="#D8E0EE"/>
+    </linearGradient>
+    <linearGradient id="red" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FF6B77"/>
+      <stop offset="45%" stop-color="#FF4757"/>
+      <stop offset="100%" stop-color="#C21830"/>
+    </linearGradient>
+    <linearGradient id="yellow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFE066"/>
+      <stop offset="45%" stop-color="#FFC93C"/>
+      <stop offset="100%" stop-color="#EE8E00"/>
+    </linearGradient>
+    <linearGradient id="green" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#5CE68C"/>
+      <stop offset="45%" stop-color="#2ED573"/>
+      <stop offset="100%" stop-color="#14913F"/>
+    </linearGradient>
+    <linearGradient id="blue" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#6FA9FF"/>
+      <stop offset="45%" stop-color="#3E8BFF"/>
+      <stop offset="100%" stop-color="#1D5AD6"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFF3A0"/>
+      <stop offset="40%" stop-color="#FFDD45"/>
+      <stop offset="100%" stop-color="#FFA400"/>
+    </linearGradient>
+    <linearGradient id="crownGold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFEB70"/>
+      <stop offset="100%" stop-color="#F5A100"/>
+    </linearGradient>
+    <!-- cartoon pawn silhouette, base sits at y=0, ~300 tall -->
+    <path id="pawn" d="M -63,-196
+      A 64 64 0 1 1 63,-196
+      C 52,-152 32,-134 26,-120
+      C 62,-96 80,-58 88,-34
+      L 92,-26
+      A 92 26 0 0 1 -92,-26
+      L -88,-34
+      C -80,-58 -62,-96 -26,-120
+      C -32,-134 -52,-152 -63,-196 Z"/>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#0B1E52" flood-opacity="0.45"/>
+    </filter>
+
+    <linearGradient id="santaRed" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FF6A6F"/>
+      <stop offset="45%" stop-color="#E8202F"/>
+      <stop offset="100%" stop-color="#A30F1D"/>
+    </linearGradient>
+    <linearGradient id="fur" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#DCE5F3"/>
+    </linearGradient>
+    <linearGradient id="holly" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#4FD67F"/>
+      <stop offset="100%" stop-color="#138A3C"/>
+    </linearGradient>
+    <linearGradient id="snow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#CFDDF2"/>
+    </linearGradient>
+    <g id="flake" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" fill="none">
+      <g id="arm"><path d="M0,0 L0,-34 M0,-20 L-10,-30 M0,-20 L10,-30"/></g>
+      <use href="#arm" transform="rotate(60)"/><use href="#arm" transform="rotate(120)"/>
+      <use href="#arm" transform="rotate(180)"/><use href="#arm" transform="rotate(240)"/>
+      <use href="#arm" transform="rotate(300)"/>
+    </g>
+  </defs>
+<rect width="1024" height="1024" fill="url(#bg)"/>
+<g transform="translate(512,470)" opacity="0.07" fill="#FFFFFF">
+    <g id="rays">
+      <path d="M0,0 L-100,-820 L100,-820 Z"/>
+      <path d="M0,0 L-100,-820 L100,-820 Z" transform="rotate(30)"/>
+      <path d="M0,0 L-100,-820 L100,-820 Z" transform="rotate(60)"/>
+      <path d="M0,0 L-100,-820 L100,-820 Z" transform="rotate(90)"/>
+      <path d="M0,0 L-100,-820 L100,-820 Z" transform="rotate(120)"/>
+      <path d="M0,0 L-100,-820 L100,-820 Z" transform="rotate(150)"/>
+      <path d="M0,0 L-100,-820 L100,-820 Z" transform="rotate(180)"/>
+      <path d="M0,0 L-100,-820 L100,-820 Z" transform="rotate(210)"/>
+      <path d="M0,0 L-100,-820 L100,-820 Z" transform="rotate(240)"/>
+      <path d="M0,0 L-100,-820 L100,-820 Z" transform="rotate(270)"/>
+      <path d="M0,0 L-100,-820 L100,-820 Z" transform="rotate(300)"/>
+      <path d="M0,0 L-100,-820 L100,-820 Z" transform="rotate(330)"/>
+    </g>
+  </g>
+<!-- snowfall -->
+  <g>
+    <use href="#flake" transform="translate(150,190) scale(1.05)" opacity="0.85"/>
+    <use href="#flake" transform="translate(884,166) scale(0.8)" opacity="0.75"/>
+    <use href="#flake" transform="translate(930,440) scale(0.62)" opacity="0.6"/>
+    <use href="#flake" transform="translate(96,500) scale(0.6)" opacity="0.6"/>
+    <use href="#flake" transform="translate(700,92) scale(0.5)" opacity="0.5"/>
+    <use href="#flake" transform="translate(330,96) scale(0.42)" opacity="0.45"/>
+  </g>
+  <g fill="#FFFFFF">
+    <circle cx="250" cy="300" r="7" opacity="0.55"/>
+    <circle cx="800" cy="300" r="6" opacity="0.5"/>
+    <circle cx="560" cy="60" r="7" opacity="0.5"/>
+    <circle cx="60" cy="330" r="5" opacity="0.5"/>
+    <circle cx="980" cy="290" r="6" opacity="0.45"/>
+    <circle cx="440" cy="190" r="5" opacity="0.4"/>
+    <circle cx="960" cy="600" r="7" opacity="0.45"/>
+    <circle cx="70" cy="660" r="6" opacity="0.45"/>
+    <circle cx="610" cy="210" r="4" opacity="0.4"/>
+  </g>
+<!-- flakes inside the launcher safe zone -->
+  <use href="#flake" transform="translate(722,252) scale(0.55)" opacity="0.7"/>
+  <use href="#flake" transform="translate(282,334) scale(0.48)" opacity="0.65"/>
+  <!-- snow hill -->
+  <path d="M -20,738 C 150,688 330,710 512,698 C 690,688 860,674 1044,733 L 1044,1044 L -20,1044 Z" fill="url(#snow)"/>
+  <path d="M -20,738 C 150,688 330,710 512,698 C 690,688 860,674 1044,733" fill="none" stroke="#9FB4D8" stroke-width="8"/>
+</svg>
