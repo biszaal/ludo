@@ -864,6 +864,7 @@ export function GameView({
           winnerColor={champion.color}
           winnerAvatar={avatarFor?.(champion.id) ?? null}
           gameOver={finished}
+          iWon={!!mySeat && champion.id === mySeat.id}
           onSeeResults={finished ? undefined : openStandings}
           pot={pot}
           onStay={() => {
