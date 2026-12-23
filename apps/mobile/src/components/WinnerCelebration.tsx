@@ -12,15 +12,20 @@
 
 import { Text, View, useWindowDimensions } from "react-native";
 import Animated, { Easing, FadeIn, FadeInDown, withDelay, withRepeat, withSequence, withTiming, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useFullMotion } from "../lib/useMotion";
 import type { Color } from "@ludo/engine";
 import { Button } from "./Button";
 import { Confetti } from "./Confetti";
+import { Fireworks } from "./Fireworks";
 import { AvatarGlyph } from "./Avatar";
 import { useLayout } from "../lib/useLayout";
 import { font, palette, radius, space, teamColor, teamTint } from "../theme";
 import { useT } from "../i18n";
+
+/** The overlay waits this long before fading in (over the last move). The
+ *  fireworks wait for it too, so the first burst is not spent unseen. */
+const REVEAL_DELAY_MS = 700;
 
 interface WinnerCelebrationProps {
   winnerName: string;
@@ -31,6 +36,8 @@ interface WinnerCelebrationProps {
   /** Match still running: open the standings now rather than waiting the rest
    *  of it out. Unused on game over, where `onStay` already goes there. */
   onSeeResults?: () => void;
+  /** The local player is the champion — only then do the fireworks go off. */
+  iWon?: boolean;
   /** Staked pot the winner just took (0 = friendly game). */
   pot: number;
   /** Stay in the room (dismiss; on game over this reveals the results). */
@@ -38,14 +45,18 @@ interface WinnerCelebrationProps {
   onLeave: () => void;
 }
 
-export function WinnerCelebration({ winnerName, winnerColor, winnerAvatar, gameOver, onSeeResults, pot, onStay, onLeave }: WinnerCelebrationProps) {
+export function WinnerCelebration({ winnerName, winnerColor, winnerAvatar, gameOver, onSeeResults, iWon = false, pot, onStay, onLeave }: WinnerCelebrationProps) {
   const t = useT();
   const { width, height } = useWindowDimensions();
   const { maxWidth } = useLayout();
+  // A tap anywhere ends the fireworks early. Touches bubble up from the
+  // buttons too, so tapping Rematch/Results also clears them — which is fine.
+  const [fireworksOn, setFireworksOn] = useState(true);
 
   return (
     <Animated.View
-      entering={FadeIn.delay(700).duration(400)}
+      onTouchStart={fireworksOn ? () => setFireworksOn(false) : undefined}
+      entering={FadeIn.delay(REVEAL_DELAY_MS).duration(400)}
       style={{
         position: "absolute",
         left: 0,
@@ -59,6 +70,14 @@ export function WinnerCelebration({ winnerName, winnerColor, winnerAvatar, gameO
         justifyContent: "space-between",
       }}
     >
+      {iWon && fireworksOn ? (
+        <Fireworks
+          width={width}
+          height={height}
+          delayMs={REVEAL_DELAY_MS}
+          colors={[teamColor[winnerColor], palette.porcelain, "#F5C542", teamTint[winnerColor]]}
+        />
+      ) : null}
       <Confetti
         width={width}
         height={height}
