@@ -37,6 +37,7 @@ export function RemoveAdsSection() {
   const [price, setPrice] = useState<string | undefined>(undefined);
   const [priceLoaded, setPriceLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [action, setAction] = useState<"buy" | "restore" | null>(null);
   const [note, setNote] = useState<string | null>(null);
 
   useEffect(() => {
@@ -69,6 +70,7 @@ export function RemoveAdsSection() {
 
   const onBuy = async () => {
     if (working) return;
+    setAction("buy");
     setBusy(true);
     setNote(null);
     try {
@@ -82,6 +84,7 @@ export function RemoveAdsSection() {
 
   const onRestore = async () => {
     if (working) return;
+    setAction("restore");
     setBusy(true);
     setNote(null);
     try {
@@ -121,7 +124,7 @@ export function RemoveAdsSection() {
         </View>
 
         {view.kind === "offer" ? (
-          <Button label={view.price} compact disabled={working} onPress={() => void onBuy()} />
+          <Button label={view.price} compact disabled={working} working={busy && action === "buy"} onPress={() => void onBuy()} />
         ) : view.kind === "blocked" ? (
           <Text style={{ fontFamily: font.medium, fontSize: 13, color: palette.mutedSteel }}>
             {view.label}
@@ -141,6 +144,7 @@ export function RemoveAdsSection() {
         variant="ghost"
         compact
         disabled={working}
+        working={busy && action === "restore"}
         onPress={() => void onRestore()}
       />
     </View>

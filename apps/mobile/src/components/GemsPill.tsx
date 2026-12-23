@@ -10,9 +10,11 @@
  */
 
 import { Pressable, Text, View } from "react-native";
+import Animated from "react-native-reanimated";
 import { GemGlyph } from "./GemGlyph";
-import { PillPlaceholder } from "./CoinsPill";
+import { PILL_SLOP, PillPlaceholder } from "./CoinsPill";
 import { useWallet } from "../store/walletStore";
+import { useWalletPulse } from "./WalletPulse";
 import { useCosmeticsUI } from "../store/cosmeticsUI";
 import { goToTab } from "./TabDock";
 import { formatCompact } from "../lib/format";
@@ -30,6 +32,7 @@ export function GemsPill({
 }) {
   const gems = useWallet((s) => s.gems);
   const setTab = useCosmeticsUI((s) => s.setTab);
+  const pulse = useWalletPulse(gems);
   if (gems === null) return placeholder ? <PillPlaceholder compact={compact} width={compact ? 56 : 88} /> : null;
 
   const press =
@@ -40,32 +43,34 @@ export function GemsPill({
     });
 
   const body = (pressed: boolean) => (
-    <View
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 5,
-        paddingHorizontal: compact ? space.sm : space.md,
-        paddingVertical: compact ? 4 : 6,
-        borderRadius: radius.pill,
-        backgroundColor: palette.liftedSlate,
-        borderTopWidth: 1,
-        borderTopColor: "rgba(255,255,255,0.10)",
-        opacity: pressed ? 0.75 : 1,
-      }}
-    >
-      <GemGlyph size={compact ? 14 : 16} />
-      <Text style={{ fontFamily: font.mono, fontSize: compact ? 13 : 15, color: palette.porcelain }}>
-        {formatCompact(gems)}
-      </Text>
-    </View>
+    <Animated.View style={pulse.style}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 5,
+          paddingHorizontal: compact ? space.sm : space.md,
+          paddingVertical: compact ? 4 : 6,
+          borderRadius: radius.pill,
+          backgroundColor: palette.liftedSlate,
+          borderTopWidth: 1,
+          borderTopColor: "rgba(255,255,255,0.10)",
+          opacity: pressed ? 0.75 : 1,
+        }}
+      >
+        <GemGlyph size={compact ? 14 : 16} />
+        <Text style={{ fontFamily: font.mono, fontSize: compact ? 13 : 15, color: palette.porcelain }}>
+          {formatCompact(pulse.shown ?? gems)}
+        </Text>
+      </View>
+    </Animated.View>
   );
 
   if (press === undefined) {
     return <View accessibilityLabel={`${gems} gems`}>{body(false)}</View>;
   }
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${gems} gems, get more`} onPress={press} hitSlop={8}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${gems} gems, get more`} onPress={press} hitSlop={PILL_SLOP}>
       {({ pressed }) => body(pressed)}
     </Pressable>
   );

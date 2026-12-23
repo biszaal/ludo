@@ -82,8 +82,14 @@ export function InviteBanner() {
             accessibilityRole="button"
             accessibilityLabel={t("error.dismissInvite")}
             onPress={() => void dismissInvite(invite.id)}
-            hitSlop={8}
-            style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1, paddingHorizontal: 4 })}
+            // A full 44pt square (Fitts); the row is already taller than that.
+            style={({ pressed }) => ({
+              opacity: pressed ? 0.7 : 1,
+              minWidth: 44,
+              minHeight: 44,
+              alignItems: "center",
+              justifyContent: "center",
+            })}
           >
             <Text style={{ fontFamily: font.semibold, fontSize: 20, color: palette.mutedSteel }}>×</Text>
           </Pressable>

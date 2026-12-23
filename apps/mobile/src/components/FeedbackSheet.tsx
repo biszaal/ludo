@@ -139,7 +139,7 @@ export function FeedbackSheet({ onClose }: { onClose: () => void }) {
 
       {error ? <Text style={{ fontFamily: font.regular, fontSize: 13, color: "#E8705F" }}>{error}</Text> : null}
 
-      <Button label={busy ? t("common.sending") : t("settings.sendFeedback")} onPress={() => void submit()} disabled={busy} />
+      <Button label={busy ? t("common.sending") : t("settings.sendFeedback")} onPress={() => void submit()} working={busy} />
 
       <View style={{ paddingTop: space.xs }}>
         <Text style={{ fontFamily: font.regular, fontSize: 11, color: palette.mutedSteel }}>

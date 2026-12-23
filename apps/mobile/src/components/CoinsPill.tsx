@@ -5,7 +5,9 @@
  */
 
 import { Pressable, Text, View } from "react-native";
+import Animated from "react-native-reanimated";
 import { useWallet } from "../store/walletStore";
+import { useWalletPulse } from "./WalletPulse";
 import { formatCompact } from "../lib/format";
 import { font, palette, radius, space } from "../theme";
 
@@ -24,40 +26,43 @@ export function CoinsPill({
 }) {
   const balance = useWallet((s) => s.balance);
   const bonusClaimable = useWallet((s) => s.bonusClaimable);
+  const pulse = useWalletPulse(balance);
   if (balance === null) return placeholder ? <PillPlaceholder compact={compact} width={compact ? 64 : 88} /> : null;
 
   const body = (pressed: boolean) => (
-    <View
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 5,
-        paddingHorizontal: compact ? space.sm : space.md,
-        paddingVertical: compact ? 4 : 6,
-        borderRadius: radius.pill,
-        backgroundColor: palette.liftedSlate,
-        borderTopWidth: 1,
-        borderTopColor: "rgba(255,255,255,0.10)",
-        opacity: pressed ? 0.75 : 1,
-      }}
-    >
-      <CoinGlyph size={compact ? 14 : 16} />
-      {/* Compact form here; the sheet this opens shows the exact number. */}
-      <Text style={{ fontFamily: font.mono, fontSize: compact ? 13 : 15, color: palette.porcelain }}>
-        {formatCompact(balance)}
-      </Text>
-      {onPress && bonusClaimable ? (
-        <View
-          style={{
-            width: 7,
-            height: 7,
-            borderRadius: 3.5,
-            backgroundColor: "#F5C542",
-            marginLeft: 1,
-          }}
-        />
-      ) : null}
-    </View>
+    <Animated.View style={pulse.style}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 5,
+          paddingHorizontal: compact ? space.sm : space.md,
+          paddingVertical: compact ? 4 : 6,
+          borderRadius: radius.pill,
+          backgroundColor: palette.liftedSlate,
+          borderTopWidth: 1,
+          borderTopColor: "rgba(255,255,255,0.10)",
+          opacity: pressed ? 0.75 : 1,
+        }}
+      >
+        <CoinGlyph size={compact ? 14 : 16} />
+        {/* Compact form here; the sheet this opens shows the exact number. */}
+        <Text style={{ fontFamily: font.mono, fontSize: compact ? 13 : 15, color: palette.porcelain }}>
+          {formatCompact(pulse.shown ?? balance)}
+        </Text>
+        {onPress && bonusClaimable ? (
+          <View
+            style={{
+              width: 7,
+              height: 7,
+              borderRadius: 3.5,
+              backgroundColor: "#F5C542",
+              marginLeft: 1,
+            }}
+          />
+        ) : null}
+      </View>
+    </Animated.View>
   );
 
   if (!onPress) {
@@ -68,12 +73,18 @@ export function CoinsPill({
       accessibilityRole="button"
       accessibilityLabel={bonusClaimable ? `${balance} coins, daily bonus ready` : `${balance} coins, get more`}
       onPress={onPress}
-      hitSlop={8}
+      hitSlop={PILL_SLOP}
     >
       {({ pressed }) => body(pressed)}
     </Pressable>
   );
 }
+
+/** Fitts: the compact pill is about 26pt tall, so 8pt of slop all round left it
+ *  at 42. Vertical slop takes it past 44. Sideways slop is 4 a side because the
+ *  pills sit 8pt apart (space.sm) in every header: at 8 a side the two shared
+ *  a strip where a tap could open either one. They are 56pt+ wide already. */
+export const PILL_SLOP = { top: 10, bottom: 10, left: 4, right: 4 };
 
 /** The pill's shape with no number in it, for the first frames before a balance exists. */
 export function PillPlaceholder({ compact, width }: { compact: boolean; width: number }) {

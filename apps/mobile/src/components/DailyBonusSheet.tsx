@@ -153,7 +153,7 @@ export function DailyBonusSheet({ onClose }: { onClose: () => void }) {
       ) : null}
 
       {claimable ? (
-        <Button label={busy ? t("home.claiming") : t("home.claimNow")} onPress={() => void onClaim()} disabled={busy} />
+        <Button label={busy ? t("home.claiming") : t("home.claimNow")} onPress={() => void onClaim()} working={busy} />
       ) : (
         <Text style={{ fontFamily: font.medium, fontSize: 14, color: palette.mutedSteel, textAlign: "center" }}>
           Claimed today — the next one unlocks tomorrow.
