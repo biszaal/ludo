@@ -28,11 +28,15 @@ export const BURST_COUNT = 4;
 export const SPARKS_PER_BURST = 16;
 
 /** Fixed (not random) so the show is identical every time and under test. */
+// Around the crown and avatar, never on the winner's name (about y 0.36) or
+// the line under it: one above the crown, one each side, the finale top right.
+// x stays within 0.22–0.78 so a burst (radius 0.22 of the short side) never
+// leaves a portrait screen.
 const SLOTS: ReadonlyArray<{ x: number; y: number; start: number }> = [
-  { x: 0.5, y: 0.22, start: 0 },
-  { x: 0.3, y: 0.32, start: 0.18 },
-  { x: 0.7, y: 0.3, start: 0.32 },
-  { x: 0.5, y: 0.4, start: 0.5 },
+  { x: 0.5, y: 0.12, start: 0 },
+  { x: 0.25, y: 0.25, start: 0.18 },
+  { x: 0.75, y: 0.23, start: 0.32 },
+  { x: 0.72, y: 0.1, start: 0.5 },
 ];
 
 export function planFireworks(width: number, height: number, colorCount: number, rand: () => number = Math.random): Burst[] {
@@ -48,7 +52,7 @@ export function planFireworks(width: number, height: number, colorCount: number,
     sparks: Array.from({ length: SPARKS_PER_BURST }, (_u, i) => ({
       angle: (i / SPARKS_PER_BURST) * Math.PI * 2 + (rand() - 0.5) * 0.2,
       reach: 0.55 + rand() * 0.45,
-      size: 2.5 + rand() * 2,
+      size: 3.5 + rand() * 2.5,
       colorIndex: (i + b) % Math.max(1, colorCount),
     })),
   }));
@@ -56,6 +60,9 @@ export function planFireworks(width: number, height: number, colorCount: number,
 
 /** 0 before the burst, 0→1 while it expands, 1 after. */
 export function burstProgress(t: number, burst: Pick<Burst, "start" | "end">): number {
+  // Called from useDerivedValue, which runs on the UI thread: without this
+  // directive Reanimated throws there and the app aborts on the win screen.
+  "worklet";
   if (t <= burst.start) return 0;
   if (t >= burst.end) return 1;
   return (t - burst.start) / (burst.end - burst.start);

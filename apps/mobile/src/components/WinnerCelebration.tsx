@@ -23,6 +23,10 @@ import { useLayout } from "../lib/useLayout";
 import { font, palette, radius, space, teamColor, teamTint } from "../theme";
 import { useT } from "../i18n";
 
+/** The overlay waits this long before fading in (over the last move). The
+ *  fireworks wait for it too, so the first burst is not spent unseen. */
+const REVEAL_DELAY_MS = 700;
+
 interface WinnerCelebrationProps {
   winnerName: string;
   winnerColor: Color;
@@ -52,7 +56,7 @@ export function WinnerCelebration({ winnerName, winnerColor, winnerAvatar, gameO
   return (
     <Animated.View
       onTouchStart={fireworksOn ? () => setFireworksOn(false) : undefined}
-      entering={FadeIn.delay(700).duration(400)}
+      entering={FadeIn.delay(REVEAL_DELAY_MS).duration(400)}
       style={{
         position: "absolute",
         left: 0,
@@ -67,7 +71,12 @@ export function WinnerCelebration({ winnerName, winnerColor, winnerAvatar, gameO
       }}
     >
       {iWon && fireworksOn ? (
-        <Fireworks width={width} height={height} colors={[teamColor[winnerColor], palette.porcelain, "#F5C542", teamTint[winnerColor]]} />
+        <Fireworks
+          width={width}
+          height={height}
+          delayMs={REVEAL_DELAY_MS}
+          colors={[teamColor[winnerColor], palette.porcelain, "#F5C542", teamTint[winnerColor]]}
+        />
       ) : null}
       <Confetti
         width={width}

@@ -18,6 +18,17 @@ describe("fireworks plan", () => {
   it("sizes by the short side on a tablet", () => {
     expect(planFireworks(1024, 768, 4)[0]!.radius).toBeCloseTo(768 * 0.22);
   });
+  it("keeps clear of the winner's name and the line under it", () => {
+    // The name sits near y 0.36 of the screen; a burst centre must stay above
+    // the band so its sparks frame the avatar instead of covering the text.
+    for (const b of plan) expect(b.y).toBeLessThanOrEqual(844 * 0.25);
+  });
+  it("can run on the UI thread", () => {
+    // useDerivedValue calls burstProgress from a worklet. Without the directive
+    // Reanimated throws on the UI thread and the app aborts on the win screen,
+    // which no logic test catches, so check the directive itself.
+    expect(burstProgress.toString()).toContain("worklet");
+  });
   it("progress clamps", () => {
     const b = { start: 0.2, end: 0.6 };
     expect(burstProgress(0, b)).toBe(0);
