@@ -472,23 +472,29 @@ export const DICE_SKINS: Record<DiceSkinId, DiceSkin> = {
    * glowing diamond pips, which at die size read as dots, under an `ice`
    * fracture texture. Liquid glass is the opposite of fractured: a clean body
    * that is mostly whatever is behind it, given its shape by light on its
-   * edges. So the body is a pale cold tint laid down at a quarter strength
+   * edges. So the body is a cold tint laid down at part strength
    * (`clarity`), and the sheen, the lit rim and a white frame do the rest.
    *
    * The numeral is white over a cold glow: on a dark table the white carries
    * it, on a pale one the keyline and glow do.
+   *
+   * Tint (2026-12-23): a clear body shows whatever is behind it, and the shop
+   * plate and most tables are dark, so the old near-white tint read as a grey
+   * tile there, not ice. The tint is now a deeper cold blue at 60% clarity,
+   * picked from a side-by-side mock-up on the shop plate and the table, so the
+   * die reads as blue glass on a dark background and still lets it through.
    */
   glacier: {
     id: "glacier",
     label: "Glacier Optic",
     price: 560,
     currency: "gems",
-    face: { type: "linear", colors: ["#FFFFFF", "#D3EBFF", "#86B9EA"], stops: [0, 0.45, 1] },
+    face: { type: "linear", colors: ["#D6EEFF", "#7DBDF5", "#3A82D0"], stops: [0, 0.45, 1] },
     pip: { color: "#FFFFFF", shape: "numeral", glow: "#5FA8F0" },
-    edge: "#6FA3D8",
+    edge: "#4F8FD0",
     frame: "#F4FAFF",
-    sheen: 0.5,
-    clarity: 0.8,
+    sheen: 0.55,
+    clarity: 0.6,
   },
   sovereign: {
     id: "sovereign",
