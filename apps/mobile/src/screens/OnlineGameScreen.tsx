@@ -7,6 +7,7 @@
  * accepters are dealt the new board.
  */
 
+import { useEffect } from "react";
 import { View } from "react-native";
 import { ConnectionStrip } from "../components/ConnectionStrip";
 import { DealingOverlay } from "../components/DealingOverlay";
@@ -15,6 +16,8 @@ import { useOnlineStore } from "../store/onlineStore";
 import { useProfile } from "../store/profileStore";
 import { colorLabel, useT } from "../i18n";
 import { shortName } from "../lib/format";
+import { reportBoardShown } from "../lib/boardShown";
+import { setConnected } from "../net/api";
 
 
 export function OnlineGameScreen() {
@@ -54,6 +57,15 @@ export function OnlineGameScreen() {
   const myName = useProfile((s) => s.displayName);
   const myAvatar = useProfile((s) => s.avatarId);
   const myDiceSkin = useProfile((s) => s.diceSkinId);
+
+  // Once the board is really in front of the player (active, dealing cover
+  // lifted), say so once: lib/boardShown.ts and migration 0099.
+  const gameId = state?.gameId;
+  const boardUp = state?.status === "active" && !dealing;
+  useEffect(() => {
+    if (!boardUp || !gameId || !userId) return;
+    reportBoardShown(gameId, (id) => void setConnected(id, userId, true).catch(() => {}));
+  }, [boardUp, gameId, userId]);
 
   if (!state) return null;
 

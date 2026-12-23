@@ -40,6 +40,7 @@ import {
 import { afterGameWrite, BOT_MAX_ACTIONS, stepPauseMs } from "./bots.ts";
 import { broadcastToRoom } from "./chat.ts";
 import { endIfNoHumansLeft, settleIfFinished } from "./finish.ts";
+import { recordOnlineExit } from "./exits.ts";
 
 /**
  * Consecutive whole turns a player may idle through (bot-played) before the
@@ -849,6 +850,7 @@ export async function advanceStalledGame(
         .maybeSingle();
       if (!updated) return { kind: "raced" };
       afterResponse(admin.from("moves").insert({ game_id: gameId, player_id: awayPlayerId, action: { action: "auto-leave", missed } }));
+      afterResponse(recordOnlineExit(admin, gameId, state, { playerId: awayPlayerId, userId: awayUserId }, "auto-leave"));
       await finishStalledTurn(admin, gameId, hasBots, next);
       return { kind: "advanced", state: next, v: v + 1 };
     }
