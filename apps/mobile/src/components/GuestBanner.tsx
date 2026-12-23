@@ -108,14 +108,24 @@ export function GuestBanner({ scale = 1, onSave, onDismiss }: GuestBannerProps) 
           Your coins and gems live on this phone only.
         </Text>
       </View>
-      <Pressable accessibilityRole="button" onPress={onSave} hitSlop={8}>
+      {/* Fitts: each target is 44pt wide in layout and reaches 44pt tall
+          through vertical slop only, so the strip keeps its height (the Home
+          hub budget) and the two never share a hit area. They used to: Save's
+          and ×'s slop overlapped across the 8pt gap, and × was about 29pt tall. */}
+      <Pressable
+        accessibilityRole="button"
+        onPress={onSave}
+        hitSlop={{ top: 14, bottom: 14 }}
+        style={{ minWidth: 44, alignItems: "center" }}
+      >
         <Text style={{ fontFamily: font.semibold, fontSize: s(13), color: palette.porcelain }}>Save</Text>
       </Pressable>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t("common.dismiss")}
         onPress={onDismiss}
-        hitSlop={10}
+        hitSlop={{ top: 12, bottom: 12 }}
+        style={{ minWidth: 44, alignItems: "center" }}
       >
         <Text style={{ fontFamily: font.regular, fontSize: s(16), color: palette.mutedSteel }}>×</Text>
       </Pressable>

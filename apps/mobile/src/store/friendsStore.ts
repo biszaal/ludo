@@ -92,6 +92,33 @@ interface FriendsStore {
 
 let channel: RealtimeChannel | null = null;
 
+/**
+ * Friend actions answer the tap before the server does (the Doherty
+ * threshold: a response inside 400 ms). Sending a request adds a placeholder
+ * row at once and accepting one flips it to accepted at once; each rolls back
+ * if the server refuses.
+ *
+ * A realtime refresh can land while either is still in flight, carrying the
+ * server's rows from BEFORE the action. `withLocal` lays the in-flight actions
+ * back over those rows, so the button does not flicker back mid-request and a
+ * pending row that reappears does not chime as a new request.
+ */
+const PLACEHOLDER = "sending:";
+/** Requests in flight, by addressee: the promise lets a cancel wait for them. */
+const sending = new Map<string, Promise<void>>();
+/** Friendship ids being accepted. */
+const accepting = new Set<string>();
+
+function withLocal(rows: friends.Friendship[], me: string | null, current: friends.Friendship[]): friends.Friendship[] {
+  const out = rows.map((r) => (accepting.has(r.id) ? { ...r, status: "accepted" as const } : r));
+  if (!me) return out;
+  for (const userId of sending.keys()) {
+    const placeholder = current.find((r) => r.id === PLACEHOLDER + userId);
+    if (placeholder && relationshipTo(out, me, userId).kind === "none") out.push(placeholder);
+  }
+  return out;
+}
+
 /** Everything the store holds about one account — restored whole when the
  *  signed-in account changes (see init), so no field can outlive its owner. */
 const EMPTY = {
@@ -177,7 +204,8 @@ export const useFriends = create<FriendsStore>((set, get) => ({
 
   refresh: async () => {
     try {
-      const [friendships, invites] = await Promise.all([friends.listFriendships(), friends.listMyInvites()]);
+      const [rows, invites] = await Promise.all([friends.listFriendships(), friends.listMyInvites()]);
+      const friendships = withLocal(rows, get().userId, get().friendships);
       set({ friendships, invites });
       await mergeProfiles(get, set, friendships, invites);
       set({ loaded: true, failed: false });
@@ -216,20 +244,65 @@ export const useFriends = create<FriendsStore>((set, get) => ({
   },
 
   sendRequest: async (userId) => {
+    const me = get().userId;
+    const id = PLACEHOLDER + userId;
+    // Shown as sent straight away, unless some row already links the two of
+    // us (the server answers that case, and the screen keeps what it shows).
+    if (me && !sending.has(userId) && relationshipTo(get().friendships, me, userId).kind === "none") {
+      const row: friends.Friendship = {
+        id,
+        requester_user_id: me,
+        addressee_user_id: userId,
+        status: "pending",
+        created_at: new Date().toISOString(),
+      };
+      set({ friendships: [...get().friendships, row] });
+    }
     // Through the edge function, not the table: it enforces blocks and rate
     // limits with readable errors, and sets the bot auto-decline delay.
-    await requestFriend(userId);
+    const request = requestFriend(userId);
+    sending.set(userId, request);
+    try {
+      await request;
+    } catch (e) {
+      set({ friendships: get().friendships.filter((f) => f.id !== id) });
+      throw e;
+    } finally {
+      sending.delete(userId);
+    }
+    // The server's row replaces the placeholder here.
     await get().refresh();
     // A sent request means they're no longer a "recent player" suggestion.
     set({ recentPlayers: get().recentPlayers.filter((p) => p.user_id !== userId) });
   },
 
   accept: async (id) => {
-    await friends.acceptFriendRequest(id);
+    const before = get().friendships.find((f) => f.id === id);
+    accepting.add(id);
+    set({ friendships: get().friendships.map((f) => (f.id === id ? { ...f, status: "accepted" as const } : f)) });
+    try {
+      await friends.acceptFriendRequest(id);
+    } catch (e) {
+      if (before) set({ friendships: get().friendships.map((f) => (f.id === id ? before : f)) });
+      throw e;
+    } finally {
+      accepting.delete(id);
+    }
     await get().refresh();
   },
 
   remove: async (id) => {
+    // A screen that rendered while a request was sending holds the
+    // placeholder's id, which the server has never seen. Let the send land,
+    // then cancel the row it made.
+    if (id.startsWith(PLACEHOLDER)) {
+      const userId = id.slice(PLACEHOLDER.length);
+      await sending.get(userId)?.catch(() => {});
+      await get().refresh();
+      const real = relationshipTo(get().friendships, get().userId, userId);
+      if (real.kind === "none" || real.id.startsWith(PLACEHOLDER)) return;
+      id = real.id;
+    }
     await friends.removeFriendship(id);
     set({ friendships: get().friendships.filter((f) => f.id !== id) });
   },

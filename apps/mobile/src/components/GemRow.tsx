@@ -17,6 +17,7 @@ import { Pressable, Text, View } from "react-native";
 import { Surface3D } from "./Surface3D";
 import { GemGlyph } from "./GemGlyph";
 import { CoinGlyph } from "./CoinsPill";
+import { WorkingSheen } from "./WorkingSheen";
 import { font, palette, space } from "../theme";
 
 export function GemRow({
@@ -25,6 +26,7 @@ export function GemRow({
   coinYield = false,
   disabled,
   dimmed = false,
+  working = false,
   onPress,
 }: {
   title: string;
@@ -32,14 +34,16 @@ export function GemRow({
   coinYield?: boolean;
   disabled: boolean;
   dimmed?: boolean;
+  /** This row's request is in flight: full colour plus the sheen, not greyed. */
+  working?: boolean;
   onPress: () => void;
 }) {
-  const grey = disabled || dimmed;
+  const grey = (disabled || dimmed) && !working;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${title}, ${subtitle}`}
-      accessibilityState={{ disabled: grey }}
+      accessibilityState={{ disabled: grey || working, busy: working }}
       disabled={disabled}
       onPress={onPress}
     >
@@ -55,6 +59,7 @@ export function GemRow({
             paddingVertical: space.md,
           }}
         >
+          {working ? <WorkingSheen color={palette.porcelain} /> : null}
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
             <GemGlyph size={16} />
             <Text style={{ fontFamily: font.semibold, fontSize: 15, color: palette.porcelain }}>{title}</Text>

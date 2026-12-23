@@ -15,6 +15,7 @@ import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { CoinGlyph } from "./CoinsPill";
 import { Sheet } from "./Sheet";
+import { WorkingSheen } from "./WorkingSheen";
 import { Surface3D } from "./Surface3D";
 import { useWallet } from "../store/walletStore";
 import { useConfig } from "../store/configStore";
@@ -43,7 +44,9 @@ export function GetCoinsSheet({ onClose, onDailyBonus }: GetCoinsSheetProps) {
   const rewarded = useConfig((s) => s.config.ads.rewarded);
   const adsAvailable = useAdsReady();
 
-  const [busy, setBusy] = useState(false);
+  /** The row whose request is in flight; it shows the working sheen. */
+  const [doing, setDoing] = useState<string | null>(null);
+  const busy = doing !== null;
   const [note, setNote] = useState<string | null>(null);
 
   // Shown so the streak reads as worth keeping rather than as a mystery number.
@@ -51,9 +54,9 @@ export function GetCoinsSheet({ onClose, onDailyBonus }: GetCoinsSheetProps) {
 
   /** `none` is the message for a zero-coin outcome; pass undefined to keep
    *  whatever note the claim already set for itself. */
-  const run = async (claim: () => Promise<number>, none?: string) => {
+  const run = async (key: string, claim: () => Promise<number>, none?: string) => {
     if (busy) return;
-    setBusy(true);
+    setDoing(key);
     setNote(null);
     try {
       const got = await claim();
@@ -64,7 +67,7 @@ export function GetCoinsSheet({ onClose, onDailyBonus }: GetCoinsSheetProps) {
         setNote(none);
       }
     } finally {
-      setBusy(false);
+      setDoing(null);
     }
   };
 
@@ -104,7 +107,7 @@ export function GetCoinsSheet({ onClose, onDailyBonus }: GetCoinsSheetProps) {
           amount={null}
           disabled={busy}
           onPress={() =>
-            void run(async () => {
+            void run("ad", async () => {
               const res = await watchForReward("coins");
               if (res.status === "granted") return res.coins;
               if (res.status === "pending") {
@@ -128,7 +131,8 @@ export function GetCoinsSheet({ onClose, onDailyBonus }: GetCoinsSheetProps) {
           subtitle={t("coins.enoughForOneGame")}
           amount={economy.quickStake}
           disabled={busy}
-          onPress={() => void run(claimPity, t("coins.notAvailable"))}
+          working={doing === "pity"}
+          onPress={() => void run("pity", claimPity, t("coins.notAvailable"))}
         />
       ) : null}
 
@@ -144,20 +148,29 @@ function CoinRow({
   subtitle,
   amount,
   disabled,
+  working = false,
   onPress,
 }: {
   title: string;
   subtitle: string;
   amount: number | null;
   disabled: boolean;
+  /** This row's request is in flight: full colour plus the sheen, not greyed. */
+  working?: boolean;
   onPress: () => void;
 }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={title} disabled={disabled} onPress={onPress}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityState={{ disabled, busy: working }}
+      disabled={disabled}
+      onPress={onPress}
+    >
       {({ pressed }) => (
         <Surface3D
           pressed={pressed && !disabled}
-          style={{ opacity: disabled ? 0.45 : 1 }}
+          style={{ opacity: disabled && !working ? 0.45 : 1 }}
           faceStyle={{
             flexDirection: "row",
             alignItems: "center",
@@ -166,6 +179,7 @@ function CoinRow({
             paddingVertical: space.md,
           }}
         >
+          {working ? <WorkingSheen color={palette.porcelain} /> : null}
           <View style={{ gap: 2, flexShrink: 1, paddingRight: space.md }}>
             <Text style={{ fontFamily: font.semibold, fontSize: 15, color: palette.porcelain }}>{title}</Text>
             <Text style={{ fontFamily: font.regular, fontSize: 12, color: palette.mutedSteel }}>{subtitle}</Text>

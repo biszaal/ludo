@@ -20,6 +20,7 @@ import { Text, View } from "react-native";
 import { Pressable } from "react-native";
 import { GemRow } from "./GemRow";
 import { GemHoard } from "./GemHoard";
+import { WorkingSheen } from "./WorkingSheen";
 import { Surface3D } from "./Surface3D";
 import { SectionLabel } from "./SectionLabel";
 import { gemAdRowView } from "../lib/gemAdRow";
@@ -56,7 +57,9 @@ export function GemsSection() {
   const [quota, setQuota] = useState<AdRewardQuota | null>(null);
   const [prices, setPrices] = useState<Record<string, string>>({});
   const [pricesLoaded, setPricesLoaded] = useState(false);
-  const [busy, setBusy] = useState(false);
+  /** The row whose request is in flight; it shows the working sheen. */
+  const [doing, setDoing] = useState<string | null>(null);
+  const busy = doing !== null;
   const [note, setNote] = useState<string | null>(null);
 
   /** Re-read the allowance rather than decrementing locally: only a settled
@@ -83,9 +86,9 @@ export function GemsSection() {
 
   /** Run an op and say what it gained. `none` is the message for a zero
    *  outcome; undefined keeps whatever note the op set for itself. */
-  const run = async (op: () => Promise<number>, gained: (n: number) => string, none?: string) => {
+  const run = async (key: string, op: () => Promise<number>, gained: (n: number) => string, none?: string) => {
     if (busy) return;
-    setBusy(true);
+    setDoing(key);
     setNote(null);
     try {
       const got = await op();
@@ -96,7 +99,7 @@ export function GemsSection() {
         setNote(none);
       }
     } finally {
-      setBusy(false);
+      setDoing(null);
     }
   };
 
@@ -145,6 +148,7 @@ export function GemsSection() {
               price={p.view.label}
               tier={hoardTierFor(i, packs.length)}
               disabled={!p.view.buyable || busy}
+              working={doing === `pack:${p.id}`}
               onPress={async () => {
                 // Normally straight to the store's own sheet: it names the
                 // price and takes the approval, so asking first would confirm
@@ -153,7 +157,7 @@ export function GemsSection() {
                 // which is exactly what it looked like.
                 if (busy) return;
                 if (p.view.confirmFirst && !(await confirm(buyGemsPrompt(p.gems, prices[p.id])))) return;
-                await run(async () => {
+                await run(`pack:${p.id}`, async () => {
                   const credited = await buyGems(p.id);
                   const status = useWallet.getState().gemPurchaseStatus;
                   if (status === "pending") setNote(t("gems.purchasePending"));
@@ -186,6 +190,7 @@ export function GemsSection() {
               return;
             }
             void run(
+              "ad",
               async () => {
                 const res = await watchForReward("gems");
                 loadQuota();
@@ -249,12 +254,13 @@ export function GemsSection() {
           subtitle={`→ ${formatCompact(n * cfg.exchangeRate)} coins`}
           coinYield
           disabled={busy || have < n || n < cfg.exchangeMin}
+          working={doing === `exchange:${n}`}
           onPress={async () => {
             // The one prompt that earns its place: irreversible, and no system
             // dialog stands behind it to ask on our behalf.
             if (busy) return;
             if (!(await confirm(exchangeGemsPrompt(n, n * cfg.exchangeRate)))) return;
-            await run(() => exchangeGems(n), (c) => t("gems.gainedCoins", { coins: formatCompact(c) }), t("gems.exchangeFailed"));
+            await run(`exchange:${n}`, () => exchangeGems(n), (c) => t("gems.gainedCoins", { coins: formatCompact(c) }), t("gems.exchangeFailed"));
           }}
         />
       ))}
@@ -279,19 +285,22 @@ function PackCard({
   price,
   tier,
   disabled,
+  working = false,
   onPress,
 }: {
   gems: number;
   price: string;
   tier: "small" | "medium" | "large";
   disabled: boolean;
+  /** This pack's purchase is in flight (the store sheet is on its way). */
+  working?: boolean;
   onPress: () => void;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Buy ${gems} gems, ${price}`}
-      accessibilityState={{ disabled }}
+      accessibilityState={{ disabled, busy: working }}
       disabled={disabled}
       onPress={onPress}
       style={{ flex: 1 }}
@@ -300,9 +309,10 @@ function PackCard({
         <Surface3D
           pressed={pressed && !disabled}
           rad={radius.md}
-          style={{ opacity: disabled ? 0.5 : 1 }}
+          style={{ opacity: disabled && !working ? 0.5 : 1 }}
           faceStyle={{ alignItems: "center", paddingVertical: space.md, paddingHorizontal: space.xs, gap: 2 }}
         >
+          {working ? <WorkingSheen color={palette.porcelain} /> : null}
           <GemHoard tier={tier} size={72} />
           <Text style={{ fontFamily: font.display, fontSize: 20, color: palette.porcelain }}>{gems}</Text>
           <Text numberOfLines={1} style={{ fontFamily: font.mono, fontSize: 12, color: palette.mutedSteel }}>

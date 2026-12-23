@@ -116,7 +116,7 @@ export function ChooseNameScreen() {
               )}
             </View>
 
-            <Button label={busy ? t("common.saving") : t("common.continue")} disabled={!usable} onPress={() => void confirm()} />
+            <Button label={busy ? t("common.saving") : t("common.continue")} disabled={!usable} working={busy} onPress={() => void confirm()} />
 
             <Pressable
               accessibilityRole="button"

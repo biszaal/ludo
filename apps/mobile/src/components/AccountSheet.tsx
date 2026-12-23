@@ -49,6 +49,8 @@ export function AccountSheet({
   const [password, setPassword] = useState("");
   const [focused, setFocused] = useState<"email" | "password" | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Which button started the request in flight, so only that one shows it. */
+  const [via, setVia] = useState<LinkProvider | "email" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
 
@@ -68,6 +70,7 @@ export function AccountSheet({
     if (busy) return;
     setError(null);
     setDone(null);
+    setVia(provider);
     setBusy(true);
     try {
       const res = saving ? await linkProvider(provider) : await signInWithProvider(provider);
@@ -101,6 +104,7 @@ export function AccountSheet({
       setError(`Password must be at least ${MIN_NEW_PASSWORD} characters.`);
       return;
     }
+    setVia("email");
     setBusy(true);
     try {
       const res = saving ? await saveAccount(em, password) : await signIn(em, password);
@@ -156,6 +160,7 @@ export function AccountSheet({
               variant={provider === providers[0] ? undefined : "ghost"}
               onPress={() => void runProvider(provider)}
               disabled={busy}
+              working={busy && via === provider}
             />
           ))}
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingVertical: space.xs }}>
@@ -201,7 +206,7 @@ export function AccountSheet({
       {done ? (
         <Button label="Done" onPress={onClose} />
       ) : (
-        <Button label={busy ? (saving ? t("common.saving") : t("account.signingIn")) : saving ? t("account.saveAccount") : t("account.signIn")} onPress={() => void submit()} disabled={busy} />
+        <Button label={busy && via === "email" ? (saving ? t("common.saving") : t("account.signingIn")) : saving ? t("account.saveAccount") : t("account.signIn")} onPress={() => void submit()} disabled={busy} working={busy && via === "email"} />
       )}
 
       {/* Same reason: swapping to the other mode is only noise once it worked. */}

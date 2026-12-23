@@ -49,7 +49,10 @@ export function PlayerProfileScreen() {
   const inviteToRoom = useFriends((s) => s.inviteToRoom);
   const stake = useOnlineStore((s) => s.stake);
 
-  const [busy, setBusy] = useState(false);
+  /** The action in flight, so only its own button shows it working. Add friend
+   *  and Accept answer at once from the store, so theirs swap out immediately. */
+  const [pending, setPending] = useState<string | null>(null);
+  const busy = pending !== null;
   const [error, setError] = useState<string | null>(null);
 
   const roomCode = useOnlineStore((s) => s.roomCode);
@@ -77,22 +80,22 @@ export function PlayerProfileScreen() {
   const online = isOnline(presence[userId], Date.now());
   const known = me != null && rel.kind !== "none";
 
-  const run = async (fn: () => Promise<void>) => {
-    setBusy(true);
+  const run = async (key: string, fn: () => Promise<void>) => {
+    setPending(key);
     setError(null);
     try {
       await fn();
     } catch (e) {
       setError(e instanceof Error ? e.message : t("common.somethingWentWrong"));
     } finally {
-      setBusy(false);
+      setPending(null);
     }
   };
 
   /** Ask first, then run. Every action on this screen is one a mis-tap should
    *  not be able to complete — they all sever something. */
-  const confirmThen = async (request: ConfirmRequest, fn: () => Promise<void>) => {
-    if (await confirm(request)) await run(fn);
+  const confirmThen = async (key: string, request: ConfirmRequest, fn: () => Promise<void>) => {
+    if (await confirm(request)) await run(key, fn);
   };
 
   return (
@@ -158,7 +161,7 @@ export function PlayerProfileScreen() {
         {/* Actions */}
         <View style={{ gap: space.md }}>
           {rel.kind === "none" ? (
-            <Button label={t("friends.addFriendShort")} disabled={busy} onPress={() => void run(() => sendRequest(userId))} />
+            <Button label={t("friends.addFriendShort")} disabled={busy} onPress={() => void run("add", () => sendRequest(userId))} />
           ) : null}
           {rel.kind === "outgoing" ? (
             <>
@@ -167,8 +170,10 @@ export function PlayerProfileScreen() {
                 label={t("friends.cancelRequest")}
                 variant="ghost"
                 disabled={busy}
+                working={pending === "cancel"}
                 onPress={() =>
                   void confirmThen(
+                    "cancel",
                     {
                       title: t("friends.cancelRequestTitle"),
                       message: `${name} won't see it. You can send it again any time.`,
@@ -183,13 +188,15 @@ export function PlayerProfileScreen() {
           ) : null}
           {rel.kind === "incoming" ? (
             <>
-              <Button label={t("friends.acceptRequest")} disabled={busy} onPress={() => void run(() => accept(rel.id))} />
+              <Button label={t("friends.acceptRequest")} disabled={busy} onPress={() => void run("accept", () => accept(rel.id))} />
               <Button
                 label={t("common.ignore")}
                 variant="ghost"
                 disabled={busy}
+                working={pending === "ignore"}
                 onPress={() =>
                   void confirmThen(
+                    "ignore",
                     {
                       title: `Ignore ${name}?`,
                       message: t("friends.cancelRequestBody"),
@@ -205,14 +212,16 @@ export function PlayerProfileScreen() {
           {rel.kind === "friends" ? (
             <>
               {canInvite ? (
-                <Button label={t("friends.inviteToRoom")} disabled={busy} onPress={() => void run(() => inviteToRoom(userId, roomCode!, stake))} />
+                <Button label={t("friends.inviteToRoom")} disabled={busy} working={pending === "invite"} onPress={() => void run("invite", () => inviteToRoom(userId, roomCode!, stake))} />
               ) : null}
               <Button
                 label={t("friends.removeFriend")}
                 variant="ghost"
                 disabled={busy}
+                working={pending === "remove"}
                 onPress={() =>
                   void confirmThen(
+                    "remove",
                     {
                       title: `Remove ${name}?`,
                       message:
@@ -235,8 +244,10 @@ export function PlayerProfileScreen() {
             label={t("friends.block")}
             variant="ghost"
             disabled={busy}
+            working={pending === "block"}
             onPress={() =>
               void confirmThen(
+                "block",
                 {
                   title: `Block ${name}?`,
                   message:

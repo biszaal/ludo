@@ -8,12 +8,18 @@
  * page-scale buttons (52pt tall, 24pt of padding a side) cannot share a list
  * row with an avatar and a name on a small phone — the label ends up wrapping
  * mid-word. Compact still clears a 44pt tap target once the under-edge counts.
+ *
+ * `working` is the pressed button's own "on it" state while its request is in
+ * flight: it keeps its colour, takes no second tap and breathes a sheen (see
+ * WorkingSheen). Pass the doing-word as the label ("Claiming…"). Use
+ * `disabled` for the OTHER buttons that must wait meanwhile.
  */
 
 import { Pressable, Text, View } from "react-native";
 import { depth, font, palette, radius, shade, space } from "../theme";
 import { playSound } from "../lib/sound";
 import { tapLight } from "../lib/haptics";
+import { WorkingSheen } from "./WorkingSheen";
 
 interface ButtonProps {
   label: string;
@@ -25,6 +31,8 @@ interface ButtonProps {
   disabled?: boolean;
   /** Row scale: shorter, tighter, smaller label. Use inside list rows. */
   compact?: boolean;
+  /** This button's request is in flight. Takes precedence over `disabled`. */
+  working?: boolean;
 }
 
 export function Button({
@@ -35,7 +43,11 @@ export function Button({
   variant = "fill",
   disabled = false,
   compact = false,
+  working = false,
 }: ButtonProps) {
+  // Working takes no tap either, but it must not LOOK disabled.
+  const inert = disabled || working;
+  const greyed = disabled && !working;
   const faceHeight = compact ? 40 : 52;
   const padX = compact ? space.md : space.xl;
   // Never wrap a label, and cap how far accessibility text scaling can push a
@@ -50,10 +62,10 @@ export function Button({
           playSound("tap");
           tapLight();
         }}
-        disabled={disabled}
+        disabled={inert}
         accessibilityRole="button"
         accessibilityLabel={label}
-        accessibilityState={{ disabled }}
+        accessibilityState={{ disabled: inert, busy: working }}
         style={({ pressed }) => ({
           minWidth: 44,
           minHeight: faceHeight + depth.edge, // match a fill button's total height
@@ -63,12 +75,14 @@ export function Button({
           justifyContent: "center",
           borderWidth: 1,
           borderColor: palette.hairline,
+          overflow: "hidden",
           opacity: pressed ? 0.85 : 1,
         })}
       >
+        {working ? <WorkingSheen color={palette.porcelain} /> : null}
         <Text
           {...labelProps}
-          style={{ fontFamily: font.semibold, fontSize: labelSize, color: disabled ? palette.mutedSteel : palette.porcelain }}
+          style={{ fontFamily: font.semibold, fontSize: labelSize, color: greyed ? palette.mutedSteel : palette.porcelain }}
         >
           {label}
         </Text>
@@ -76,7 +90,7 @@ export function Button({
     );
   }
 
-  const face = disabled ? palette.liftedSlate : color;
+  const face = greyed ? palette.liftedSlate : color;
   const edge = shade(face, -0.45);
 
   return (
@@ -87,13 +101,13 @@ export function Button({
         tapLight();
       }}
       style={{ minWidth: 44, minHeight: 44 }}
-      disabled={disabled}
+      disabled={inert}
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled }}
+      accessibilityState={{ disabled: inert, busy: working }}
     >
       {({ pressed }) => {
-        const down = pressed && !disabled;
+        const down = pressed && !inert;
         return (
           <View
             style={{
@@ -101,7 +115,7 @@ export function Button({
               backgroundColor: edge,
               paddingBottom: down ? 1 : depth.edge,
               marginTop: down ? depth.edge - 1 : 0,
-              ...(disabled ? {} : depth.shadow),
+              ...(greyed ? {} : depth.shadow),
             }}
           >
             <View
@@ -114,11 +128,15 @@ export function Button({
                 backgroundColor: face,
                 borderTopWidth: 1,
                 borderTopColor: depth.highlight,
+                overflow: "hidden",
               }}
             >
+              {/* The label's own colour contrasts with any face, so it makes a
+                  sheen that reads on porcelain and on gold alike. */}
+              {working ? <WorkingSheen color={textColor} /> : null}
               <Text
                 {...labelProps}
-                style={{ fontFamily: font.semibold, fontSize: labelSize, color: disabled ? palette.mutedSteel : textColor }}
+                style={{ fontFamily: font.semibold, fontSize: labelSize, color: greyed ? palette.mutedSteel : textColor }}
               >
                 {label}
               </Text>
