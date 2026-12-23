@@ -487,8 +487,8 @@ export const DICE_SKINS: Record<DiceSkinId, DiceSkin> = {
     pip: { color: "#FFFFFF", shape: "numeral", glow: "#5FA8F0" },
     edge: "#6FA3D8",
     frame: "#F4FAFF",
-    sheen: 0.9,
-    clarity: 0.72,
+    sheen: 0.5,
+    clarity: 0.8,
   },
   sovereign: {
     id: "sovereign",
