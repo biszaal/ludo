@@ -32,6 +32,7 @@ import { canSit, MODE_UNAVAILABLE, modeColumns, modeOfState, modeOpen, parseMode
 import { afterGameWrite, seatBots } from "./bots.ts";
 import { startGameNow } from "./deal.ts";
 import { endIfNoHumansLeft, settleIfFinished } from "./finish.ts";
+import { recordOnlineExit } from "./exits.ts";
 import { walletApply } from "./wallet.ts";
 import { attachReferral } from "./referral.ts";
 
@@ -384,6 +385,7 @@ export async function opLeave(
   }
 
   afterResponse(admin.from("moves").insert({ game_id: gameId, player_id: me.id, action: { action: "leave" } }));
+  afterResponse(recordOnlineExit(admin, gameId, state, { playerId: me.id, userId }, "leave"));
   await settleIfFinished(admin, gameId, next);
   afterGameWrite(admin, gameId, !!game.has_bots, next, state);
   return json({ state: next, v: v + 1 });
