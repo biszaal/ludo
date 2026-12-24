@@ -26,6 +26,7 @@ import {
   turnDeadline,
   type Json,
   type SupabaseClient,
+  UNIQUE_VIOLATION,
   WRITE_FAILED,
 } from "./lib.ts";
 import { canSit, MODE_UNAVAILABLE, modeColumns, modeOfState, modeOpen, parseMode, rulesForMode } from "./modes.ts";
@@ -96,6 +97,16 @@ export async function opCreate(
   return json({ gameId: game.id, roomCode: game.roomCode, playerId: player.id, stake, mode });
 }
 
+/** Every chair at a table, in order. */
+const SEATS = COLOR_ORDER.map((_, seat) => seat);
+
+/** What the seat trigger (0077) raises once a room has started or gone. */
+const ROOM_CLOSED = "P0001";
+
+/** Tries at a seat before giving up. Each miss means somebody else just sat down
+ *  or moved, and three others are all there can be. */
+const JOIN_ATTEMPTS = 4;
+
 export async function opJoin(
   admin: SupabaseClient,
   userId: string,
@@ -128,28 +139,47 @@ export async function opJoin(
   const stake = (game.stake as number | null) ?? 0;
   const mode = parseMode(game.mode) ?? "classic";
 
-  const { data: existing } = await admin.from("players").select("id, user_id, seat").eq("game_id", game.id).order("seat");
-  const mine = existing?.find((p) => p.user_id === userId);
-  if (mine) return json({ gameId: game.id, roomCode, playerId: mine.id, stake, mode });
-  if ((existing?.length ?? 0) >= 4) return noRoom;
-  // Only here, where a join would otherwise succeed: anywhere earlier this would
-  // tell a code sweep something the one refusal above exists not to.
-  if (!canSit(mode, features)) return json({ error: "Update the app to join this Blitz room." });
+  let playerId: string | null = null;
+  for (let attempt = 1; playerId === null; attempt++) {
+    const { data: existing, error: readError } = await admin
+      .from("players")
+      .select("id, user_id, seat")
+      .eq("game_id", game.id)
+      .order("seat");
+    if (readError) return safeError("room.join", readError, "Could not join.");
+    const mine = existing?.find((p) => p.user_id === userId);
+    if (mine) return json({ gameId: game.id, roomCode, playerId: mine.id, stake, mode });
 
-  const seat = existing?.length ?? 0;
-  const { data: player, error } = await admin
-    .from("players")
-    .insert({ game_id: game.id, user_id: userId, color: seatColor(seat, String(game.id)), seat, app_version: appVersion })
-    .select("id")
-    .single();
-  if (error || !player) return safeError("room.join", error, "Could not join.");
+    // The lowest free chair, not "how many are here": a guest who leaves takes
+    // their row along and nobody is renumbered, so there can be a gap.
+    const taken = new Set((existing ?? []).map((p) => Number(p.seat)));
+    const seat = SEATS.find((n) => !taken.has(n));
+    if (seat === undefined) return noRoom;
+    // Only here, where a join would otherwise succeed: anywhere earlier this would
+    // tell a code sweep something the one refusal above exists not to.
+    if (!canSit(mode, features)) return json({ error: "Update the app to join this Blitz room." });
+
+    const { data: player, error } = await admin
+      .from("players")
+      .insert({ game_id: game.id, user_id: userId, color: seatColor(seat, String(game.id)), seat, app_version: appVersion })
+      .select("id")
+      .single();
+    if (player) {
+      playerId = String(player.id);
+    } else if (error?.code === ROOM_CLOSED) {
+      return noRoom;
+    } else if (error?.code !== UNIQUE_VIOLATION || attempt >= JOIN_ATTEMPTS) {
+      return safeError("room.join", error, "Could not join.");
+    }
+    // Otherwise somebody took that chair between the read and the write. Look again.
+  }
 
   // Joining a friend's room by its code also records a referral (0082). The
   // SQL refuses old accounts, bots and a disabled programme by itself.
   const host = game.host_user_id ? String(game.host_user_id) : null;
   if (host && host !== userId) afterResponse(attachReferral(admin, userId, host, "room"));
 
-  return json({ gameId: game.id, roomCode, playerId: player.id, stake, mode });
+  return json({ gameId: game.id, roomCode, playerId, stake, mode });
 }
 
 /**
@@ -164,26 +194,32 @@ export async function opJoin(
  *
  * So with exactly two humans the second one moves to seat 2 and the bots take 1
  * and 3. Any other count has no diagonal to preserve (three humans always
- * include an adjacent pair) and simply fills the remaining chairs in order.
+ * include an adjacent pair): the humans close up any gap a leaver left, which is
+ * the order the lobby has been showing them their colours in, and the bots take
+ * the rest.
  *
  * Returns the seats the bots should take.
  */
 async function fillSeats(
   admin: SupabaseClient,
-  seated: { id: string }[],
+  seated: { id: string; seat: number }[],
   colors: readonly string[],
 ): Promise<number[]> {
-  if (seated.length === 2) {
+  const wanted = seated.length === 2 ? [0, 2] : SEATS;
+  const taken = new Set(seated.map((p) => p.seat));
+  for (const [i, player] of seated.entries()) {
+    const seat = wanted[i]!;
+    if (player.seat === seat) continue;
     // The color moves with the seat: players carries unique (game_id, color),
     // so leaving the guest holding seat 1's color would make the bot's insert
     // into that chair collide and quietly leave the table a player short.
-    const { error } = await admin
-      .from("players")
-      .update({ seat: 2, color: colors[2] })
-      .eq("id", seated[1]!.id);
-    if (!error) return [1, 3];
+    const { error } = await admin.from("players").update({ seat, color: colors[seat] }).eq("id", player.id);
+    // Someone sat there a moment ago. Everyone keeps the chair they have.
+    if (error) break;
+    taken.delete(player.seat);
+    taken.add(seat);
   }
-  return [0, 1, 2, 3].slice(seated.length);
+  return SEATS.filter((seat) => !taken.has(seat));
 }
 
 /**
@@ -224,7 +260,7 @@ export async function opStart(
     if (((game.stake as number | null) ?? 0) > 0) {
       return json({ error: "Bots can only fill a friendly room. Coin games need real players." });
     }
-    const { data: seated } = await admin.from("players").select("id").eq("game_id", gameId).order("seat");
+    const { data: seated } = await admin.from("players").select("id, seat").eq("game_id", gameId).order("seat");
     const taken = seated?.length ?? 0;
     // A lone host filling up gets a full table; otherwise top up to four.
     if (taken < COLOR_ORDER.length) {
