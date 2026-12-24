@@ -8,7 +8,7 @@
  */
 
 import { useEffect } from "react";
-import { View } from "react-native";
+import { AppState, View } from "react-native";
 import { ConnectionStrip } from "../components/ConnectionStrip";
 import { DealingOverlay } from "../components/DealingOverlay";
 import { GameView } from "../components/GameView";
@@ -16,7 +16,7 @@ import { useOnlineStore } from "../store/onlineStore";
 import { useProfile } from "../store/profileStore";
 import { colorLabel, useT } from "../i18n";
 import { shortName } from "../lib/format";
-import { reportBoardShown } from "../lib/boardShown";
+import { isForeground, reportBoardShown } from "../lib/boardShown";
 import { setConnected } from "../net/api";
 
 
@@ -64,7 +64,11 @@ export function OnlineGameScreen() {
   const boardUp = state?.status === "active" && !dealing;
   useEffect(() => {
     if (!boardUp || !gameId || !userId) return;
-    reportBoardShown(gameId, (id) => void setConnected(id, userId, true).catch(() => {}));
+    reportBoardShown(
+      gameId,
+      isForeground(AppState.currentState),
+      (id) => void setConnected(id, userId, true).catch(() => {}),
+    );
   }, [boardUp, gameId, userId]);
 
   if (!state) return null;
