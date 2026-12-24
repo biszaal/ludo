@@ -61,7 +61,7 @@ export async function removeFriendship(id: string): Promise<void> {
  *  Goes through the edge function rather than straight to the table: only the
  *  server can reach Expo and actually push this, and an invite that arrives
  *  solely over realtime is one that only reaches people already looking at the
- *  app. The 0015 insert policy still stands as the backstop. */
+ *  app. It is also the only way in: the table takes no client inserts (0100). */
 export async function sendRoomInvite(toUserId: string, roomCode: string, stake = 0): Promise<void> {
   await inviteToRoomOp(toUserId, roomCode, stake);
 }

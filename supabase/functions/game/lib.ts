@@ -6,8 +6,8 @@
  * dependency graph, so the layering above it stays acyclic.
  */
 
-import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { createRemoteJWKSet, jwtVerify } from "https://esm.sh/jose@5";
+import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.112.0";
+import { createRemoteJWKSet, jwtVerify } from "https://esm.sh/jose@5.10.0";
 // @deno-types="../_shared/engine/index.d.ts"
 import type { GameState, Rng } from "../_shared/engine/index.js";
 import { corsHeaders } from "../_shared/cors.ts";
@@ -71,9 +71,14 @@ export { COLOR_ORDER, colorOffset, seatColor, seatColors } from "../_shared/engi
 function genCode(): string {
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   let code = "";
-  for (let i = 0; i < 4; i++) code += alphabet[Math.floor(Math.random() * alphabet.length)];
+  // The code is the only key to a private room, so it must not be predictable
+  // from the codes that came before it.
+  for (let i = 0; i < 4; i++) code += alphabet[Math.floor(cryptoRng() * alphabet.length)];
   return code;
 }
+
+/** For ids that arrive in a request body and end up inside a filter string. */
+export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Postgres unique_violation. */
 export const UNIQUE_VIOLATION = "23505";

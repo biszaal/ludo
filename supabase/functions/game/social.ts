@@ -14,7 +14,7 @@
  * Errors follow the file convention: HTTP 200 with an { error } body.
  */
 
-import { afterResponse, json, LIMITS, rateLimited, rateOk, type SupabaseClient } from "./lib.ts";
+import { afterResponse, json, LIMITS, rateLimited, rateOk, UUID_RE, type SupabaseClient } from "./lib.ts";
 import { displayNameOf, sendPush } from "./push.ts";
 import { opLeave } from "./room.ts";
 import { attachReferral } from "./referral.ts";
@@ -239,13 +239,13 @@ export async function opFriendSearch(admin: SupabaseClient, userId: string, rawN
 /**
  * Send a friend request.
  *
- * RLS already enforces the block check and the rate caps on insert; this op
- * exists to turn those into readable errors and to set auto_decline_at, which
- * needs game_bots visibility the client does not have.
+ * The only way to send one: clients have no insert on friendships (0100). The
+ * block check and the rate cap are therefore this op's to enforce, along with
+ * auto_decline_at, which needs game_bots visibility the client does not have.
  */
 export async function opFriendRequest(admin: SupabaseClient, userId: string, toUserId: string): Promise<Response> {
   reapAutoDeclines(admin);
-  if (!toUserId || toUserId === userId) return json({ error: "That isn't a valid player." });
+  if (!UUID_RE.test(toUserId) || toUserId === userId) return json({ error: "That isn't a valid player." });
   if (!(await rateOk(admin, userId, "friendRequest", FRIEND_REQUESTS_PER_HOUR))) {
     return json({ error: "You've sent a lot of requests. Try again in an hour." });
   }
@@ -303,12 +303,11 @@ export async function opFriendRequest(admin: SupabaseClient, userId: string, toU
 /**
  * Invite a friend to a room, and push it to them.
  *
- * The insert itself was always possible straight from the client under RLS
- * (0015 restricts it to accepted friends), and that policy stays as the hard
- * guarantee. This op exists for the same reason opFriendRequest does: it can
- * give readable errors, and it can do the thing RLS cannot — reach Expo and
- * actually wake the person up. An invite that only arrives when the app is
- * already open is barely an invite.
+ * The only way to send one: clients have no insert on room_invites (0100), so
+ * the friends-only rule, the block check and the rate cap below are the real
+ * ones. It can also do the thing a table write cannot — reach Expo and actually
+ * wake the person up. An invite that only arrives when the app is already open
+ * is barely an invite.
  */
 export async function opRoomInvite(
   admin: SupabaseClient,
@@ -317,7 +316,8 @@ export async function opRoomInvite(
   roomCode: string,
   stake: number,
 ): Promise<Response> {
-  if (!toUserId || toUserId === userId) return json({ error: "That isn't a valid player." });
+  // It goes into the .or() filter below as text, so it has to be an id.
+  if (!UUID_RE.test(toUserId) || toUserId === userId) return json({ error: "That isn't a valid player." });
   if (!(await rateOk(admin, userId, "roomInvite", LIMITS.roomInvite))) {
     return json({ error: "You've sent a lot of invites. Give it a minute." });
   }
@@ -328,8 +328,7 @@ export async function opRoomInvite(
   const { data: blocked } = await admin.rpc("is_blocked", { a: userId, b: toUserId });
   if (blocked === true) return json({ error: "You can't invite this player." });
 
-  // Friends only — mirrors the 0015 insert policy, so a direct-to-table caller
-  // and this op refuse the same set of invites.
+  // Friends only.
   const { data: friendship } = await admin
     .from("friendships")
     .select("id")

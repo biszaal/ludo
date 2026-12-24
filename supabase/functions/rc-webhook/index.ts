@@ -36,7 +36,7 @@
  * moves currency; it can never touch a match outcome.
  */
 
-import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.112.0";
 import { corsHeaders } from "../_shared/cors.ts";
 import { secretMatches } from "../_shared/secret.ts";
 

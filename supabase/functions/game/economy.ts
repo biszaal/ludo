@@ -17,6 +17,7 @@ import {
   QUICK_STAKE,
   rateLimited,
   rateOk,
+  safeError,
   serverConfig,
   utcDay,
   type Json,
@@ -485,6 +486,17 @@ export async function opAdRewardIntent(
     const winnerId = state!.finishedOrder?.[0] ?? state!.winnerPlayerId;
     if (!winnerId || winnerId !== me.id) return nothingToAward;
 
+    // Once per game. ad_reward_settle and a unique index (0100) are what hold
+    // this; asking here saves the player an ad that would pay nothing.
+    const { count: doubled } = await admin
+      .from("ad_rewards")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .eq("placement", "double-pot")
+      .eq("status", "granted")
+      .eq("game_id", gameId);
+    if ((doubled ?? 0) > 0) return nothingToAward;
+
     const stake = (g.stake as number | null) ?? 0;
     const seats = state!.players.length;
     coins = Math.floor((stake * seats) / 2);
@@ -493,10 +505,13 @@ export async function opAdRewardIntent(
 
   const { data: row, error } = await admin
     .from("ad_rewards")
-    .insert({ user_id: userId, placement, coins, game_id: gameId, currency })
+    // The cap travels with the row. The check above only counts what has been
+    // granted so far, and many intents can be open at once; the one that holds
+    // is made again when Google's callback settles this row (0100).
+    .insert({ user_id: userId, placement, coins, game_id: gameId, currency, daily_cap: cap })
     .select("id, coins, currency")
     .single();
-  if (error || !row) return json({ error: error?.message ?? "Could not start the reward." });
+  if (error || !row) return safeError("adReward.intent", error, "Could not start the reward.");
 
   return json({ nonce: row.id as string, coins: row.coins as number, currency: row.currency as string });
 }

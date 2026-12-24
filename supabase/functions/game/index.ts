@@ -108,7 +108,8 @@ Deno.serve(async (req: Request) => {
     // Which build is speaking. Absent from every client shipped before the
     // handshake existed, and null is the honest record of that — the fold gate
     // downstream must read "unknown" as "cannot fold", never as "current".
-    const appVersion = typeof body.appVersion === "string" ? body.appVersion : null;
+    // Clamped: it is stored on the seat, and it is whatever the caller typed.
+    const appVersion = typeof body.appVersion === "string" ? body.appVersion.slice(0, 32) : null;
 
     const token = (req.headers.get("Authorization") ?? "").replace("Bearer ", "");
     const userId = await authUserId(admin, token);

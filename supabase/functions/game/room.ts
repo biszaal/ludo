@@ -142,7 +142,7 @@ export async function opJoin(
     .insert({ game_id: game.id, user_id: userId, color: seatColor(seat, String(game.id)), seat, app_version: appVersion })
     .select("id")
     .single();
-  if (error || !player) return json({ error: error?.message ?? "Could not join." });
+  if (error || !player) return safeError("room.join", error, "Could not join.");
 
   // Joining a friend's room by its code also records a referral (0082). The
   // SQL refuses old accounts, bots and a disabled programme by itself.
