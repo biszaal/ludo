@@ -13,7 +13,9 @@ import type { SupabaseClient } from "./lib.ts";
 // deno-lint-ignore no-explicit-any
 type Any = any;
 
-const T0 = Date.parse("2026-12-23T13:44:44Z");
+// Ten minutes ago, not a fixed date: recordOnlineExit reads the real clock, and
+// an account only counts as new for a day.
+const T0 = Date.now() - 10 * 60_000;
 const at = (s: number) => new Date(T0 + s * 1000).toISOString();
 
 function inputs(over: Partial<ExitInputs> = {}): ExitInputs {
