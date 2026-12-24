@@ -44,11 +44,15 @@ function gameRow(opts: { status?: string; winner?: string | null; seatedUsers?: 
 /**
  * Stub covering the reads opAdRewardIntent makes:
  *   rpc("rate_limit_hit")            -> allowed
- *   from("ad_rewards").select(count) -> 0 grants used today
+ *   from("ad_rewards").select(count) -> 0 grants used today, and `doubled`
+ *                                       double-pots already paid for this game
  *   from("games").select().maybeSingle() -> `game`, or null for "no such game"
- *   from("ad_rewards").insert()      -> the minted intent
+ *   from("ad_rewards").insert()      -> the minted intent, or `insertError`
  */
-function stubClient(game: unknown): { client: SupabaseClient; inserted: Record<string, unknown>[] } {
+function stubClient(
+  game: unknown,
+  { doubled = 0, insertError = null }: { doubled?: number; insertError?: { message: string } | null } = {},
+): { client: SupabaseClient; inserted: Record<string, unknown>[] } {
   const inserted: Record<string, unknown>[] = [];
   const client = {
     rpc: () => Promise.resolve({ data: true, error: null }),
@@ -58,23 +62,30 @@ function stubClient(game: unknown): { client: SupabaseClient; inserted: Record<s
           select: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({ data: game, error: null }) }) }),
         };
       }
-      // ad_rewards: the daily-cap count, then the insert.
+      // ad_rewards: the daily-cap count, the per-game count, then the insert.
       return {
-        select: () => ({
-          eq: () => ({
-            eq: () => ({
-              eq: () => ({ gte: () => Promise.resolve({ count: 0, error: null }) }),
-            }),
-          }),
-        }),
+        select: () => {
+          const filters: Record<string, unknown> = {};
+          const query = {
+            eq: (column: string, value: unknown) => {
+              filters[column] = value;
+              return query;
+            },
+            gte: () => query,
+            then: (done: (r: unknown) => unknown) =>
+              Promise.resolve({ count: filters.game_id === GAME ? doubled : 0, error: null }).then(done),
+          };
+          return query;
+        },
         insert: (row: Record<string, unknown>) => {
           inserted.push(row);
           return {
             select: () => ({
-              single: () => Promise.resolve({
-                data: { id: "reward-row", coins: row.coins, currency: row.currency },
-                error: null,
-              }),
+              single: () => Promise.resolve(
+                insertError
+                  ? { data: null, error: insertError }
+                  : { data: { id: "reward-row", coins: row.coins, currency: row.currency }, error: null },
+              ),
             }),
           };
         },
@@ -154,4 +165,27 @@ Deno.test("double-pot without a game id is refused before any lookup", async () 
 
   assertEquals((await body(res)).error, "Missing game.");
   assertEquals(inserted.length, 0);
+});
+
+Deno.test("a game that already paid its double-pot is not offered another", async () => {
+  const { client, inserted } = stubClient(gameRow({ winner: MY_SEAT }), { doubled: 1 });
+  const res = await opAdRewardIntent(client, ME, "double-pot", GAME);
+
+  assertEquals((await body(res)).error, REFUSAL);
+  assertEquals(inserted.length, 0);
+});
+
+Deno.test("every intent carries the cap the settlement has to enforce", async () => {
+  // Without it, intents minted while none was granted yet would all pay.
+  const { client, inserted } = stubClient(gameRow({ winner: MY_SEAT }));
+  for (const placement of ["coins", "free-entry", "double-pot"]) {
+    await opAdRewardIntent(client, ME, placement, placement === "double-pot" ? GAME : null);
+  }
+  assertEquals(inserted.map((r) => r.daily_cap), [8, 5, 3]);
+});
+
+Deno.test("a database error is logged, not sent to the player", async () => {
+  const { client } = stubClient(null, { insertError: { message: 'column "daily_cap" of relation "ad_rewards" does not exist' } });
+  const res = await opAdRewardIntent(client, ME, "coins", null);
+  assertEquals((await body(res)).error, "Could not start the reward.");
 });

@@ -19,10 +19,10 @@
  * Terms we mask. Deliberately short and general — slurs plus the strongest
  * profanity, not a list that tries to police tone.
  *
- * Entries are matched against the NORMALISED form of a token (see `normalise`),
- * so they must be written lowercase and letters-only.
+ * Written lowercase, letters only, in their normal spelling. A doubled letter
+ * counts: see `isBlockedWord`.
  */
-const BLOCKED = new Set([
+export const BLOCKED_WORDS = [
   "fuck", "fucker", "fucking", "motherfucker", "shit", "bullshit", "bitch",
   "cunt", "whore", "slut", "wanker", "bastard", "asshole", "arsehole",
   "dickhead", "prick", "twat", "pussy",
@@ -30,7 +30,7 @@ const BLOCKED = new Set([
   "nigger", "nigga", "faggot", "fag", "retard", "retarded", "tranny",
   "chink", "spic", "kike", "paki", "wetback", "coon",
   "rape", "rapist",
-]);
+];
 
 /** Common character substitutions, so `sh1t` and `fu(k` normalise like the word. */
 const LEET: Record<string, string> = {
@@ -38,35 +38,57 @@ const LEET: Record<string, string> = {
   "8": "b", "9": "g", "@": "a", "$": "s", "!": "i", "|": "i", "(": "c", "*": "",
 };
 
-/**
- * Reduce one token to the form the list is written in.
- *
- * Three steps, each closing an obvious dodge: substitute leet characters, drop
- * everything that is not a letter (so `f.u.c.k` and `f u c k`'s glued form
- * collapse), then squeeze runs of the same letter to one (`fuuuuck`).
- *
- * The squeeze is why the list holds no doubled letters. It also means a word
- * that legitimately doubles a letter must be written singly here.
- */
-export function normalise(token: string): string {
-  const substituted = [...token.toLowerCase()].map((c) => LEET[c] ?? c).join("");
-  const letters = substituted.replace(/[^a-z]/g, "");
-  return letters.replace(/(.)\1+/g, "$1");
+/** Substitute leet characters, then drop everything that is not a letter (so
+ *  `f.u.c.k` and `f u c k`'s glued form collapse). */
+function lettersOf(token: string): string {
+  return [...token.toLowerCase()].map((c) => LEET[c] ?? c).join("").replace(/[^a-z]/g, "");
 }
 
-/** Is this one token a blocked term? Exported for the test, and for the client
- *  if it ever wants to grey the send button rather than mask after the fact. */
+/** Reduce one token to its squeezed spelling: letters only, and runs of the same
+ *  letter cut to one, so `fuuuuck` and `fuck` are the same thing. */
+export function normalise(token: string): string {
+  return lettersOf(token).replace(/(.)\1+/g, "$1");
+}
+
+/** Runs of one letter: "nigga" -> ["n", "i", "gg", "a"]. */
+const runs = (letters: string): string[] => letters.match(/(.)\1*/g) ?? [];
+
+/** Squeezed spelling -> how long each run is in the words that squeeze to it. */
+const BLOCKED = new Map<string, number[][]>();
+for (const word of BLOCKED_WORDS) {
+  const key = normalise(word);
+  BLOCKED.set(key, [...(BLOCKED.get(key) ?? []), runs(word).map((r) => r.length)]);
+}
+
+/**
+ * Is this one token a blocked term? Exported for the test, and for the client
+ * if it ever wants to grey the send button rather than mask after the fact.
+ *
+ * Every letter may be stretched, but not shortened: the squeezed spelling finds
+ * the word, and each run must then be at least as long as the word's own. That
+ * is what tells a slur with a double g from the country with one.
+ *
+ * Read twice, because "!" and "(" are letters inside a word and punctuation
+ * around it: once as typed (`pak!`, `(unt`), once without the punctuation at
+ * either end (`fuck!`, `(shit)`).
+ */
 export function isBlockedWord(token: string): boolean {
+  const bare = token.replace(/^[^\p{L}\p{N}@$]+|[^\p{L}\p{N}@$]+$/gu, "");
+  return matchesList(token) || matchesList(bare);
+}
+
+function matchesList(token: string): boolean {
   const n = normalise(token);
   if (n.length < 3) return false; // too short to be anything but a false positive
-  return BLOCKED.has(n);
+  const typed = runs(lettersOf(token));
+  return (BLOCKED.get(n) ?? []).some((lengths) => lengths.every((min, i) => typed[i]!.length >= min));
 }
 
 /**
  * Mask blocked terms in a message, preserving everything else exactly.
  *
  * Tokenised on runs of non-space so punctuation travels with its word — that is
- * what lets `f.u.c.k` and `fuck!` both normalise to the same thing. The mask is
+ * what lets `f.u.c.k` and `fuck!` both be caught. The mask is
  * as long as the token it replaced, so the line does not visibly change shape.
  */
 export function maskProfanity(text: string): string {
