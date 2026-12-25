@@ -8,7 +8,7 @@
  * the UI is frozen. These tests pin the watchdog that breaks that deadlock.
  */
 
-import { describe, it, expect, afterEach, vi } from "vitest";
+import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { createGame, type GameState } from "@ludo/engine";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 
@@ -48,6 +48,7 @@ vi.mock("../src/net/api", () => ({
 
 import * as api from "../src/net/api";
 import { TURN_SECONDS, useOnlineStore } from "../src/store/onlineStore";
+import { useNav } from "../src/store/navStore";
 
 const store = useOnlineStore;
 
@@ -203,5 +204,122 @@ describe("autopilot while an action of our own is in flight", () => {
 
     settle({ state: myTurn(), v: 2 });
     await vi.advanceTimersByTimeAsync(0);
+  });
+});
+
+/**
+ * The server frees a guest's seat in a waiting friend room once the app has been
+ * away for a couple of minutes (0101). Coming back must put them straight back
+ * in: from their side they only answered a message.
+ */
+describe("coming back to a waiting room after the seat was freed", () => {
+  const seat = (id: string, userId: string, n: number): api.LobbyPlayer => ({
+    id,
+    user_id: userId,
+    color: "red",
+    seat: n,
+    is_host: n === 0,
+    is_connected: true,
+    is_bot: false,
+    rematch_vote: null,
+    rematch_voted_at: null,
+  });
+  const HOST_SEAT = seat("p2", "u2", 0);
+  const waitingRow = { ...row(myTurn(), 0), status: "waiting", state: null } as unknown as api.GameRow;
+  const membership = (myPlayerId: string, gameId = "g1") => ({ gameId, roomCode: "ABCD", userId: "u1", myPlayerId });
+
+  // clearAllMocks keeps answers that were queued and never asked for.
+  beforeEach(() => {
+    vi.mocked(api.joinGame).mockReset();
+    vi.mocked(api.fetchGame).mockReset();
+    vi.mocked(api.getLobby).mockReset().mockResolvedValue([]);
+  });
+
+  async function sitInRoom(mySeat = seat("p1", "u1", 1)): Promise<void> {
+    vi.mocked(api.subscribeGame).mockImplementation(() => ({}) as RealtimeChannel);
+    vi.mocked(api.joinGame).mockResolvedValueOnce(membership("p1"));
+    vi.mocked(api.getLobby).mockResolvedValueOnce([HOST_SEAT, mySeat]);
+    vi.mocked(api.fetchGame).mockResolvedValueOnce(waitingRow);
+    await store.getState().join("ABCD");
+    expect(store.getState().status).toBe("lobby");
+    vi.mocked(api.joinGame).mockClear();
+    vi.mocked(api.subscribeGame).mockClear();
+    // From here on the room is invisible, as it is to anyone without a seat.
+    vi.mocked(api.getLobby).mockResolvedValueOnce([]);
+    vi.mocked(api.fetchGame).mockRejectedValueOnce(new api.RowGoneError("game"));
+  }
+
+  async function returnToApp(): Promise<void> {
+    await store.getState().resync();
+    await vi.advanceTimersByTimeAsync(5_000);
+  }
+
+  it("takes a seat again and stays on the same screen", async () => {
+    vi.useFakeTimers();
+    await sitInRoom();
+    const screens = useNav.getState().stack.length;
+    vi.mocked(api.joinGame).mockResolvedValueOnce(membership("p1-again"));
+    vi.mocked(api.getLobby).mockResolvedValueOnce([HOST_SEAT, seat("p1-again", "u1", 1)]);
+    vi.mocked(api.fetchGame).mockResolvedValueOnce(waitingRow);
+
+    await returnToApp();
+
+    expect(api.joinGame).toHaveBeenCalledExactlyOnceWith("ABCD");
+    const st = store.getState();
+    expect([st.status, st.error, st.myPlayerId]).toEqual(["lobby", null, "p1-again"]);
+    expect(st.lobby.map((p) => p.id)).toEqual(["p2", "p1-again"]);
+    expect(useNav.getState().stack.length).toBe(screens);
+    // The old subscription was refused along with the seat.
+    expect(api.subscribeGame).toHaveBeenCalledTimes(1);
+  });
+
+  it("says the room is gone when it has closed, filled or started, and asks only once", async () => {
+    vi.useFakeTimers();
+    await sitInRoom();
+    vi.mocked(api.joinGame).mockRejectedValueOnce(new Error("That code isn't open. Check it and try again."));
+    await returnToApp();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(api.joinGame).toHaveBeenCalledTimes(1);
+    expect(store.getState().status).toBe("error");
+    expect(store.getState().error).toBeTruthy();
+  });
+
+  it("does not walk into a different room that has since been given the same code", async () => {
+    vi.useFakeTimers();
+    await sitInRoom();
+    vi.mocked(api.joinGame).mockResolvedValueOnce(membership("px", "g2"));
+    await returnToApp();
+    expect(api.leaveAction).toHaveBeenCalledExactlyOnceWith("g2");
+    expect([store.getState().status, store.getState().gameId]).toEqual(["error", "g1"]);
+  });
+
+  it("gives the seat back when the player leaves while it is being taken", async () => {
+    vi.useFakeTimers();
+    await sitInRoom();
+    let answer!: (m: ReturnType<typeof membership>) => void;
+    vi.mocked(api.joinGame).mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    await returnToApp();
+    expect(api.joinGame).toHaveBeenCalledTimes(1);
+    await store.getState().leave();
+    vi.mocked(api.leaveAction).mockClear();
+    answer(membership("p1-again"));
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(api.leaveAction).toHaveBeenCalledExactlyOnceWith("g1");
+    expect([store.getState().status, store.getState().gameId]).toEqual(["idle", null]);
+  });
+
+  it("leaves a host and a game in progress as they were", async () => {
+    vi.useFakeTimers();
+    await sitInRoom({ ...seat("p1", "u1", 1), is_host: true });
+    await returnToApp();
+    expect(store.getState().status).toBe("error");
+    store.getState().leave();
+
+    await joinActiveGame(myTurn());
+    vi.mocked(api.joinGame).mockClear();
+    vi.mocked(api.fetchGame).mockRejectedValueOnce(new api.RowGoneError("game"));
+    await returnToApp();
+    expect(store.getState().status).toBe("error");
+    expect(api.joinGame).not.toHaveBeenCalled();
   });
 });
