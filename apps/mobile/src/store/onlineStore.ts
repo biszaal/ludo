@@ -2093,6 +2093,8 @@ async function runResync(gameId: string): Promise<void> {
       // tell the player instead of spinning silently.
       resyncBackoffMs = 0;
       resyncAgain = false;
+      // The one case with a way back: a friend room still waiting for players.
+      if (await retakeSeat(gameId)) return;
       // Re-check the guard from the top of this function: the awaits above mean
       // the player may have left and joined a DIFFERENT game while we waited,
       // and failing that one over this one's dead row would be a fresh bug.
@@ -2114,6 +2116,48 @@ async function runResync(gameId: string): Promise<void> {
       resyncAgain = false;
       scheduleResync(gameId, resyncWantsLobby);
     }
+  }
+}
+
+/**
+ * Sit back down in a friend room whose seat was freed while the app was away.
+ *
+ * The server frees a guest's seat after a couple of minutes in the background
+ * (0101), because it cannot tell a closed app from one put aside to answer a
+ * message. The player who only answered a message is still looking at the lobby,
+ * so take a seat again with the code already on their screen rather than show
+ * them an error and make them type it.
+ *
+ * Asked once: a room that has closed, filled up or started refuses, and the
+ * caller then says the room is gone. Returns true when there is nothing left to
+ * tell the player.
+ */
+async function retakeSeat(gameId: string): Promise<boolean> {
+  const st = useOnlineStore.getState();
+  if (st.gameId !== gameId || st.status !== "lobby" || st.isQuick || st.isHost || !st.roomCode) return false;
+  const generation = OnlineAccount.generationNow();
+  try {
+    const m = await api.joinGame(st.roomCode);
+    if (accountMoved(generation)) return true;
+    // They tapped Leave while this was in flight, or the code now belongs to
+    // another room. Either way this seat is not wanted, so it must not be held.
+    const left = !isCurrentGame(gameId);
+    if (left || m.gameId !== gameId) {
+      void api.leaveAction(m.gameId).catch(() => {});
+      return left;
+    }
+    // Before the reads, as in join(): a change in between must not be missed.
+    // The old channel was authorised by the seat that is gone.
+    subscribe(gameId);
+    const lobby = await api.getLobby(gameId);
+    if (!isCurrentGame(gameId)) return true;
+    useOnlineStore.setState({ myPlayerId: m.myPlayerId, lobby, error: null });
+    void fetchProfiles(lobby);
+    const row = await api.fetchGame(gameId);
+    if (isCurrentGame(gameId)) applyGameRow(row, false);
+    return true;
+  } catch {
+    return !isCurrentGame(gameId);
   }
 }
 

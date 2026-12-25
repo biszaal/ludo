@@ -33,8 +33,11 @@ interface Room {
   players: Row[];
   /** Runs once, just before the next seat is written: whoever got there first. */
   beforeInsert: (() => void) | null;
+  /** The same, just before the next seat is changed. */
+  beforeUpdate: (() => void) | null;
   /** Seat writes attempted. */
   inserts: number;
+  updates: number;
   /** When set, every seat write fails with this instead. */
   failWith: { code?: string; message: string } | null;
   sit: (userId: string, seat: number) => void;
@@ -46,9 +49,11 @@ function room(seats: Record<number, string>): Room {
     game: { id: GAME, room_code: "ABCD", status: "waiting", stake: 0, mode: "classic", is_quick: false, host_user_id: HOST, has_bots: false, state: null, state_version: 0 },
     players: [],
     beforeInsert: null,
+    beforeUpdate: null,
     inserts: 0,
+    updates: 0,
     failWith: null,
-    sit: (userId, seat) => void self.players.push({ id: `row-${userId}`, game_id: GAME, user_id: userId, seat, color: seatColor(seat, GAME) }),
+    sit: (userId, seat) => void self.players.push({ id: `row-${userId}`, game_id: GAME, user_id: userId, seat, color: seatColor(seat, GAME), is_connected: true }),
   };
   for (const [seat, id] of Object.entries(seats)) self.sit(id, Number(seat));
 
@@ -75,6 +80,12 @@ function room(seats: Record<number, string>): Room {
       const row = { id: `row-${payload.user_id}`, ...payload };
       self.players.push(row);
       return { data: [row], error: null };
+    }
+    if (verb === "update") {
+      self.updates++;
+      const first = self.beforeUpdate;
+      self.beforeUpdate = null;
+      first?.();
     }
     const rows = self.players.filter(match).sort((a, b) => Number(a.seat) - Number(b.seat));
     if (verb === "update") {
@@ -167,6 +178,31 @@ Deno.test("a double tap on Join returns the seat the first tap got", async () =>
   r.beforeInsert = () => r.sit(user(1), 1);
   assertEquals((await join(r, user(1))).playerId, `row-${user(1)}`);
   assertEquals(r.players.length, 2);
+});
+
+Deno.test("rejoining after closing the app marks the seat as back", async () => {
+  // Reopening the app and typing the code again used to return the old seat still
+  // marked away, and the cleanup (0101) would then free it under a player who is
+  // sitting right there.
+  const r = room({ 0: HOST, 1: user(1) });
+  const mine = r.players.find((p) => p.user_id === user(1))!;
+  mine.is_connected = false;
+  assertEquals((await join(r, user(1))).playerId, `row-${user(1)}`);
+  assertEquals(mine.is_connected, true);
+  assertEquals([r.players.length, r.inserts], [2, 0]);
+
+  // Already marked here: nothing to write.
+  const updates = r.updates;
+  assertEquals((await join(r, user(1))).playerId, `row-${user(1)}`);
+  assertEquals(r.updates, updates);
+});
+
+Deno.test("rejoining just as the seat is freed gets a seat all the same", async () => {
+  const r = room({ 0: HOST, 1: user(1) });
+  r.players.find((p) => p.user_id === user(1))!.is_connected = false;
+  r.beforeUpdate = () => void (r.players = r.players.filter((p) => p.user_id !== user(1)));
+  assertEquals((await join(r, user(1))).error, undefined);
+  assertEquals(seatOf(r, user(1)), 1);
 });
 
 Deno.test("a room that starts while someone is joining gives the usual refusal", async () => {

@@ -143,12 +143,24 @@ export async function opJoin(
   for (let attempt = 1; playerId === null; attempt++) {
     const { data: existing, error: readError } = await admin
       .from("players")
-      .select("id, user_id, seat")
+      .select("id, user_id, seat, is_connected")
       .eq("game_id", game.id)
       .order("seat");
     if (readError) return safeError("room.join", readError, "Could not join.");
     const mine = existing?.find((p) => p.user_id === userId);
-    if (mine) return json({ gameId: game.id, roomCode, playerId: mine.id, stake, mode });
+    if (mine) {
+      // Closing the app left the seat marked away, and nothing else marks it as
+      // back until the game starts: the lobby went on saying "Away", and the
+      // cleanup (0101) would free the seat under a player who is sitting in it.
+      const { data: here, error: backError } = mine.is_connected === false
+        ? await admin.from("players").update({ is_connected: true }).eq("id", mine.id).select("id").maybeSingle()
+        : { data: mine, error: null };
+      if (backError) return safeError("room.join", backError, "Could not join.");
+      if (here) return json({ gameId: game.id, roomCode, playerId: mine.id, stake, mode });
+      // Freed between the read and the write: sit down again like anyone else.
+      if (attempt >= JOIN_ATTEMPTS) return safeError("room.join", "seat kept vanishing", "Could not join.");
+      continue;
+    }
 
     // The lowest free chair, not "how many are here": a guest who leaves takes
     // their row along and nobody is renumbered, so there can be a gap.
