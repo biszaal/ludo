@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 import { applyChatEvent, markChatFailed, type ChatEvent } from "../src/lib/chat";
+import { latestUnread } from "../src/lib/chatLayout";
 
 type ChatState = Parameters<typeof applyChatEvent>[0];
 
@@ -54,16 +55,35 @@ describe("applyChatEvent", () => {
     expect(st.latestBubbles["a"]).toEqual({ value: "Nice move!", kind: "text", seq: 2 });
   });
 
-  it("caps the transcript at 50 events, dropping the oldest", () => {
-    const events = Array.from({ length: 55 }, (_u, i) => ({
-      kind: "text" as const,
-      value: `m${i}`,
-      fromUserId: "them",
-    }));
-    const st = run(EMPTY, events);
-    expect(st.chat).toHaveLength(50);
-    expect(st.chat[0]!.value).toBe("m5");
-    expect(st.chatSeq).toBe(55);
+  const texts = (n: number) =>
+    Array.from({ length: n }, (_u, i) => ({ kind: "text" as const, value: `m${i}`, fromUserId: "them" }));
+  const emoji = (n: number) =>
+    Array.from({ length: n }, () => ({ kind: "reaction" as const, value: "laugh", fromUserId: "them" }));
+  const textsIn = (st: ChatState) => st.chat.filter((e) => e.kind === "text").map((e) => e.value);
+
+  it("keeps the messages however many emoji are sent after them", () => {
+    // A real four-player game sent over 700 chat events in half an hour, most
+    // of them emoji, and every message older than a few minutes was gone.
+    const st = run(EMPTY, [...texts(3), ...emoji(700)]);
+    expect(textsIn(st)).toEqual(["m0", "m1", "m2"]);
+  });
+
+  it("still has the unread message to show after a burst of emoji", () => {
+    const st = run(EMPTY, [...texts(1), ...emoji(60)]);
+    expect(latestUnread(st.chat, "me", st.chatUnread)?.value).toBe("m0");
+  });
+
+  it("holds only the newest emoji, last, where its sound is read from", () => {
+    const st = run(EMPTY, [...texts(1), ...emoji(5)]);
+    expect(st.chat.map((e) => e.kind)).toEqual(["text", "reaction"]);
+  });
+
+  it("keeps the newest 300 messages, and an emoji costs none of them", () => {
+    const full = run(EMPTY, texts(305));
+    expect(textsIn(full)).toHaveLength(300);
+    expect(textsIn(full)[0]).toBe("m5");
+    expect(full.chatSeq).toBe(305);
+    expect(textsIn(run(full, emoji(1)))).toHaveLength(300);
   });
 
   it("does not count what arrives while the chat is open: it is being read", () => {

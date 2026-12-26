@@ -4,7 +4,9 @@
  * onlineStore applies these transitions to its own state.
  */
 
-const CHAT_CAP = 50;
+/** Messages kept for the room. Far more than a long game sends; it only stops
+ *  the list growing without end. */
+const TEXT_CAP = 300;
 
 /** Longest message we will render, enforced on send AND on receive. */
 export const CHAT_MAX_LEN = 80;
@@ -86,7 +88,13 @@ export interface ChatState {
   latestBubbles: Record<string, { value: string; kind: ChatEvent["kind"]; seq: number }>;
 }
 
-/** Append one event: cap the transcript, count remote-text unread, track bubbles. */
+/**
+ * Append one event: cap the transcript, count remote-text unread, track bubbles.
+ *
+ * An emoji only ever shows as a bubble, so the list keeps just the newest one,
+ * for the code that plays its sound. Kept with the messages under one cap, a
+ * table that likes emoji pushed the whole conversation out within minutes.
+ */
 export function applyChatEvent(
   st: ChatState & { userId: string | null },
   p: Omit<ChatEvent, "id" | "at">,
@@ -96,8 +104,9 @@ export function applyChatEvent(
   const own = p.fromUserId === st.userId;
   // Answering, even with an emoji, means the player has seen what they answer.
   const seen = own || st.chatOpen;
+  const texts = st.chat.filter((e) => e.kind === "text");
   return {
-    chat: [...st.chat, ev].slice(-CHAT_CAP),
+    chat: ev.kind === "text" ? [...texts, ev].slice(-TEXT_CAP) : [...texts, ev],
     chatSeq: seq,
     chatUnread: seen ? 0 : p.kind === "text" ? st.chatUnread + 1 : st.chatUnread,
     latestBubbles: { ...st.latestBubbles, [p.fromUserId]: { value: p.value, kind: p.kind, seq } },
