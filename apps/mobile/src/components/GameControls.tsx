@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { clockStartFor, elapsedSeconds, formatElapsed } from "../lib/gameClock";
-import { font, palette, radius, space, teamColor } from "../theme";
+import { font, palette, radius, space } from "../theme";
 import { useT } from "../i18n";
 
 /**
@@ -57,8 +57,8 @@ export function GameClock({ gameId, running }: { gameId: string; running: boolea
   );
 }
 
-/** Round emoji-glyph button in the game top bar (reactions, chat). */
-export function IconButton({ label, glyph, onPress, showDot = false }: { label: string; glyph: string; onPress: () => void; showDot?: boolean }) {
+/** Emoji-glyph button beside the message bar (reactions). */
+export function IconButton({ label, glyph, onPress }: { label: string; glyph: string; onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -78,19 +78,6 @@ export function IconButton({ label, glyph, onPress, showDot = false }: { label: 
       })}
     >
       <Text style={{ fontSize: 20 }}>{glyph}</Text>
-      {showDot ? (
-        <View
-          style={{
-            position: "absolute",
-            top: 6,
-            right: 6,
-            width: 9,
-            height: 9,
-            borderRadius: radius.pill,
-            backgroundColor: teamColor.red,
-          }}
-        />
-      ) : null}
     </Pressable>
   );
 }

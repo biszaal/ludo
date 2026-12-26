@@ -29,19 +29,21 @@ export const EMOJIS: EmojiSpec[] = [
   { id: "gg", source: require("../../assets/images/emoji/gg.png"), sound: "gg", label: "Good game" },
 ];
 
-const EMOJI_BY_ID: Record<string, EmojiSpec> = Object.fromEntries(EMOJIS.map((e) => [e.id, e]));
+// Maps, not objects: both are looked up with a value another player sent, and an
+// object also answers to "__proto__" and "constructor".
+const EMOJI_BY_ID = new Map(EMOJIS.map((e) => [e.id, e]));
 
 /** Reactions sent by builds that predate the sprite set (raw unicode). */
-const LEGACY: Record<string, string> = {
-  "😂": "laugh",
-  "😭": "cry",
-  "👍": "thumbs",
-  "🔥": "cheer",
-  "😡": "angry",
-  "🎉": "cheer",
-};
+const LEGACY = new Map([
+  ["😂", "laugh"],
+  ["😭", "cry"],
+  ["👍", "thumbs"],
+  ["🔥", "cheer"],
+  ["😡", "angry"],
+  ["🎉", "cheer"],
+]);
 
 /** Sprite for a wire value, or null when it should render as plain text. */
 export function resolveEmoji(value: string): EmojiSpec | null {
-  return EMOJI_BY_ID[value] ?? EMOJI_BY_ID[LEGACY[value] ?? ""] ?? null;
+  return EMOJI_BY_ID.get(value) ?? EMOJI_BY_ID.get(LEGACY.get(value) ?? "") ?? null;
 }

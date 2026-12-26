@@ -75,8 +75,7 @@ export function FrenzyGameScreen() {
           if (spec) playSound(spec.sound);
           setMyBubble({ value, kind: "reaction", seq: (myBubble?.seq ?? 0) + 1 });
         },
-        onSendMessage: () => {},
-        onOpened: () => {},
+        onSendMessage: () => false,
         reactionsOnly: true,
       }
     : undefined;

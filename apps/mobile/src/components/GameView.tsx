@@ -13,10 +13,12 @@ import { trackProductEvent } from "../lib/analytics";
 import { shareChallenge } from "../lib/invite";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Text, View, useWindowDimensions } from "react-native";
-import Animated, { Easing, FadeOut, ZoomIn } from "react-native-reanimated";
+import Animated, { Easing, FadeOut, ZoomIn, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { Color, GameState, Move } from "@ludo/engine";
 import { Board } from "./Board";
+import { ChatBar } from "./ChatBar";
+import type { ChatTurn } from "./ChatHeader";
 import { ChatSheet } from "./ChatSheet";
 import { Dice } from "./Dice";
 import { PauseMenu } from "./PauseMenu";
@@ -53,7 +55,8 @@ import { resolveDiceSkin } from "../render/diceSkins";
 import { setBackInterceptor } from "../store/navStore";
 import { useSettings } from "../store/settingsStore";
 import { payoutSplit, potFor } from "../lib/economy";
-import { formatCompact, formatExact } from "../lib/format";
+import { formatCompact, formatExact, shortName } from "../lib/format";
+import { latestUnread } from "../lib/chatLayout";
 import { GameClock, IconButton, MenuButton } from "./GameControls";
 import { seatFinish } from "../lib/seatFinish";
 import { tokensToWin, variantOf } from "../lib/standings";
@@ -67,6 +70,13 @@ import { colorLabel, useT } from "../i18n";
  *  needs it: that one budgets the board's height by hand, where the stacked one
  *  lets flex do the measuring. */
 const TOP_BAR_HEIGHT = 40;
+
+/** How long chat takes to get out of the way. What the player asked for on the
+ *  way out (a roll, a quick text) waits for it, so they see it happen. */
+const CHAT_CLOSE_MS = 260;
+
+/** Gap between the safe area and the seats once chat has slid the game up. */
+const LIFTED_GAP = 2;
 
 /** Module-level so Board's `onSelectToken` prop keeps a stable identity when
  *  taps are off — a fresh `() => {}` per render defeats Board's memo. */
@@ -116,7 +126,7 @@ interface GameViewProps {
   /** Online: has this seat's player left for good? (dims the chip, "Left"). */
   leftFor?: (playerId: string) => boolean;
   /** Online: active-turn countdown shown on the current player's panel. */
-  turnTimer?: { seq: number; seconds: number } | null;
+  turnTimer?: { seq: number; seconds: number; startedAt: number | null } | null;
   /** Local seat on autopilot: BOT badge on that chip; tapping it reclaims control. */
   autoPilot?: { playerId: string; onTakeControl: () => void } | null;
   /** Small line under the results buttons (e.g. "Waiting for the host…"). */
@@ -163,12 +173,15 @@ export interface GameChat {
   latestBubbles: Record<string, { value: string; kind: "reaction" | "text"; seq: number }>;
   myUserId: string | null;
   onSendReaction: (value: string) => void;
-  onSendMessage: (text: string) => void;
+  /** False if nothing was sent, so the text box keeps what was typed. */
+  onSendMessage: (text: string) => boolean;
+  /** Send a message marked as failed again. */
+  onRetryMessage?: (id: string) => void;
   /** Block a player and report the message that prompted it. Online only —
    *  local play has nobody to report, so the sheet's gesture is inert there. */
   onReport?: (userId: string, message: string) => void;
-  /** Called when the sheet opens — clears the unread badge. */
-  onOpened: () => void;
+  /** The chat came on screen or left it. While it is open nothing is unread. */
+  onOpenChange?: (open: boolean) => void;
   /** Local play: reactions work but there is nobody to text — hide the chat sheet. */
   reactionsOnly?: boolean;
 }
@@ -316,10 +329,14 @@ export function GameView({
   const q = viewColor ? VIEW_QUARTER[viewColor] : 0;
   const colorAtCorner = (screen: number): TeamColor => COLOR_BY_CORNER[(screen - q + 4) % 4]!;
 
-  // Android back: toggle the pause sheet instead of abandoning the game.
+  // Android back: close what is open over the board, then toggle the pause
+  // sheet instead of abandoning the game.
+  const closeTopRef = useRef<(() => void) | null>(null);
+  closeTopRef.current = chatOpen ? () => setChatOpen(false) : reactionsOpen ? () => setReactionsOpen(false) : null;
   useEffect(() => {
     setBackInterceptor(() => {
-      setPaused((p) => !p);
+      if (closeTopRef.current) closeTopRef.current();
+      else setPaused((p) => !p);
       return true;
     });
     return () => setBackInterceptor(null);
@@ -532,13 +549,58 @@ export function GameView({
     return counts;
   }, [state.tokens]);
 
-  const nameForUser = (userId: string): string => {
-    if (chat && userId === chat.myUserId) return "You";
+  /** Who sent a message, as the seat they sit at. */
+  const senderOf = (userId: string) => {
     const pl = state.players.find((p) => p.userId === userId);
-    if (!pl) return t("game.player");
-    if (botFor?.(pl.id)) return `${t("lobby.bot")} · ${colorLabel(pl.color)}`;
-    return nameFor?.(pl.id) ?? colorLabel(pl.color);
+    if (!pl) return { name: t("game.player"), color: palette.mutedSteel };
+    return { name: shortName(nameFor?.(pl.id) ?? colorLabel(pl.color)), color: teamColor[pl.color] };
   };
+
+  // Chat gives way to anything that has the player's full attention: the pause
+  // sheet, a win, the results.
+  const chatAllowed =
+    !!chat && !chat.reactionsOnly && !removed && !finished && !paused && !celebrating && !finishPrompt && !liveStandings;
+  const chatShown = chatOpen && chatAllowed;
+  useEffect(() => {
+    if (!chatAllowed) setChatOpen(false);
+  }, [chatAllowed]);
+  const onChatOpenChange = useRef(chat?.onOpenChange);
+  onChatOpenChange.current = chat?.onOpenChange;
+  useEffect(() => {
+    if (!chatShown) return;
+    onChatOpenChange.current?.(true);
+    return () => onChatOpenChange.current?.(false);
+  }, [chatShown]);
+  // A half-typed message outlives the sheet: rolling mid-sentence is normal.
+  const chatDraft = useRef("");
+
+  /** Close chat, then do this once the board is back in view. */
+  const chatExit = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const closeChatThen = (next: () => void) => {
+    setChatOpen(false);
+    if (chatExit.current) clearTimeout(chatExit.current);
+    chatExit.current = setTimeout(next, CHAT_CLOSE_MS);
+  };
+  useEffect(() => () => {
+    if (chatExit.current) clearTimeout(chatExit.current);
+  }, []);
+
+  // While chat is open the seats and board slide up under the status bar, so
+  // more of the game shows above the sheet. Stacked only: in landscape the
+  // board already has the full height.
+  const lifted = chatShown && !railed;
+  const lift = useSharedValue(0);
+  const liftBy = useSharedValue(0);
+  const areaTop = useRef(0);
+  const gameTop = useRef(0);
+  const measureLift = () => {
+    liftBy.value = Math.max(0, areaTop.current + gameTop.current - LIFTED_GAP);
+  };
+  useEffect(() => {
+    lift.value = withTiming(lifted ? 1 : 0, { duration: 320, easing: Easing.out(Easing.cubic) });
+  }, [lifted, lift]);
+  const liftStyle = useAnimatedStyle(() => ({ transform: [{ translateY: -liftBy.value * lift.value }] }));
+  const topBarStyle = useAnimatedStyle(() => ({ opacity: 1 - lift.value }));
 
   // A corner profile for the player whose (rotated) yard sits at this screen
   // corner (empty spacer if that seat isn't in play, e.g. 2-player diagonal).
@@ -628,7 +690,17 @@ export function GameView({
             botMode={pilot || filledBot}
             onPress={pilot ? autoPilot?.onTakeControl ?? null : null}
           />
-          {bubble ? <ChatBubble value={bubble.value} kind={bubble.kind} seq={bubble.seq} align={align} vAlign={vAlign} /> : null}
+          {bubble ? (
+            <ChatBubble
+              value={bubble.value}
+              kind={bubble.kind}
+              seq={bubble.seq}
+              own={p.userId === chat?.myUserId}
+              hideText={chatShown}
+              align={align}
+              vAlign={vAlign}
+            />
+          ) : null}
         </View>
         {frenzy ? (
           seatDie && !finished && !state.finishedOrder.includes(p.id) && !p.hasLeft ? frenzyDie(p.id, p.color, seatDie) : null
@@ -745,30 +817,32 @@ export function GameView({
     </View>
   );
 
-  // Reactions, chat and menu. Stacked keeps them bottom-left in the thumb zone
+  // Reactions, the message bar and menu. Stacked keeps them in the thumb zone
   // (Ludo Club convention); railed moves them into the rail, which in landscape
   // is where the right thumb already is. A removed seat only watches — the
   // server refuses its messages, so it gets nothing to send them with; the
   // bubbles from the players still at the table keep showing.
+  const unread = chat ? latestUnread(chat.events, chat.myUserId, chat.unread) : null;
+  const messageBar =
+    chat && !removed && !chat.reactionsOnly ? (
+      <ChatBar
+        message={unread ? { id: unread.id, text: unread.value, ...senderOf(unread.fromUserId) } : null}
+        unread={unread ? chat.unread : 0}
+        onPress={() => {
+          setReactionsOpen(false);
+          setChatOpen(true);
+        }}
+        style={railed ? { alignSelf: "stretch" } : { flex: 1 }}
+      />
+    ) : null;
   const actionCluster = (
-    <View style={{ flexDirection: "row", gap: space.sm, marginBottom: space.sm }}>
-      {chat && !removed ? (
-        <>
-          <IconButton label={t("game.reactions")} glyph="🙂" onPress={() => setReactionsOpen((v) => !v)} />
-          {!chat.reactionsOnly ? (
-            <IconButton
-              label="Chat"
-              glyph="💬"
-              showDot={chat.unread > 0}
-              onPress={() => {
-                chat.onOpened();
-                setChatOpen(true);
-              }}
-            />
-          ) : null}
-        </>
-      ) : null}
-      <MenuButton onPress={() => setPaused(true)} />
+    <View style={{ alignSelf: "stretch", gap: space.sm, marginBottom: space.sm }}>
+      {railed ? messageBar : null}
+      <View style={{ flexDirection: "row", justifyContent: railed ? "center" : "flex-start", gap: space.sm }}>
+        {chat && !removed ? <IconButton label={t("game.reactions")} glyph="🙂" onPress={() => setReactionsOpen((v) => !v)} /> : null}
+        {railed ? null : messageBar}
+        <MenuButton onPress={() => setPaused(true)} />
+      </View>
     </View>
   );
 
@@ -797,14 +871,34 @@ export function GameView({
       />
     ) : null;
 
+  // What the chat header says about the turn. The die can still be sitting at
+  // the last roller's corner when the turn arrives; Roll waits for it, exactly
+  // as the die itself does.
+  const canRollFromChat = canRollNow && !heldDie && !rollInFlight;
+  const canRollRef = useRef(canRollFromChat);
+  canRollRef.current = canRollFromChat;
+  const chatTurn: ChatTurn = {
+    mine: !!mySeat && !finished && activeSeat?.id === mySeat.id,
+    name: activeSeat && !finished ? shortName(nameFor?.(activeSeat.id) ?? colorLabel(activeSeat.color)) : null,
+    color: mySeat?.color ?? "blue",
+    clock:
+      turnTimer && turnTimer.startedAt !== null
+        ? { seq: turnTimer.seq, seconds: turnTimer.seconds, startedAt: turnTimer.startedAt }
+        : null,
+    action: canRollFromChat ? "roll" : canAct && state.phase === "awaiting-move" && validMoves.length > 0 ? "move" : null,
+    onTakeOver: autoPilot && autoPilot.playerId === mySeat?.id ? autoPilot.onTakeControl : null,
+  };
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.table?.colors[0] ?? palette.tableBlue }}>
       <TableBackground width={width} height={height} theme={theme} />
       {/* Centered column on tablet so the board and the corner chips share one
           readable width instead of spanning the whole iPad; full-width on phone. */}
       <ContentColumn style={{ flex: 1, paddingHorizontal: space.xl, paddingTop: space.sm, maxWidth: colWidth }}>
-        {topBar}
-        {notice}
+        <Animated.View style={topBarStyle} pointerEvents={lifted ? "none" : "auto"}>
+          {topBar}
+          {notice}
+        </Animated.View>
 
         {railed ? (
           // Board flanked by the two chip columns — each chip stays level with
@@ -834,22 +928,36 @@ export function GameView({
           </View>
         ) : (
           <>
-            <View style={{ flex: 1, justifyContent: "center" }}>
-              {/* Top-of-board profiles (screen corners), then the board, then
-                  bottom. zIndex keeps chat bubbles (which pop past the row's
-                  bounds toward the board) drawing over the board, not under. */}
-              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", marginBottom: space.sm, zIndex: 2 }}>
-                {cornerChip(TL)}
-                {cornerChip(TR)}
-              </View>
+            <View
+              style={{ flex: 1, justifyContent: "center" }}
+              onLayout={(e) => {
+                areaTop.current = e.nativeEvent.layout.y;
+                measureLift();
+              }}
+            >
+              <Animated.View
+                style={liftStyle}
+                onLayout={(e) => {
+                  gameTop.current = e.nativeEvent.layout.y;
+                  measureLift();
+                }}
+              >
+                {/* Top-of-board profiles (screen corners), then the board, then
+                    bottom. zIndex keeps chat bubbles (which pop past the row's
+                    bounds toward the board) drawing over the board, not under. */}
+                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", marginBottom: space.sm, zIndex: 2 }}>
+                  {cornerChip(TL)}
+                  {cornerChip(TR)}
+                </View>
 
-              {boardWithToast}
+                {boardWithToast}
 
-              {/* The local player's yard is bottom-left, so their chip + die live here. */}
-              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", marginTop: space.sm, zIndex: 2 }}>
-                {cornerChip(BL)}
-                {cornerChip(BR)}
-              </View>
+                {/* The local player's yard is bottom-left, so their chip + die live here. */}
+                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", marginTop: space.sm, zIndex: 2 }}>
+                  {cornerChip(BL)}
+                  {cornerChip(BR)}
+                </View>
+              </Animated.View>
             </View>
 
             {messageBlock}
@@ -970,13 +1078,27 @@ export function GameView({
         <ReactionBar onSend={chat.onSendReaction} onClose={() => setReactionsOpen(false)} />
       )}
 
-      {chatOpen && chat && !removed && (
+      {chatShown && chat && (
         <ChatSheet
           events={chat.events}
-          nameForUser={nameForUser}
           myUserId={chat.myUserId}
+          senderOf={senderOf}
+          turn={chatTurn}
+          initialDraft={chatDraft.current}
+          onDraftChange={(draft) => {
+            chatDraft.current = draft;
+          }}
           onSend={chat.onSendMessage}
-          onReport={chat.onReport ?? (() => {})}
+          // One tap says it and gets back to the game, where it pops up by the
+          // player's own avatar.
+          onQuick={(text) => closeChatThen(() => chat.onSendMessage(text))}
+          onRetry={chat.onRetryMessage ?? NOOP}
+          onReport={chat.onReport ?? NOOP}
+          onRoll={() =>
+            closeChatThen(() => {
+              if (canRollRef.current) rollRef.current();
+            })
+          }
           onClose={() => setChatOpen(false)}
         />
       )}

@@ -31,6 +31,12 @@
 export const MAX_STEPS_PER_SECOND = 30;
 
 /**
+ * The share of a turn at which its clock turns red. One number for every clock
+ * that shows it (the ring on the seat, the chat header), so they change together.
+ */
+export const LOW_CLOCK = 0.3;
+
+/**
  * How many distinct positions the clock shows over a turn: one per physical
  * pixel of its length, capped at MAX_STEPS_PER_SECOND over the turn.
  */
