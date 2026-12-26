@@ -21,7 +21,7 @@ export type StartResult = { state: GameState; v: number } | { error: string };
 export async function startGameNow(admin: SupabaseClient, gameId: string): Promise<StartResult> {
   const { data: game } = await admin
     .from("games")
-    .select("id, status, has_bots, state, state_version, is_quick, stake, mode, atomic_quick")
+    .select("id, status, has_bots, state, state_version, is_quick, stake, mode, atomic_quick, dry_turns")
     .eq("id", gameId)
     // Not .single(): a game reaped or cancelled a moment ago is an ordinary
     // "not found", and .single() turns it into an HTTP 406 error instead.
@@ -45,6 +45,11 @@ export async function startGameNow(admin: SupabaseClient, gameId: string): Promi
 
   // A new player alone with bots gets a six on their first roll (firstSix.ts).
   const firstSix = await firstSixSeedsFor(admin, !!game.is_quick, lobby, botIds);
+  // No one has rolled before the deal, so any count on a waiting row is a seed
+  // left by a deal that was refused. The table may have changed since, so the
+  // deal writes this deal's seeds, or none, over it.
+  const leftover = Object.keys((game.dry_turns as Record<string, unknown> | null) ?? {}).length > 0;
+  const dryTurns = firstSix ?? (leftover ? {} : null);
 
   const colors = seatColors(lobby.length, gameId);
   const players = lobby.map((p, i) => ({ id: p.id, userId: p.user_id, color: colors[i]! }));
@@ -57,15 +62,21 @@ export async function startGameNow(admin: SupabaseClient, gameId: string): Promi
   // Paid friend rooms commit every debit and the initial state together.
   // Never fall back to client-side refunds if the RPC is unavailable.
   if (game.atomic_quick || (!game.is_quick && Number(game.stake) > 0)) {
-    // deal_quick_room never writes dry_turns, so the seed goes on the row
-    // first. Guarded on waiting: a deal that already happened is left alone.
-    if (firstSix) {
+    // deal_quick_room never writes dry_turns, so they go on the row first,
+    // guarded like the deal: a room dealt or reseated meanwhile is left alone,
+    // and the deal below refuses it too. A seed that fails to write only costs
+    // the six; a leftover that fails to clear must not reach the game.
+    if (dryTurns) {
       const { error: seedError } = await admin
         .from("games")
-        .update({ dry_turns: firstSix })
+        .update({ dry_turns: dryTurns })
         .eq("id", gameId)
-        .eq("status", "waiting");
-      if (seedError) console.error("[deal.firstSix]", seedError.message);
+        .eq("status", "waiting")
+        .eq("state_version", v);
+      if (seedError) {
+        console.error("[deal.firstSix]", seedError.message);
+        if (leftover) return { error: WRITE_FAILED };
+      }
     }
     const { data, error } = await admin.rpc(game.atomic_quick ? "deal_quick_room" : "deal_staked_room", {
       p_game: gameId, p_version: v, p_state: state,
@@ -94,7 +105,7 @@ export async function startGameNow(admin: SupabaseClient, gameId: string): Promi
       // Decided here and only here — see 0050. Every seat's build is known by
       // now, and it must not be re-asked once the table is being rendered.
       fold_writes: foldWrites,
-      ...(firstSix ? { dry_turns: firstSix } : {}),
+      ...(dryTurns ? { dry_turns: dryTurns } : {}),
     })
     .eq("id", gameId)
     .eq("state_version", v)

@@ -129,6 +129,10 @@ interface DealFakeOptions {
   bots: string[];
   stats?: Array<{ user_id: string; games_played: number }>;
   statsError?: boolean;
+  /** dry_turns already on the waiting row, e.g. left by a refused deal. */
+  dryTurns?: Record<string, number>;
+  /** The pre-deal dry_turns write fails. */
+  seedError?: boolean;
 }
 
 interface DealFake {
@@ -145,6 +149,7 @@ function dealFake(o: DealFakeOptions): DealFake {
     // would outlive the test). Who is a bot comes from game_bots regardless.
     id: GAME, status: "waiting", has_bots: false, state: null, state_version: 0,
     is_quick: true, stake: 100, mode: "classic", atomic_quick: o.atomic,
+    dry_turns: o.dryTurns ?? {},
   };
   // deno-lint-ignore no-explicit-any
   const chain = (settle: () => { data?: unknown; error?: unknown }, eqs: Array<[string, unknown]> = []): any => {
@@ -179,7 +184,8 @@ function dealFake(o: DealFakeOptions): DealFake {
       update: (patch: Record<string, unknown>) => {
         const eqs: Array<[string, unknown]> = [];
         self.log.push({ kind: "update", table, patch, eqs });
-        return chain(() => ({ data: { id: GAME }, error: null }), eqs);
+        const fails = o.seedError && table === "games" && !("status" in patch);
+        return chain(() => (fails ? { data: null, error: { message: "boom" } } : { data: { id: GAME }, error: null }), eqs);
       },
     }),
     rpc: (name: string, args: Record<string, unknown>) => {
@@ -205,7 +211,7 @@ Deno.test("an atomic quick deal writes the seed first, and only while the room i
   assert(seedAt >= 0, "seed written");
   assert(dealAt > seedAt, "seed written before the deal");
   assertEquals(f.log[seedAt]!.patch, { dry_turns: { p0: FIRST_GAME_SIX_SEED } });
-  assertEquals(f.log[seedAt]!.eqs, [["id", GAME], ["status", "waiting"]]);
+  assertEquals(f.log[seedAt]!.eqs, [["id", GAME], ["status", "waiting"], ["state_version", 0]]);
 });
 
 Deno.test("a plain quick deal carries the seed in the deal itself", async () => {
@@ -240,4 +246,60 @@ Deno.test("a failed stats read writes no seed, and the deal still goes ahead", a
 
   assertEquals(f.log.some((e) => e.kind === "update" && "dry_turns" in (e.patch ?? {})), false);
   assert(f.log.some((e) => e.kind === "rpc" && e.name === "deal_quick_room"));
+});
+
+Deno.test("a seed left by a refused deal is cleared when the table no longer qualifies", async () => {
+  // deal_quick_room refused ("The seats changed"), and the retry finds a
+  // second person at the table: the old seed must not survive into the game.
+  const f = dealFake({
+    atomic: true,
+    seats: [{ id: "p0", user_id: NEW }, { id: "p1", user_id: FRIEND }, { id: "p2", user_id: BOT1 }],
+    bots: [BOT1],
+    dryTurns: { p0: FIRST_GAME_SIX_SEED },
+  });
+  await startGameNow(f.admin, GAME);
+
+  const clearAt = f.log.findIndex((e) => e.kind === "update" && e.table === "games" && "dry_turns" in (e.patch ?? {}));
+  const dealAt = f.log.findIndex((e) => e.kind === "rpc" && e.name === "deal_quick_room");
+  assert(clearAt >= 0 && dealAt > clearAt, "cleared before the deal");
+  assertEquals(f.log[clearAt]!.patch, { dry_turns: {} });
+  assertEquals(f.log[clearAt]!.eqs, [["id", GAME], ["status", "waiting"], ["state_version", 0]]);
+});
+
+Deno.test("a leftover seed that cannot be cleared stops the deal", async () => {
+  const f = dealFake({
+    atomic: true,
+    seats: soloSeats,
+    bots: [BOT1],
+    stats: [{ user_id: NEW, games_played: 2 }],
+    dryTurns: { p0: FIRST_GAME_SIX_SEED },
+    seedError: true,
+  });
+  const result = await startGameNow(f.admin, GAME);
+
+  assert("error" in result, "deal refused");
+  assertEquals(f.log.some((e) => e.kind === "rpc"), false);
+});
+
+Deno.test("a fresh seed that fails to write costs only the six", async () => {
+  const f = dealFake({ atomic: true, seats: soloSeats, bots: [BOT1], seedError: true });
+  const result = await startGameNow(f.admin, GAME);
+
+  assert(!("error" in result), "deal went ahead");
+  assert(f.log.some((e) => e.kind === "rpc" && e.name === "deal_quick_room"));
+});
+
+Deno.test("a plain deal clears a leftover seed", async () => {
+  const f = dealFake({
+    atomic: false,
+    seats: soloSeats,
+    bots: [BOT1],
+    stats: [{ user_id: NEW, games_played: 2 }],
+    dryTurns: { p0: FIRST_GAME_SIX_SEED },
+  });
+  await startGameNow(f.admin, GAME);
+
+  const updates = f.log.filter((e) => e.kind === "update" && e.table === "games");
+  assertEquals(updates.length, 1);
+  assertEquals(updates[0]!.patch!.dry_turns, {});
 });
