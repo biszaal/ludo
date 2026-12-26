@@ -226,7 +226,7 @@ export function Sheet({
 }
 
 /** Drawn × — sheet closes must not use text glyphs. */
-function CloseGlyph({ size }: { size: number }) {
+export function CloseGlyph({ size, color = palette.mutedSteel }: { size: number; color?: string }) {
   const s = size;
   const bar = (rot: string) => ({
     position: "absolute" as const,
@@ -235,7 +235,7 @@ function CloseGlyph({ size }: { size: number }) {
     top: s / 2 - 1,
     height: 2,
     borderRadius: 1,
-    backgroundColor: palette.mutedSteel,
+    backgroundColor: color,
     transform: [{ rotate: rot }],
   });
   return (

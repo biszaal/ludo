@@ -1495,12 +1495,12 @@ export function subscribeGame(gameId: string, handlers: GameSubscription): Realt
  * incoming payload mean anything — a client that broadcast its own identity
  * could claim to be any player at the table.
  *
- * Fire-and-forget, like the broadcast it replaces: the caller has already
- * echoed the message locally, and a failed send is not worth an error dialog
- * mid-game. Senders don't receive their own message back.
+ * Rejects when the server didn't take it. The caller has already echoed the
+ * message locally, so it marks that copy as not sent; a failed send is not worth
+ * an error dialog mid-game. Senders don't receive their own message back.
  */
-export function sendChat(gameId: string, kind: ChatPayload["kind"], value: string): void {
-  void callGame("chat", { gameId, kind, value }).catch(() => {});
+export async function sendChat(gameId: string, kind: ChatPayload["kind"], value: string): Promise<void> {
+  await callGame("chat", { gameId, kind, value });
 }
 
 /** Read a players-table realtime payload as a lobby event. */

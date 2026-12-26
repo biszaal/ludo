@@ -23,7 +23,7 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import * as api from "../net/api";
 import { cancelReport, type QuickSearch } from "../lib/quickSearch";
 import { pushProfile } from "../net/profileSync";
-import { acceptChatPayload, applyChatEvent, CHAT_MAX_LEN, type ChatEvent } from "../lib/chat";
+import { acceptChatPayload, applyChatEvent, CHAT_MAX_LEN, markChatFailed, type ChatEvent } from "../lib/chat";
 import { ROLL_PACING_MS, dieHandoverMs, stateAnimationMs } from "../lib/moveTiming";
 import { BUST_HOLD_MS, bustedRollDice, colorOf, isBustHandoff, project } from "../lib/projection";
 import { isOverdue, readProposal, type Proposal, type RematchVote } from "../lib/rematch";
@@ -95,8 +95,10 @@ interface OnlineStore {
   chat: ChatEvent[];
   /** Bumps once per appended chat event — feedback/UI retrigger key. */
   chatSeq: number;
-  /** Text messages received since the chat sheet was last opened. */
+  /** Texts from other players since the chat was last open, or last answered. */
   chatUnread: number;
+  /** The chat is on screen, so nothing that arrives is unread. */
+  chatOpen: boolean;
   /** Latest event per sender user_id (drives the speech bubbles by avatars). */
   latestBubbles: Record<string, { value: string; kind: ChatEvent["kind"]; seq: number }>;
   /** user_ids this player has blocked. Loaded once per session; added to the
@@ -124,8 +126,12 @@ interface OnlineStore {
   autoPilot: boolean;
 
   sendReaction: (value: string) => void;
-  sendMessage: (text: string) => void;
-  markChatRead: () => void;
+  /** False when nothing was sent (blank, or inside the spam limit), so the
+   *  text box can keep what was typed. */
+  sendMessage: (text: string) => boolean;
+  /** Send a message marked `failed` again, in place of the failed copy. */
+  retryMessage: (id: string) => void;
+  setChatOpen: (open: boolean) => void;
   /** Fetch this player's block list. Safe to call more than once. */
   loadMuted: () => Promise<void>;
   /** Block a player and file a report about them. Mutes locally first. */
@@ -192,6 +198,7 @@ const INITIAL = {
   chat: [] as ChatEvent[],
   chatSeq: 0,
   chatUnread: 0,
+  chatOpen: false,
   latestBubbles: {} as Record<string, { value: string; kind: ChatEvent["kind"]; seq: number }>,
   turnStartedAt: null,
   turnSeq: 0,
@@ -595,14 +602,21 @@ export const useOnlineStore = create<OnlineStore>((set, get) => ({
     );
   },
 
-  sendReaction: (value) => sendChatEvent("reaction", value),
+  sendReaction: (value) => void sendChatEvent("reaction", value),
 
   sendMessage: (text) => {
     const trimmed = text.trim().slice(0, CHAT_MAX_LEN);
-    if (trimmed.length > 0) sendChatEvent("text", trimmed);
+    return trimmed.length > 0 && sendChatEvent("text", trimmed);
   },
 
-  markChatRead: () => set({ chatUnread: 0 }),
+  retryMessage: (id) => {
+    const failed = get().chat.find((e) => e.id === id && e.failed);
+    if (failed && sendChatEvent(failed.kind, failed.value)) {
+      set({ chat: get().chat.filter((e) => e.id !== id) });
+    }
+  },
+
+  setChatOpen: (open) => set(open ? { chatOpen: true, chatUnread: 0 } : { chatOpen: false }),
 
   /** Pull the block list once, at sign-in. Silent on failure: an unreachable
    *  list must not stop the player getting into a game, and Report re-adds
@@ -1525,17 +1539,28 @@ function autoPilotStep(): void {
 let lastChatSentAt = 0;
 
 /** Send own reaction/message: broadcast to the room and append locally
- *  (broadcast doesn't echo to the sender). Light rate limit against spam. */
-function sendChatEvent(kind: ChatEvent["kind"], value: string): void {
+ *  (broadcast doesn't echo to the sender). Light rate limit against spam.
+ *  Returns whether it was sent at all. */
+function sendChatEvent(kind: ChatEvent["kind"], value: string): boolean {
   const { userId, gameId, status } = useOnlineStore.getState();
-  if (!channel || !userId || !gameId || status === "idle" || status === "error") return;
+  if (!channel || !userId || !gameId || status === "idle" || status === "error") return false;
   const now = Date.now();
-  if (now - lastChatSentAt < CHAT_MIN_INTERVAL_MS) return;
+  if (now - lastChatSentAt < CHAT_MIN_INTERVAL_MS) return false;
   lastChatSentAt = now;
   // The server relays this to everyone else and stamps the sender; the local
   // echo is what makes our own message feel instant despite the round trip.
-  api.sendChat(gameId, kind, value);
-  appendChat({ kind, value, fromUserId: userId });
+  void deliverChat(gameId, kind, value, appendChat({ kind, value, fromUserId: userId }));
+  return true;
+}
+
+/** An emoji that didn't send has already faded; a text is still in the list,
+ *  so it says that nobody else got it. */
+async function deliverChat(gameId: string, kind: ChatEvent["kind"], value: string, id: string): Promise<void> {
+  try {
+    await api.sendChat(gameId, kind, value);
+  } catch {
+    if (kind === "text") useOnlineStore.setState((st) => ({ chat: markChatFailed(st.chat, id) }));
+  }
 }
 
 function receiveChat(payload: api.ChatPayload): void {
@@ -1548,9 +1573,11 @@ function receiveChat(payload: api.ChatPayload): void {
   if (ev) appendChat(ev);
 }
 
-function appendChat(p: Omit<ChatEvent, "id" | "at">): void {
-  const st = useOnlineStore.getState();
-  useOnlineStore.setState(applyChatEvent(st, p));
+/** Returns the new event's id. */
+function appendChat(p: Omit<ChatEvent, "id" | "at">): string {
+  const next = applyChatEvent(useOnlineStore.getState(), p);
+  useOnlineStore.setState(next);
+  return next.chat[next.chat.length - 1]!.id;
 }
 
 /** players-table events arrive in bursts (join + presence toggles) — coalesce

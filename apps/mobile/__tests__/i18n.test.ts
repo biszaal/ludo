@@ -126,9 +126,9 @@ describe("catalogs", () => {
     const LOANWORDS: Partial<Record<Locale, string[]>> = {
       // "Blitz" is the chess word, borrowed as-is in Portuguese and Spanish.
       // "Bronze" is the Portuguese word for bronze, spelled the same, and so
-      // is "Menu".
-      "pt-BR": ["friends.online", "friends.offline", "stats.modeOnline", "mode.blitz", "rules.blitz", "spin.tier.bronze", "game.menu"],
-      es: ["mode.blitz", "rules.blitz"],
+      // is "Menu". "Chat" is the everyday word in both languages.
+      "pt-BR": ["friends.online", "friends.offline", "stats.modeOnline", "mode.blitz", "rules.blitz", "spin.tier.bronze", "game.menu", "chat.title"],
+      es: ["mode.blitz", "rules.blitz", "chat.title"],
       // "AI" is said and written as AI in all four — Spanish and Portuguese
       // are the ones that localise it (IA), and they are not listed here.
       hi: ["status.aiSeat"],

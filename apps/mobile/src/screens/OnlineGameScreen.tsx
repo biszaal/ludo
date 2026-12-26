@@ -44,8 +44,10 @@ export function OnlineGameScreen() {
   const latestBubbles = useOnlineStore((s) => s.latestBubbles);
   const sendReaction = useOnlineStore((s) => s.sendReaction);
   const sendMessage = useOnlineStore((s) => s.sendMessage);
-  const markChatRead = useOnlineStore((s) => s.markChatRead);
+  const retryMessage = useOnlineStore((s) => s.retryMessage);
+  const setChatOpen = useOnlineStore((s) => s.setChatOpen);
   const turnSeq = useOnlineStore((s) => s.turnSeq);
+  const turnStartedAt = useOnlineStore((s) => s.turnStartedAt);
   // The server's clock for this turn, not an assumed one: an away seat gets a
   // short one, and the ring has to sweep over what the room is actually waiting.
   const turnSeconds = useOnlineStore((s) => s.turnSeconds);
@@ -176,7 +178,7 @@ export function OnlineGameScreen() {
       offlineFor={offlineOf}
       leftFor={leftOf}
       botFor={botOf}
-      turnTimer={state.status === "active" ? { seq: turnSeq, seconds: turnSeconds } : null}
+      turnTimer={state.status === "active" ? { seq: turnSeq, seconds: turnSeconds, startedAt: turnStartedAt } : null}
       autoPilot={autoPilot && myPlayerId ? { playerId: myPlayerId, onTakeControl: takeControl } : null}
       notice={<ConnectionStrip />}
       stake={stake}
@@ -188,8 +190,9 @@ export function OnlineGameScreen() {
         myUserId: userId,
         onSendReaction: sendReaction,
         onSendMessage: sendMessage,
+        onRetryMessage: retryMessage,
         onReport: (userId, message) => void reportPlayer(userId, message),
-        onOpened: markChatRead,
+        onOpenChange: setChatOpen,
       }}
     />
     {dealing ? <DealingOverlay /> : null}

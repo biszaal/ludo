@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { applyChatEvent, type ChatEvent } from "../src/lib/chat";
+import { applyChatEvent, markChatFailed, type ChatEvent } from "../src/lib/chat";
 
 type ChatState = Parameters<typeof applyChatEvent>[0];
 
@@ -64,5 +64,34 @@ describe("applyChatEvent", () => {
     expect(st.chat).toHaveLength(50);
     expect(st.chat[0]!.value).toBe("m5");
     expect(st.chatSeq).toBe(55);
+  });
+
+  it("does not count what arrives while the chat is open: it is being read", () => {
+    const st = run({ ...EMPTY, chatOpen: true }, [{ kind: "text", value: "remote", fromUserId: "them" }]);
+    expect(st.chatUnread).toBe(0);
+    expect(st.chat).toHaveLength(1);
+  });
+
+  it("clears the unread count when the player answers, by text or by emoji", () => {
+    const waiting = run(EMPTY, [{ kind: "text", value: "hi", fromUserId: "them" }]);
+    expect(waiting.chatUnread).toBe(1);
+    expect(run(waiting, [{ kind: "reaction", value: "laugh", fromUserId: "me" }]).chatUnread).toBe(0);
+    expect(run(waiting, [{ kind: "text", value: "GG", fromUserId: "me" }]).chatUnread).toBe(0);
+  });
+});
+
+describe("messages that did not send", () => {
+  it("marks only the message that failed", () => {
+    const st = run(EMPTY, [
+      { kind: "text", value: "one", fromUserId: "me" },
+      { kind: "text", value: "two", fromUserId: "me" },
+    ]);
+    const chat = markChatFailed(st.chat, st.chat[0]!.id);
+    expect(chat.map((e) => !!e.failed)).toEqual([true, false]);
+  });
+
+  it("leaves the list alone, by identity, when the message is gone", () => {
+    const st = run(EMPTY, [{ kind: "text", value: "one", fromUserId: "me" }]);
+    expect(markChatFailed(st.chat, "nope")).toBe(st.chat);
   });
 });

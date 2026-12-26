@@ -16,6 +16,8 @@ export interface ChatEvent {
   value: string;
   fromUserId: string;
   at: number;
+  /** Our own text, never taken by the server: nobody else has seen it. */
+  failed?: true;
 }
 
 /** Who is allowed to speak in this room, and which id is our own. */
@@ -75,8 +77,10 @@ export interface ChatState {
   chat: ChatEvent[];
   /** Bumps once per appended event — feedback/UI retrigger key. */
   chatSeq: number;
-  /** Text messages received since the chat sheet was last opened. */
+  /** Texts from other players since the chat was last open, or last answered. */
   chatUnread: number;
+  /** The chat is on screen: what arrives is being read, so it isn't unread. */
+  chatOpen?: boolean;
   /** Latest event per sender user_id — every reaction AND text pops as a
    *  speech bubble beside the sender's avatar (Ludo Club style). */
   latestBubbles: Record<string, { value: string; kind: ChatEvent["kind"]; seq: number }>;
@@ -90,10 +94,18 @@ export function applyChatEvent(
   const seq = st.chatSeq + 1;
   const ev: ChatEvent = { ...p, id: `${Date.now()}-${seq}`, at: Date.now() };
   const own = p.fromUserId === st.userId;
+  // Answering, even with an emoji, means the player has seen what they answer.
+  const seen = own || st.chatOpen;
   return {
     chat: [...st.chat, ev].slice(-CHAT_CAP),
     chatSeq: seq,
-    chatUnread: p.kind === "text" && !own ? st.chatUnread + 1 : st.chatUnread,
+    chatUnread: seen ? 0 : p.kind === "text" ? st.chatUnread + 1 : st.chatUnread,
     latestBubbles: { ...st.latestBubbles, [p.fromUserId]: { value: p.value, kind: p.kind, seq } },
   };
+}
+
+/** Mark one message as not sent. The same array back if it is already gone. */
+export function markChatFailed(chat: ChatEvent[], id: string): ChatEvent[] {
+  if (!chat.some((e) => e.id === id)) return chat;
+  return chat.map((e) => (e.id === id ? { ...e, failed: true } : e));
 }

@@ -24,7 +24,7 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 import { useFullMotion } from "../lib/useMotion";
-import { clockSteps, steppedProgress } from "../lib/clockSteps";
+import { LOW_CLOCK, clockSteps, steppedProgress } from "../lib/clockSteps";
 import { Canvas, Path, Skia } from "@shopify/react-native-skia";
 import { TOKENS_PER_PLAYER, type PlayerState } from "@ludo/engine";
 import { AvatarGlyph } from "./Avatar";
@@ -282,7 +282,7 @@ function TurnRing({ seq, seconds, color }: { seq: number; seconds: number; color
  * recomputed on those same steps.
  */
 function RingTrim({ progress, color }: { progress: SharedValue<number>; color: string }) {
-  const ringColor = useDerivedValue(() => (progress.value > 0.3 ? color : teamColor.red));
+  const ringColor = useDerivedValue(() => (progress.value > LOW_CLOCK ? color : teamColor.red));
 
   const path = useMemo(() => {
     const p = Skia.PathBuilder.Make();
@@ -324,7 +324,7 @@ function RingTrim({ progress, color }: { progress: SharedValue<number>; color: s
 function DrainBar({ progress, color }: { progress: SharedValue<number>; color: string }) {
   const style = useAnimatedStyle(() => ({
     transform: [{ scaleX: Math.max(0, Math.min(1, progress.value)) }],
-    backgroundColor: progress.value > 0.3 ? color : teamColor.red,
+    backgroundColor: progress.value > LOW_CLOCK ? color : teamColor.red,
   }));
 
   return (
