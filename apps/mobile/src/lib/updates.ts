@@ -49,7 +49,8 @@ import { useOnlineStore } from "../store/onlineStore";
 import { useGameStore } from "../store/gameStore";
 import { useNav } from "../store/navStore";
 import { captureError } from "./crashReporting";
-import { canApplyUpdate } from "./updateSafety";
+import { canApplyUpdate, updatesHeld } from "./updateSafety";
+import { setMusicActive } from "./sound";
 
 /**
  * Least time between checks.
@@ -84,15 +85,21 @@ function safeToReload(): boolean {
     inOnlineGame: useOnlineStore.getState().gameId !== null,
     inLocalGame: useGameStore.getState().state !== null,
     screens: useNav.getState().stack.map((e) => e.name),
+    held: updatesHeld(),
   });
 }
 
 async function applyIfSafe(): Promise<void> {
   if (!pending || !safeToReload()) return;
   pending = false;
+  // Silence the music loop first. The native player outlives this JS runtime
+  // (expo-audio stops old players late and asynchronously on Android), so
+  // without this it played on under the restarted app's own loop.
+  setMusicActive(false);
   try {
     await Updates.reloadAsync();
   } catch (e) {
+    setMusicActive(AppState.currentState === "active");
     // The bundle is still downloaded and still applies at the next launch, so
     // a failed reload costs nothing but the shortcut. Put it back on the shelf
     // in case a later foreground finds a better moment.
