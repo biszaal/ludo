@@ -8,7 +8,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { canApplyUpdate } from "../src/lib/updateSafety";
+import { canApplyUpdate, holdUpdates, updatesHeld } from "../src/lib/updateSafety";
 
 const AT_REST = { inOnlineGame: false, inLocalGame: false, screens: ["home"] };
 
@@ -53,5 +53,26 @@ describe("canApplyUpdate", () => {
 
   it("does not apply to an empty stack", () => {
     expect(canApplyUpdate({ ...AT_REST, screens: [] })).toBe(false);
+  });
+
+  it("never applies while something on home holds updates", () => {
+    // The welcome intro is drawn OVER home, not pushed as a screen, so home
+    // alone looked at rest: a fresh install downloaded the newer OTA during
+    // the intro, restarted mid-card, and showed the intro a second time.
+    expect(canApplyUpdate({ ...AT_REST, held: true })).toBe(false);
+    expect(canApplyUpdate({ ...AT_REST, held: false })).toBe(true);
+  });
+});
+
+describe("holdUpdates", () => {
+  it("holds until every hold is released, and a double release counts once", () => {
+    expect(updatesHeld()).toBe(false);
+    const a = holdUpdates();
+    const b = holdUpdates();
+    a();
+    a();
+    expect(updatesHeld()).toBe(true);
+    b();
+    expect(updatesHeld()).toBe(false);
   });
 });

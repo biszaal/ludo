@@ -14,6 +14,7 @@ import { useCallback, useEffect, useState } from "react";
 import { onlinePlayedWhenUnreadable, welcomeIntro } from "./firstGame";
 import { getIdentity } from "./identityClient";
 import { stageAfterIntro } from "./firstGameFlow";
+import { holdUpdates } from "./updateSafety";
 import { useConfig } from "../store/configStore";
 import { ensureSignedIn, getOnlineGamesPlayed } from "../net/api";
 import { useLaunch } from "../store/launchStore";
@@ -84,6 +85,11 @@ export function useWelcomeIntro(): { show: boolean; done: () => void } {
   }, [seen]);
 
   const decision = welcomeIntro({ seen, nameDone, localPlayed, onlinePlayed });
+
+  // No OTA restart while the intro may still show or is showing: a restart
+  // mid-intro showed it twice, with two music loops (lib/updateSafety.ts).
+  const holding = open || decision !== "never";
+  useEffect(() => (holding ? holdUpdates() : undefined), [holding]);
 
   useEffect(() => {
     // Retire it for good, so a later sign-out (a fresh guest on this phone)

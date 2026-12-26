@@ -26,6 +26,8 @@ export interface UpdateSafetyInput {
   inLocalGame: boolean;
   /** Screen names on the nav stack, root first. */
   screens: readonly string[];
+  /** Something drawn over home asked not to be cut off (see holdUpdates). */
+  held?: boolean;
 }
 
 /**
@@ -38,7 +40,41 @@ export interface UpdateSafetyInput {
  * `["home"]` means there is nothing above the hub to interrupt.
  */
 export function canApplyUpdate(input: UpdateSafetyInput): boolean {
+  if (input.held) return false;
   if (input.inOnlineGame) return false;
   if (input.inLocalGame) return false;
   return input.screens.length === 1 && input.screens[0] === "home";
+}
+
+/**
+ * Holds on the reload, for things drawn OVER home rather than pushed as a
+ * screen, which the stack check above cannot see.
+ *
+ * The welcome intro is the one that needed it. A fresh install from the store
+ * almost always finds a newer OTA at launch; the download landed mid-intro,
+ * home looked at rest, and the app restarted under the new player, who then
+ * got the intro again (it is only marked seen on the way out) with the old
+ * music loop still playing under the new one.
+ *
+ * A hold only defers: the pending update applies at the next safe moment or
+ * the next launch, which costs nothing. Releasing does not trigger a reload
+ * itself, so the moment a hold ends (often the player choosing a game) is
+ * never the moment the app restarts.
+ */
+let holds = 0;
+
+/** Hold the reload until the returned release is called. Releasing twice is harmless. */
+export function holdUpdates(): () => void {
+  holds++;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    holds--;
+  };
+}
+
+/** Is any hold in place? */
+export function updatesHeld(): boolean {
+  return holds > 0;
 }
