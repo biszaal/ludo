@@ -9,6 +9,7 @@ import { createGame as engineCreateGame, type GameState } from "../_shared/engin
 import { afterResponse, foldAllowed, seatColors, turnDeadline, type SupabaseClient, WRITE_FAILED } from "./lib.ts";
 import { parseMode, rulesForMode } from "./modes.ts";
 import { afterGameWrite } from "./bots.ts";
+import { firstGameSixSeeds } from "./firstSix.ts";
 
 export type StartResult = { state: GameState; v: number } | { error: string };
 
@@ -42,6 +43,9 @@ export async function startGameNow(admin: SupabaseClient, gameId: string): Promi
   const { data: bots } = await admin.from("game_bots").select("user_id").eq("game_id", gameId);
   const botIds = new Set((bots ?? []).map((b) => String(b.user_id)));
 
+  // A new player alone with bots gets a six on their first roll (firstSix.ts).
+  const firstSix = await firstSixSeedsFor(admin, !!game.is_quick, lobby, botIds);
+
   const colors = seatColors(lobby.length, gameId);
   const players = lobby.map((p, i) => ({ id: p.id, userId: p.user_id, color: colors[i]! }));
   const state = engineCreateGame(players, { gameId, rules: rulesForMode(parseMode(game.mode) ?? "classic") });
@@ -53,6 +57,16 @@ export async function startGameNow(admin: SupabaseClient, gameId: string): Promi
   // Paid friend rooms commit every debit and the initial state together.
   // Never fall back to client-side refunds if the RPC is unavailable.
   if (game.atomic_quick || (!game.is_quick && Number(game.stake) > 0)) {
+    // deal_quick_room never writes dry_turns, so the seed goes on the row
+    // first. Guarded on waiting: a deal that already happened is left alone.
+    if (firstSix) {
+      const { error: seedError } = await admin
+        .from("games")
+        .update({ dry_turns: firstSix })
+        .eq("id", gameId)
+        .eq("status", "waiting");
+      if (seedError) console.error("[deal.firstSix]", seedError.message);
+    }
     const { data, error } = await admin.rpc(game.atomic_quick ? "deal_quick_room" : "deal_staked_room", {
       p_game: gameId, p_version: v, p_state: state,
       p_deadline: turnDeadline(state), p_fold_writes: foldWrites,
@@ -80,6 +94,7 @@ export async function startGameNow(admin: SupabaseClient, gameId: string): Promi
       // Decided here and only here — see 0050. Every seat's build is known by
       // now, and it must not be re-asked once the table is being rendered.
       fold_writes: foldWrites,
+      ...(firstSix ? { dry_turns: firstSix } : {}),
     })
     .eq("id", gameId)
     .eq("state_version", v)
@@ -100,4 +115,29 @@ export async function startGameNow(admin: SupabaseClient, gameId: string): Promi
   afterGameWrite(admin, gameId, !!game.has_bots, state);
 
   return { state, v: v + 1 };
+}
+
+/**
+ * The first-game-six seeds for this deal, or null when no seat qualifies.
+ * Reads player_stats only for a quick match that has a bot in it, so tables of
+ * people cost nothing extra. A failed read seeds nobody.
+ */
+async function firstSixSeedsFor(
+  admin: SupabaseClient,
+  isQuick: boolean,
+  lobby: ReadonlyArray<{ id: unknown; user_id: unknown }>,
+  botIds: ReadonlySet<string>,
+): Promise<Record<string, number> | null> {
+  if (!isQuick || botIds.size === 0) return null;
+  const seats = lobby.map((p) => ({ id: String(p.id), userId: String(p.user_id) }));
+  const humans = seats.filter((s) => !botIds.has(s.userId)).map((s) => s.userId);
+  if (humans.length !== 1) return null;
+  const { data, error } = await admin.from("player_stats").select("user_id, games_played").in("user_id", humans);
+  const gamesPlayed = error
+    ? null
+    : new Map(((data ?? []) as Array<{ user_id: unknown; games_played: unknown }>).map((r) => [String(r.user_id), Number(r.games_played) || 0]));
+  const seeds = firstGameSixSeeds({ isQuick, seats, botUserIds: botIds, gamesPlayed });
+  if (Object.keys(seeds).length === 0) return null;
+  console.log(`[deal.firstSix] seeded ${Object.keys(seeds).length} seat(s)`);
+  return seeds;
 }
