@@ -843,6 +843,17 @@ export async function reportOfflinePlay(report: {
   await callGame<{ ok: true }>("offlinePlay", { ...report });
 }
 
+/** Steps of a new player's first launch (migration 0102). No user data in the
+ *  payload; the session is only what the call is authorised with. */
+export async function reportFirstRun(report: {
+  runId: string;
+  platform: "ios" | "android";
+  steps: ReadonlyArray<{ launch: number; step: string; atMs: number; embedded: boolean }>;
+}): Promise<void> {
+  await ensureSignedIn();
+  await callGame<{ ok: true }>("firstRun", { ...report });
+}
+
 export async function deleteAccount(): Promise<void> {
   await ensureSignedIn();
   await callGame<{ ok: boolean }>("deleteAccount");

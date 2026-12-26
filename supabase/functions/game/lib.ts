@@ -457,6 +457,9 @@ export const LIMITS = {
   // One report per finished day, so a phone back online after a week sends
   // about seven at once. The ceiling only bounds a looping client.
   offlinePlay: 30,
+  // A new player's first launch: about eight steps, sent one or two at a time
+  // (0102). A normal app sends nothing once the first game has started.
+  firstRun: 60,
   // Read-only ops. These are ABUSE ceilings on invocations and database reads,
   // not gameplay limits — every one of them is already authorized, and none can
   // move currency. Set well above what a foregrounded app reaches.

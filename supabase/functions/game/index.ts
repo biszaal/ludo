@@ -70,6 +70,7 @@ import { opSpinClaim, opSpinState } from "./spin.ts";
 import { opBlockedList, opChat, opReportPlayer } from "./chat.ts";
 import { opPushDisable, opPushRegister } from "./push.ts";
 import { opOfflinePlay } from "./offlinePlay.ts";
+import { opFirstRun } from "./firstRun.ts";
 
 /**
  * The caller's idempotency key for one turn action, if their build sends one.
@@ -264,6 +265,13 @@ Deno.serve(async (req: Request) => {
           day: body.day,
           platform: body.platform,
           rows: body.rows,
+          appVersion,
+        });
+      case "firstRun":
+        return await opFirstRun(admin, userId, {
+          runId: body.runId,
+          platform: body.platform,
+          steps: body.steps,
           appVersion,
         });
       case "deleteAccount":
