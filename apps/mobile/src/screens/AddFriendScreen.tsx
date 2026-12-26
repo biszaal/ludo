@@ -236,6 +236,8 @@ export function AddFriendScreen() {
               style={{
                 fontFamily: font.regular,
                 fontSize: 17,
+                // Or it keeps the room code box's spacing (see Field).
+                letterSpacing: 0,
                 textAlign: "center",
                 color: palette.porcelain,
                 backgroundColor: palette.feltCharcoal,

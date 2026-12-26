@@ -28,7 +28,10 @@ export function Field({ mono = false, focused = false, style, ...rest }: FieldPr
           paddingHorizontal: 16,
           fontFamily: mono ? font.mono : font.regular,
           fontSize: mono ? 22 : 16,
-          ...(mono ? { letterSpacing: 6, textAlign: "center" as const } : null),
+          // Always named, 0 included: iOS hands a closed text box on to the next
+          // one with its old spacing still set.
+          letterSpacing: mono ? 6 : 0,
+          ...(mono ? { textAlign: "center" as const } : null),
         },
         style,
       ]}

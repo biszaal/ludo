@@ -245,6 +245,8 @@ function Composer({ initialDraft, onDraftChange, onSend }: Pick<ChatSheetProps, 
           color: palette.porcelain,
           fontFamily: font.regular,
           fontSize: 16,
+          // Or it keeps the room code box's spacing (see Field).
+          letterSpacing: 0,
         }}
       />
       <Pressable
