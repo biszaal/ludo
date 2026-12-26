@@ -29,22 +29,25 @@ import { t, type StringKey } from "../i18n";
  *
  * The KEY of each entry is the wire format. Mirrored in
  * supabase/functions/game/botChat.ts — keep the two lists in step.
+ *
+ * A Map, not an object: it is looked up with whatever another player typed, and
+ * an object also answers to "__proto__" and "constructor".
  */
-const PHRASE_KEYS: Record<string, StringKey> = {
-  "Good luck!": "chat.q.goodLuck",
-  "Nice move!": "chat.q.niceMove",
-  "Well played": "chat.q.wellPlayed",
-  "Hurry up!": "chat.q.hurryUp",
-  "Ouch!": "chat.q.ouch",
-  Nooo: "chat.q.nooo",
-  "So close!": "chat.q.soClose",
-  "Wow!": "chat.q.wow",
-  "Lucky!": "chat.q.lucky",
-  "Almost there": "chat.q.almostThere",
-  "My turn!": "chat.q.myTurn",
-  "Sorry!": "chat.q.sorry",
-  "One more?": "chat.q.oneMore",
-};
+const PHRASE_KEYS = new Map<string, StringKey>([
+  ["Good luck!", "chat.q.goodLuck"],
+  ["Nice move!", "chat.q.niceMove"],
+  ["Well played", "chat.q.wellPlayed"],
+  ["Hurry up!", "chat.q.hurryUp"],
+  ["Ouch!", "chat.q.ouch"],
+  ["Nooo", "chat.q.nooo"],
+  ["So close!", "chat.q.soClose"],
+  ["Wow!", "chat.q.wow"],
+  ["Lucky!", "chat.q.lucky"],
+  ["Almost there", "chat.q.almostThere"],
+  ["My turn!", "chat.q.myTurn"],
+  ["Sorry!", "chat.q.sorry"],
+  ["One more?", "chat.q.oneMore"],
+]);
 
 /**
  * The wire values, in tap order.
@@ -80,6 +83,6 @@ export const QUICK_MESSAGES = [
  * changed, which is the reason this is a lookup rather than an index.
  */
 export function displayPhrase(text: string): string {
-  const key = PHRASE_KEYS[text];
+  const key = PHRASE_KEYS.get(text);
   return key ? t(key) : text;
 }
