@@ -50,9 +50,11 @@ interface WelcomeIntroProps {
   /** A friend sent a room code (iPhone has no install referrer to carry it):
    *  leave the intro for the room sheet, where the code goes in. */
   onHaveCode?: () => void;
+  /** A screen of the intro came up: 0 and 1 are the rule cards, 2 the choice. */
+  onScreen?: (index: number) => void;
 }
 
-export function WelcomeIntro({ entry, onPick, onSkip, onHaveCode }: WelcomeIntroProps) {
+export function WelcomeIntro({ entry, onPick, onSkip, onHaveCode, onScreen }: WelcomeIntroProps) {
   const t = useT();
   const theme = resolveBoardTheme(useSettings((s) => s.boardThemeId));
   const { width } = useWindowDimensions();
@@ -74,6 +76,12 @@ export function WelcomeIntro({ entry, onPick, onSkip, onHaveCode }: WelcomeIntro
     const id = setTimeout(next, CARD_MS);
     return () => clearTimeout(id);
   }, [step, choosing, reader]);
+
+  useEffect(() => {
+    onScreen?.(step);
+    // Once per screen, whatever the parent re-renders with.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step]);
 
   // Android back is a skip, not an exit from the app.
   useEffect(() => {

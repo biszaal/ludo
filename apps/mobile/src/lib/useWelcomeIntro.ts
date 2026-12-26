@@ -14,6 +14,7 @@ import { useCallback, useEffect, useState } from "react";
 import { onlinePlayedWhenUnreadable, welcomeIntro } from "./firstGame";
 import { getIdentity } from "./identityClient";
 import { stageAfterIntro } from "./firstGameFlow";
+import { markFirstRun } from "./firstRunTracker";
 import { holdUpdates } from "./updateSafety";
 import { useConfig } from "../store/configStore";
 import { ensureSignedIn, getOnlineGamesPlayed } from "../net/api";
@@ -94,7 +95,10 @@ export function useWelcomeIntro(): { show: boolean; done: () => void } {
   useEffect(() => {
     // Retire it for good, so a later sign-out (a fresh guest on this phone)
     // does not greet a regular with a welcome screen.
-    if (decision === "never" && !seen && !open) useProfile.getState().markIntroSeen();
+    if (decision === "never" && !seen && !open) {
+      markFirstRun("not_new");
+      useProfile.getState().markIntroSeen();
+    }
     if (decision === "show" && launched) setOpen(true);
   }, [decision, seen, open, launched]);
 

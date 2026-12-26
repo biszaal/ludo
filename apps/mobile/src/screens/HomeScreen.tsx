@@ -10,7 +10,7 @@
  * left. No ScrollView — on every screen the dock is on screen, not under a fold.
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Canvas, Group } from "@shopify/react-native-skia";
@@ -68,6 +68,8 @@ import { stageOnHome } from "../lib/firstGameFlow";
 import { claimFirstGame } from "../lib/firstGameClaimLive";
 import { FirstGameRewardSheet } from "../components/FirstGameRewardSheet";
 import { useWelcomeIntro } from "../lib/useWelcomeIntro";
+import { introStep } from "../lib/firstRun";
+import { markFirstRun } from "../lib/firstRunTracker";
 import { WelcomeIntro, type IntroChoice } from "../components/WelcomeIntro";
 import { unannounced } from "../lib/referrals";
 import { useReferrals } from "../store/referralStore";
@@ -182,6 +184,7 @@ export function HomeScreen() {
     setQuickSheet(true);
   };
   const onIntroPick = (choice: IntroChoice) => {
+    markFirstRun(choice === "ai" ? "pick_computer" : choice === 2 ? "pick_online_2" : "pick_online_4");
     intro.done();
     if (choice === "ai") {
       newLocalGame({ players: 2, bots: 1, rules: {} });
@@ -198,6 +201,16 @@ export function HomeScreen() {
         if (useOnlineStore.getState().status === "error") openQuick(choice);
       });
   };
+
+  const onIntroScreen = (index: number) => {
+    const step = introStep(index);
+    if (step) markFirstRun(step);
+  };
+  const introDone = intro.done;
+  const onIntroSkip = useCallback(() => {
+    markFirstRun("skip");
+    introDone();
+  }, [introDone]);
 
   // Referral rewards (0082): fetched at most every 5 minutes, because Home
   // remounts after every game. One pop-up at a time, and only when no other
@@ -571,8 +584,10 @@ export function HomeScreen() {
         <WelcomeIntro
           entry={economy.stakeTiers[0] ?? 100}
           onPick={onIntroPick}
-          onSkip={intro.done}
+          onScreen={onIntroScreen}
+          onSkip={onIntroSkip}
           onHaveCode={() => {
+            markFirstRun("have_code");
             intro.done();
             setRoomSheet(true);
           }}

@@ -40,6 +40,7 @@ import { PushPromptOffer } from "./src/lib/pushPromptOffer";
 import { initInstallReports } from "./src/lib/installReport";
 import { warmSkiaShaders, WARMUP_BUDGET_MS } from "./src/lib/skiaWarmup";
 import { initOfflinePlayReports } from "./src/lib/offlinePlayReport";
+import { initFirstRunReports } from "./src/lib/firstRunReport";
 import { initUpdates } from "./src/lib/updates";
 import { initFriends, initPresence } from "./src/store/friendsStore";
 import { useConfig } from "./src/store/configStore";
@@ -159,6 +160,9 @@ export default function App() {
     // Anonymous daily counts of offline games: counts only, one report per
     // finished day (lib/offlinePlay.ts, migration 0096).
     const stopOfflinePlay = initOfflinePlayReports();
+    // Anonymous steps of a new player's first launch, up to their first game
+    // (lib/firstRun.ts, migration 0102). Silent on every other phone.
+    const stopFirstRun = initFirstRunReports();
     // OTA updates. Last, because it is the only one here that can decide to
     // restart the app, and everything above should have had its chance to
     // start normally first.
@@ -176,6 +180,7 @@ export default function App() {
       stopPushPrompt();
       stopInstallReports();
       stopOfflinePlay();
+      stopFirstRun();
       stopUpdates();
       stopAfterGameAd();
     };

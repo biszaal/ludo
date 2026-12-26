@@ -30,6 +30,27 @@ in UTC. Report opted-in sample size and cohort maturity alongside D1/D7; never
 present this selected population as whole-product retention. Financial delivery
 monitoring must use the authoritative receipt/ledger, not optional analytics.
 
+## First-run steps
+
+Table `first_run_steps` (0102) holds how far each new phone got on its first
+run: the app opening, the intro's three screens, the way out of the intro, and
+the first game of any kind, offline or online. It is separate from the opt-in
+events above and is anonymous: no user id, device id or IP. A random run id
+orders one phone's steps; the phone forgets it once the run is over and sent.
+Rows expire after 180 days.
+
+Use scripts/operations/first-run-funnel.sql. Three things to know before
+reading it:
+
+- Only runs whose first launch ran the code built into the store version
+  (`embedded`) were seen from their first second. A phone that got this by an
+  update has already survived the part being measured, so the query leaves it
+  out. The numbers start with the first store build that contains this.
+- A phone that is never online is missing. Steps taken offline are kept and
+  sent with the next connection, if there is one.
+- `opened` as the last step means the intro never came up: the player left on
+  the loading screen, or the account's record could not be read.
+
 ## Launch experiment
 
 Hypothesis: friends who receive a clear room invitation can install/open Ludo
