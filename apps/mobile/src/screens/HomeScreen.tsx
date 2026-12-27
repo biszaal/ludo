@@ -64,7 +64,7 @@ import { EventBanner } from "../components/EventBanner";
 import { shouldAutoShow, useDailyBonus } from "../store/dailyBonusStore";
 import { useStats, useStatsLoaded } from "../store/statsStore";
 import { introEntry, playedAnyGame } from "../lib/firstGame";
-import { stageOnHome } from "../lib/firstGameFlow";
+import { headedForGame, stageOnHome } from "../lib/firstGameFlow";
 import { claimFirstGame } from "../lib/firstGameClaimLive";
 import { FirstGameRewardSheet } from "../components/FirstGameRewardSheet";
 import { useWelcomeIntro } from "../lib/useWelcomeIntro";
@@ -146,11 +146,12 @@ export function HomeScreen() {
   useEffect(() => {
     if (!statsLoaded) return;
     // An online pick from the intro searches from Home before the lobby or
-    // board opens: that counts as in a game, or the name screen would cover
-    // the search.
-    const next = stageOnHome(firstStage, finishedGames, !atHome || connecting);
+    // board opens, and a friend's room code is typed into a sheet on Home. Both
+    // count as in a game, or the name screen would cover them.
+    const atGame = headedForGame({ atHome, connecting, enteringCode: roomSheet });
+    const next = stageOnHome(firstStage, finishedGames, atGame);
     if (next !== firstStage) useProfile.getState().setFirstGameStage(next);
-  }, [firstStage, finishedGames, atHome, connecting, statsLoaded]);
+  }, [firstStage, finishedGames, atHome, connecting, roomSheet, statsLoaded]);
   useEffect(() => {
     if (firstStage !== "reward" || !atHome || firstReward) return;
     if (firstPayout) {

@@ -183,6 +183,12 @@ interface ConfigStore {
   region: string | null;
   refreshing: boolean;
   /**
+   * This launch's first read has ended, well or badly: `config` is as good as
+   * it will get for now. Not persisted. For the few decisions that must not be
+   * made on the built-in defaults and then reversed when the answer lands.
+   */
+  settled: boolean;
+  /**
    * Hard stop. True only after a successful config read this session put
    * APP_VERSION strictly below `update.minVersion`. Never persisted: a cached
    * floor must not block a launch whose refresh failed.
@@ -202,6 +208,7 @@ export const useConfig = create<ConfigStore>()(
       config: DEFAULT_CONFIG,
       region: null,
       refreshing: false,
+      settled: false,
       updateRequired: false,
       updateSuggested: false,
       dismissedRecommendation: null,
@@ -225,7 +232,7 @@ export const useConfig = create<ConfigStore>()(
           // raises it, and a gate a successful read already raised this session
           // stays up. A blip must not wave a retired build back in.
         } finally {
-          set({ refreshing: false });
+          set({ refreshing: false, settled: true });
         }
       },
 
@@ -254,6 +261,7 @@ export const useConfig = create<ConfigStore>()(
           updateRequired: live.updateRequired,
           updateSuggested: live.updateSuggested,
           refreshing: live.refreshing,
+          settled: live.settled,
         };
       },
       partialize: (s) =>
