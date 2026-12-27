@@ -19,6 +19,7 @@ afterEach(() => {
     config: DEFAULT_CONFIG,
     region: null,
     refreshing: false,
+    settled: false,
     updateRequired: false,
     updateSuggested: false,
     dismissedRecommendation: null,
@@ -99,6 +100,40 @@ describe("config refresh", () => {
     await useConfig.getState().refresh();
     expect(useConfig.getState().config).toEqual(DEFAULT_CONFIG);
     expect(useConfig.getState().refreshing).toBe(false);
+  });
+});
+
+describe("settled", () => {
+  it("is false until the first read of this launch has ended", async () => {
+    let answer: (v: { config: unknown; region: string | null }) => void = () => {};
+    vi.mocked(api.getConfig).mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const reading = useConfig.getState().refresh();
+    expect(useConfig.getState().settled).toBe(false);
+    answer({ config: {}, region: null });
+    await reading;
+    expect(useConfig.getState().settled).toBe(true);
+  });
+
+  it("turns true together with the values it vouches for", async () => {
+    // A screen that sees "settled" with the old values would act on them.
+    vi.mocked(api.getConfig).mockResolvedValue({
+      config: { event: { firstGameReward: { enabled: true } } },
+      region: null,
+    });
+    const seen: boolean[] = [];
+    const stop = useConfig.subscribe((s) => {
+      if (s.settled) seen.push(s.config.event.firstGameReward.enabled);
+    });
+    await useConfig.getState().refresh();
+    stop();
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen).not.toContain(false);
+  });
+
+  it("turns true when the read fails, so an offline player is not left waiting", async () => {
+    vi.mocked(api.getConfig).mockRejectedValue(new Error("offline"));
+    await useConfig.getState().refresh();
+    expect(useConfig.getState().settled).toBe(true);
   });
 });
 

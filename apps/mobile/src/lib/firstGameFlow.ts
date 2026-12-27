@@ -53,6 +53,17 @@ export function stageOnHome(stage: FirstGameStage, gamesPlayed: number, atGame: 
 }
 
 /**
+ * Is the player in a game or on the way into one (stageOnHome's `atGame`)?
+ *
+ * Two of the ways in start on Home itself: an online search, and the box where
+ * a friend's room code goes. Counting either as "back on Home" would open the
+ * name screen over it, and a code typed there became the player's name.
+ */
+export function headedForGame(now: { atHome: boolean; connecting: boolean; enteringCode: boolean }): boolean {
+  return !now.atHome || now.connecting || now.enteringCode;
+}
+
+/**
  * What the board should promise, if anything: the welcome gift's amounts while
  * a game that would earn it is being played. Null when there is nothing to say.
  */
@@ -71,10 +82,20 @@ export function firstGameHint(
  * Should the name screen stay out of the way? While the welcome gift is
  * on offer or under way, the name is asked after the reward, not before the
  * game. Returns true while it must wait.
+ *
+ * It also waits until the switch has been read (`settingsRead`, true once this
+ * launch's read has ended, well or badly). Before that `rewardEnabled` is only
+ * the built-in "off", and on a slow connection the name screen opened on it and
+ * was pulled away for the intro when the real answer arrived.
  */
-export function nameWaitsForFirstGame(rewardEnabled: boolean, introSeen: boolean, stage: FirstGameStage): boolean {
+export function nameWaitsForFirstGame(
+  rewardEnabled: boolean,
+  introSeen: boolean,
+  stage: FirstGameStage,
+  settingsRead: boolean,
+): boolean {
   if (stage === "playing" || stage === "reward") return true;
-  return rewardEnabled && !introSeen && stage === "none";
+  return (rewardEnabled || !settingsRead) && !introSeen && stage === "none";
 }
 
 /**

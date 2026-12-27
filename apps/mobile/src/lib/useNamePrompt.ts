@@ -56,8 +56,9 @@ export function useNamePrompt(): boolean {
   // With the welcome gift on, the name is asked after the first game and its
   // reward, not before it (lib/firstGameFlow.ts).
   const rewardEnabled = useConfig((s) => s.config.event.firstGameReward.enabled);
+  const settingsRead = useConfig((s) => s.settled);
   const introSeen = useProfile((s) => s.introSeen);
   const stage = useProfile((s) => s.firstGameStage);
-  if (nameWaitsForFirstGame(rewardEnabled, introSeen, stage)) return false;
+  if (nameWaitsForFirstGame(rewardEnabled, introSeen, stage, settingsRead)) return false;
   return askForName({ promptSeen, isGuest });
 }

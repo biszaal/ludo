@@ -3,6 +3,7 @@ import {
   afterClaim,
   claimDue,
   firstGameHint,
+  headedForGame,
   nameWaitsForFirstGame,
   stageAfterIntro,
   stageOnHome,
@@ -44,21 +45,52 @@ describe("stageOnHome", () => {
   });
 });
 
+describe("headedForGame", () => {
+  const home = { atHome: true, connecting: false, enteringCode: false };
+  it("is false for a player who is simply on Home", () => {
+    expect(headedForGame(home)).toBe(false);
+  });
+  it("is true in a game or its lobby, and while an online game is being found", () => {
+    expect(headedForGame({ ...home, atHome: false })).toBe(true);
+    expect(headedForGame({ ...home, connecting: true })).toBe(true);
+  });
+  it("is true while a friend's room code is being typed in", () => {
+    // The name screen used to open over the code box, and a code typed into it
+    // became the player's name.
+    expect(headedForGame({ ...home, enteringCode: true })).toBe(true);
+  });
+  it("keeps the name question back until the code box is closed", () => {
+    const typing = stageOnHome("playing", 0, headedForGame({ ...home, enteringCode: true }));
+    expect(nameWaitsForFirstGame(true, true, typing, true)).toBe(true);
+    const closed = stageOnHome(typing, 0, headedForGame(home));
+    expect(nameWaitsForFirstGame(true, true, closed, true)).toBe(false);
+  });
+});
+
 describe("nameWaitsForFirstGame", () => {
   it("waits during and after the game until the reward step is over", () => {
-    expect(nameWaitsForFirstGame(true, true, "playing")).toBe(true);
-    expect(nameWaitsForFirstGame(true, true, "reward")).toBe(true);
-    expect(nameWaitsForFirstGame(true, true, "done")).toBe(false);
+    expect(nameWaitsForFirstGame(true, true, "playing", true)).toBe(true);
+    expect(nameWaitsForFirstGame(true, true, "reward", true)).toBe(true);
+    expect(nameWaitsForFirstGame(true, true, "done", true)).toBe(false);
   });
   it("does not hold the name back while a reward is merely owed", () => {
-    expect(nameWaitsForFirstGame(true, true, "owed")).toBe(false);
+    expect(nameWaitsForFirstGame(true, true, "owed", true)).toBe(false);
   });
   it("waits before the intro decision while the switch is on", () => {
-    expect(nameWaitsForFirstGame(true, false, "none")).toBe(true);
+    expect(nameWaitsForFirstGame(true, false, "none", true)).toBe(true);
   });
   it("never waits for a player the intro retired, or with the switch off", () => {
-    expect(nameWaitsForFirstGame(true, true, "none")).toBe(false);
-    expect(nameWaitsForFirstGame(false, false, "none")).toBe(false);
+    expect(nameWaitsForFirstGame(true, true, "none", true)).toBe(false);
+    expect(nameWaitsForFirstGame(false, false, "none", true)).toBe(false);
+  });
+  it("waits for the switch to be read before asking a new player", () => {
+    // On a slow connection the switch still read "off" from the defaults, so
+    // the name screen opened and was pulled away when the real answer came.
+    expect(nameWaitsForFirstGame(false, false, "none", false)).toBe(true);
+  });
+  it("does not wait for the switch when it could not change the answer", () => {
+    expect(nameWaitsForFirstGame(false, true, "none", false)).toBe(false);
+    expect(nameWaitsForFirstGame(false, true, "owed", false)).toBe(false);
   });
 });
 

@@ -46,7 +46,7 @@ import { initFriends, initPresence } from "./src/store/friendsStore";
 import { useConfig } from "./src/store/configStore";
 import { useAds } from "./src/store/adsStore";
 import { useWallet } from "./src/store/walletStore";
-import { initAds } from "./src/lib/ads/provider";
+import { resumeAds, watchAdsStart } from "./src/lib/ads/startWhenClear";
 import { watchAfterGameAd } from "./src/lib/ads/afterGameAd";
 import { initProfileSync } from "./src/net/profileSync";
 import { initPurchases, syncPurchasesUser } from "./src/lib/purchases";
@@ -103,9 +103,11 @@ export default function App() {
     // persisted or default document, so nothing waits on this.
     void useConfig.getState().refresh();
     // Consent then SDK init, both best-effort. bumpSession drives the
-    // new-player grace period that holds interstitials back early on.
+    // new-player grace period that holds interstitials back early on. The
+    // start-up opens system prompts, so a new player's waits until they are
+    // past the first-run screens (lib/ads/startWhenClear.ts).
     useAds.getState().bumpSession();
-    void initAds();
+    const stopAdsStart = watchAdsStart();
     // The end-of-game interstitial plays on Home after a game is left, never on
     // the board (lib/ads/afterGameAd).
     const stopAfterGameAd = watchAfterGameAd();
@@ -182,6 +184,7 @@ export default function App() {
       stopOfflinePlay();
       stopFirstRun();
       stopUpdates();
+      stopAdsStart();
       stopAfterGameAd();
     };
   }, []);
@@ -202,7 +205,7 @@ export default function App() {
         void useWallet.getState().refresh();
         // Ads start once consent is known. If that check failed at launch, this
         // is the moment to ask again; it is a no-op once ads are running.
-        void initAds();
+        resumeAds();
         // The update floor lives in the same config document. Re-read it on
         // resume so a version retired while we were backgrounded is noticed,
         // and so a floor the owner has since lowered gets out of the way. A
