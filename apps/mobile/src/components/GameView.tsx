@@ -1,4 +1,5 @@
 import { trackProductEvent } from "../lib/analytics";
+import { rollCueFor } from "../lib/rollCue";
 /**
  * Presentational game view shared by local and online play. It renders the
  * board, players, dice and the context action from props alone — the local and
@@ -21,6 +22,7 @@ import { ChatBar } from "./ChatBar";
 import type { ChatTurn } from "./ChatHeader";
 import { ChatSheet } from "./ChatSheet";
 import { Dice } from "./Dice";
+import { RollCue } from "./RollCue";
 import { PauseMenu } from "./PauseMenu";
 import { PlayerChip } from "./PlayerChip";
 import { ReactionBar } from "./ReactionBar";
@@ -159,6 +161,9 @@ interface GameViewProps {
    *  (Frenzy). Omitted, the view keeps its own. */
   paused?: boolean;
   onPausedChange?: (paused: boolean) => void;
+  /** False: the local player has never rolled, so their die gets the
+   *  first-roll cue while it waits for them (lib/rollCue.ts). Omitted: never. */
+  firstRollDone?: boolean;
 }
 
 export interface FrenzyView {
@@ -231,6 +236,7 @@ export function GameView({
   paused: pausedProp,
   onPausedChange,
   inviteFriendsAfter = false,
+  firstRollDone = true,
 }: GameViewProps) {
   const t = useT();
   useEffect(() => {
@@ -316,6 +322,13 @@ export function GameView({
   // below is that.
   const dieIdle = !heldDie && !rollInFlight && state.phase === "awaiting-roll" && !bustHold;
   const finished = state.status === "finished";
+  // The first-roll cue: only the local player's own untouched die, this turn.
+  // dieIdle already rules out a held die, a roll in flight and a bust hold.
+  const rollCue = rollCueFor(firstRollDone, !frenzy && !finished && canAct && !paused && dieIdle);
+  // Whether this game may show the cue's larger roll line. Fixed when the board
+  // opens: the room it needs is then held for the whole game, so the board does
+  // not move on the first roll, and nobody else's layout changes.
+  const [rollLineRoom] = useState(!firstRollDone);
   const goal = tokensToWin(state);
   const variant = variantOf(state);
   // Every seat's entry, bot seats included — matches what the server pays out.
@@ -713,17 +726,19 @@ export function GameView({
           // longer the active one: the face must show its number rather than
           // the awaiting-roll swirl, and nothing about it may be tappable — the
           // roll it represents is already spent.
-          <Dice
-            value={dieValue}
-            spinSeq={rollSeq}
-            size={diceSize}
-            idle={dieIdle}
-            theme={theme}
-            skin={resolveDiceSkin(diceSkinFor?.(p.id) ?? null)}
-            onRollPress={heldDie ? null : canRoll ? rollStable : pilot ? autoPilot?.onTakeControl ?? null : null}
-            pressLabel={canRoll ? t("game.rollTheDice") : t("game.autopilotShort")}
-            rollLedger={rollLedger}
-          />
+          <RollCue active={rollCue && isActive} size={diceSize}>
+            <Dice
+              value={dieValue}
+              spinSeq={rollSeq}
+              size={diceSize}
+              idle={dieIdle}
+              theme={theme}
+              skin={resolveDiceSkin(diceSkinFor?.(p.id) ?? null)}
+              onRollPress={heldDie ? null : canRoll ? rollStable : pilot ? autoPilot?.onTakeControl ?? null : null}
+              pressLabel={canRoll ? t("game.rollTheDice") : t("game.autopilotShort")}
+              rollLedger={rollLedger}
+            />
+          </RollCue>
         ) : null}
       </View>
     );
@@ -801,19 +816,34 @@ export function GameView({
   const messageBlock = (
     <View style={{ gap: space.xs, marginBottom: space.sm, alignItems: "center" }}>
       <Text accessibilityLiveRegion="polite" style={{ fontFamily: font.medium, fontSize: Math.round(16 * scale), color: palette.porcelain, textAlign: "center" }}>{message}</Text>
-      <Text style={{ fontFamily: font.medium, fontSize: Math.round(13 * scale), color: palette.mutedSteel, textAlign: "center" }}>
-        {finished
-          ? " "
-          : hint !== undefined
-            ? hint
-            : !canAct
-            ? waitingLabel ?? t("common.waiting")
-            : state.phase === "awaiting-roll"
+      {/* The row holds the room for the cue's larger line, not a line height on
+          the text: with one set, Android dropped the last word of the Hindi,
+          Nepali and Bengali lines and iOS cut the tops off the letters. 28 fits
+          the tallest language, Urdu on Android. */}
+      <View style={{ minHeight: rollLineRoom ? Math.round(28 * scale) : undefined, justifyContent: "center" }}>
+        <Text
+          style={[
+            { textAlign: "center" },
+            rollCue
+              ? { fontFamily: font.semibold, fontSize: Math.round(16 * scale), color: palette.porcelain }
+              : { fontFamily: font.medium, fontSize: Math.round(13 * scale), color: palette.mutedSteel },
+          ]}
+        >
+          {finished
+            ? " "
+            : rollCue
               ? t("game.tapDieToRoll")
-              : validMoves.length === 0
-                ? t("game.noMovesPassing")
-                : t("game.tapGlowingToken")}
-      </Text>
+              : hint !== undefined
+              ? hint
+              : !canAct
+              ? waitingLabel ?? t("common.waiting")
+              : state.phase === "awaiting-roll"
+                ? t("game.tapDieToRoll")
+                : validMoves.length === 0
+                  ? t("game.noMovesPassing")
+                  : t("game.tapGlowingToken")}
+        </Text>
+      </View>
     </View>
   );
 
@@ -858,17 +888,19 @@ export function GameView({
   const dieSeat = state.players.find((p) => p.id === dieSeatId) ?? activeSeat;
   const railDie =
     dieSeat && !finished && !frenzy ? (
-      <Dice
-        value={dieValue}
-        spinSeq={rollSeq}
-        size={diceSize}
-        idle={dieIdle}
-        theme={theme}
-        skin={resolveDiceSkin(diceSkinFor?.(dieSeat.id) ?? null)}
-        onRollPress={heldDie ? null : canRollNow ? rollStable : activeIsPilot ? autoPilot?.onTakeControl ?? null : null}
-        pressLabel={canRollNow ? t("game.rollTheDice") : t("game.autopilotShort")}
-        rollLedger={rollLedger}
-      />
+      <RollCue active={rollCue} size={diceSize}>
+        <Dice
+          value={dieValue}
+          spinSeq={rollSeq}
+          size={diceSize}
+          idle={dieIdle}
+          theme={theme}
+          skin={resolveDiceSkin(diceSkinFor?.(dieSeat.id) ?? null)}
+          onRollPress={heldDie ? null : canRollNow ? rollStable : activeIsPilot ? autoPilot?.onTakeControl ?? null : null}
+          pressLabel={canRollNow ? t("game.rollTheDice") : t("game.autopilotShort")}
+          rollLedger={rollLedger}
+        />
+      </RollCue>
     ) : null;
 
   // What the chat header says about the turn. The die can still be sitting at

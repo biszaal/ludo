@@ -41,6 +41,7 @@ export function GameScreen() {
   const isCurrentBot = useGameStore((s) => s.isCurrentBot);
   const displayName = useProfile((s) => s.displayName);
   const avatarId = useProfile((s) => s.avatarId);
+  const markFirstRollDone = useProfile((s) => s.markFirstRollDone);
   const diceSkinId = useProfile((s) => s.diceSkinId);
   const firstStage = useProfile((s) => s.firstGameStage);
   const firstReward = useConfig((s) => s.config.event.firstGameReward);
@@ -105,7 +106,12 @@ export function GameScreen() {
       canAct={!botTurn && !bustHold && state.status === "active"}
       bustHold={bustHold}
       waitingLabel={botTurn ? botLabel : null}
-      onRoll={roll}
+      // A roll against the computer teaches the die as well as an online one,
+      // so it retires the online first-roll cue too (lib/rollCue.ts).
+      onRoll={() => {
+        markFirstRollDone();
+        roll();
+      }}
       onSelectToken={selectToken}
       onLeave={leaveGame}
       onRematch={lastConfig ? () => newLocalGame(lastConfig) : undefined}
