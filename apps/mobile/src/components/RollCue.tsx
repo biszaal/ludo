@@ -16,6 +16,7 @@ import { useEffect, type ReactNode } from "react";
 import { View } from "react-native";
 import Animated, {
   Easing,
+  ReduceMotion,
   cancelAnimation,
   useAnimatedStyle,
   useSharedValue,
@@ -43,7 +44,17 @@ export function RollCue({ active, size, children }: { active: boolean; size: num
       return;
     }
     pulse.value = 0;
-    pulse.value = withRepeat(withTiming(1, { duration: PULSE_MS, easing: Easing.out(Easing.quad) }), -1, false);
+    // Never: useFullMotion has already weighed the phone's Reduce Motion, and a
+    // player who turned animation on in the app has overruled it. Left to
+    // follow the phone, the pulse would jump to its end, where the ring is
+    // fully faded, and they would see no ring at all.
+    pulse.value = withRepeat(
+      withTiming(1, { duration: PULSE_MS, easing: Easing.out(Easing.quad), reduceMotion: ReduceMotion.Never }),
+      -1,
+      false,
+      undefined,
+      ReduceMotion.Never,
+    );
     return () => cancelAnimation(pulse);
   }, [active, fullMotion, pulse]);
 

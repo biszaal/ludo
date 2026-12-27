@@ -325,6 +325,10 @@ export function GameView({
   // The first-roll cue: only the local player's own untouched die, this turn.
   // dieIdle already rules out a held die, a roll in flight and a bust hold.
   const rollCue = rollCueFor(firstRollDone, !frenzy && !finished && canAct && !paused && dieIdle);
+  // Whether this game may show the cue's larger roll line. Fixed when the board
+  // opens: the room it needs is then held for the whole game, so the board does
+  // not move on the first roll, and nobody else's layout changes.
+  const [rollLineRoom] = useState(!firstRollDone);
   const goal = tokensToWin(state);
   const variant = variantOf(state);
   // Every seat's entry, bot seats included — matches what the server pays out.
@@ -812,30 +816,34 @@ export function GameView({
   const messageBlock = (
     <View style={{ gap: space.xs, marginBottom: space.sm, alignItems: "center" }}>
       <Text accessibilityLiveRegion="polite" style={{ fontFamily: font.medium, fontSize: Math.round(16 * scale), color: palette.porcelain, textAlign: "center" }}>{message}</Text>
-      {/* One line height for both looks: the cue's larger line must not
-          push the board down while it shows and pull it back on the roll. */}
-      <Text
-        style={[
-          { lineHeight: Math.round(20 * scale), textAlign: "center" },
-          rollCue
-            ? { fontFamily: font.semibold, fontSize: Math.round(16 * scale), color: palette.porcelain }
-            : { fontFamily: font.medium, fontSize: Math.round(13 * scale), color: palette.mutedSteel },
-        ]}
-      >
-        {finished
-          ? " "
-          : rollCue
-            ? t("game.tapDieToRoll")
-            : hint !== undefined
-            ? hint
-            : !canAct
-            ? waitingLabel ?? t("common.waiting")
-            : state.phase === "awaiting-roll"
+      {/* The row holds the room for the cue's larger line, not a line height on
+          the text: with one set, Android dropped the last word of the Hindi,
+          Nepali and Bengali lines and iOS cut the tops off the letters. 28 fits
+          the tallest language, Urdu on Android. */}
+      <View style={{ minHeight: rollLineRoom ? Math.round(28 * scale) : undefined, justifyContent: "center" }}>
+        <Text
+          style={[
+            { textAlign: "center" },
+            rollCue
+              ? { fontFamily: font.semibold, fontSize: Math.round(16 * scale), color: palette.porcelain }
+              : { fontFamily: font.medium, fontSize: Math.round(13 * scale), color: palette.mutedSteel },
+          ]}
+        >
+          {finished
+            ? " "
+            : rollCue
               ? t("game.tapDieToRoll")
-              : validMoves.length === 0
-                ? t("game.noMovesPassing")
-                : t("game.tapGlowingToken")}
-      </Text>
+              : hint !== undefined
+              ? hint
+              : !canAct
+              ? waitingLabel ?? t("common.waiting")
+              : state.phase === "awaiting-roll"
+                ? t("game.tapDieToRoll")
+                : validMoves.length === 0
+                  ? t("game.noMovesPassing")
+                  : t("game.tapGlowingToken")}
+        </Text>
+      </View>
     </View>
   );
 
