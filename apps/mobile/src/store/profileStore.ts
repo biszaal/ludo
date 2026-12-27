@@ -14,6 +14,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { kvStorage } from "../lib/storage";
 import type { FirstGamePayout, FirstGameStage } from "../lib/firstGameFlow";
+import { firstRollDoneOnUpdate } from "../lib/rollCue";
 
 export const MAX_NAME_LENGTH = MAX_DISPLAY_NAME_LENGTH;
 
@@ -82,6 +83,14 @@ interface ProfileState {
    * and Home then claims an owed reward itself, as before.
    */
   firstGamePayout: FirstGamePayout | null;
+  /**
+   * Has this phone's player ever tapped a die to roll (lib/rollCue.ts)? Until
+   * then their own die pulses and the roll line is loud. Migrated in v5: a
+   * stored profile past the intro with no first game under way is a player
+   * who has rolled before.
+   */
+  firstRollDone: boolean;
+  markFirstRollDone: () => void;
   setName: (name: string) => void;
   markNamePromptSeen: () => void;
   markIntroSeen: () => void;
@@ -109,6 +118,10 @@ export const useProfile = create<ProfileState>()(
       firstGameStage: "none",
       setFirstGameStage: (stage) => set({ firstGameStage: stage }),
       firstGamePayout: null,
+      firstRollDone: false,
+      markFirstRollDone: () => {
+        if (!get().firstRollDone) set({ firstRollDone: true });
+      },
       avatarId: "orbit-moss",
       diceSkinId: "classic",
       setName: (name) => {
@@ -126,7 +139,7 @@ export const useProfile = create<ProfileState>()(
     }),
     {
       name: "ludo-profile",
-      version: 4,
+      version: 5,
       storage: createJSONStorage(kvStorage),
       // v1 had no guestName and defaulted displayName to the literal "You".
       // v2 had no namePromptSeen: anyone with a stored profile is an EXISTING
@@ -143,6 +156,9 @@ export const useProfile = create<ProfileState>()(
         // "already asked": an existing guest is the person most at risk here,
         // and silencing the prompt for exactly them would defeat it.
         if (version < 4) p = { ...p, savePromptAt: null, savePromptCount: 0 };
+        // v5 adds the first-roll cue's flag: an existing player must not get
+        // a "how to roll" pulse on their next update.
+        if (version < 5) p = { ...p, firstRollDone: firstRollDoneOnUpdate(p) };
         return p as ProfileState;
       },
     },
