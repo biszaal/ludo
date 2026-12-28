@@ -104,6 +104,11 @@ Felt Charcoal text. This makes "whose turn it is" the loudest signal in the app.
 - **Capture:** captured token scales to 0 and arcs back to its yard slot.
 - **Active turn:** the current player's panel + their start cell breathe with a slow
   perpetual pulse (opacity/scale loop) in their color.
+- **Board moments** (capture, a pawn leaving the yard or getting home, your turn, a
+  six): one short effect each, under a second, starting as the pawn or die lands.
+  Rings, sparks and washes in the seat's colour, gold only for the six. They never
+  delay the next action. Weak phones get the light version, and reduced motion gets
+  fades only (`lib/motionTier.ts`, `effectsTier`).
 - Animate only `transform` + `opacity`. Heavy board animation stays in Skia /
   isolated components to protect 60fps.
 - (Implementation note: Reanimated drives chrome motion; added/​tuned on-device in

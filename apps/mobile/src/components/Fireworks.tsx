@@ -3,15 +3,16 @@
  * bursts, 16 sparks each, driven by one shared value. Skia + Reanimated, no
  * loop, never takes touches (the parent listens for the tap that skips it).
  *
- * Full-motion devices only. On a weak phone, or with the OS / in-app reduce
- * motion setting on, it renders nothing — the confetti already carries the win.
+ * A weak phone gets a small show, two bursts of 8 sparks, because the win is
+ * the one moment worth paying for there. With the OS / in-app reduce motion
+ * setting on it renders nothing: the confetti already carries the win.
  */
 
 import { useEffect, useMemo } from "react";
 import { Canvas, Circle, Group } from "@shopify/react-native-skia";
 import { Easing, useDerivedValue, useSharedValue, withDelay, withTiming, type SharedValue } from "react-native-reanimated";
-import { useFullMotion } from "../lib/useMotion";
-import { FIREWORKS_MS, burstProgress, planFireworks, type Burst } from "../lib/fireworks";
+import { useEffectsTier } from "../lib/useMotion";
+import { FIREWORKS_MS, FULL_SHOW, LIGHT_SHOW, burstProgress, planFireworks, type Burst, type ShowSize } from "../lib/fireworks";
 
 interface FireworksProps {
   width: number;
@@ -23,17 +24,17 @@ interface FireworksProps {
 }
 
 export function Fireworks({ width, height, colors, delayMs = 0 }: FireworksProps) {
-  const full = useFullMotion();
-  if (!full) return null;
-  return <Show width={width} height={height} colors={colors} delayMs={delayMs} />;
+  const tier = useEffectsTier();
+  if (tier === "still") return null;
+  return <Show width={width} height={height} colors={colors} delayMs={delayMs} show={tier === "full" ? FULL_SHOW : LIGHT_SHOW} />;
 }
 
-function Show({ width, height, colors, delayMs = 0 }: FireworksProps) {
+function Show({ width, height, colors, delayMs = 0, show }: FireworksProps & { show: ShowSize }) {
   const progress = useSharedValue(0);
   useEffect(() => {
     progress.value = withDelay(delayMs, withTiming(1, { duration: FIREWORKS_MS, easing: Easing.linear }));
   }, [progress, delayMs]);
-  const bursts = useMemo(() => planFireworks(width, height, colors.length), [width, height, colors.length]);
+  const bursts = useMemo(() => planFireworks(width, height, colors.length, Math.random, show), [width, height, colors.length, show]);
 
   return (
     <Canvas pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, width, height }}>

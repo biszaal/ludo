@@ -98,6 +98,17 @@ describe("generated assets", () => {
     }
   });
 
+  it("gives a six its own chime, short enough to end before the next tap", () => {
+    const source = readFileSync(join(SRC, "lib/sound.ts"), "utf8");
+    const spec = source.match(/\n  six: \{ source: require\("\.\.\/\.\.\/(assets\/audio\/sfx\/six\.wav)"\), .*ms: (\d+) \}/);
+    expect(spec, "no entry for six in the sound table").not.toBeNull();
+    const wav = readFileSync(join(__dirname, "..", spec![1]!));
+    // The pool frees a player by this number, so it has to be the file's own.
+    const realMs = ((wav.length - 44) / 2 / 44100) * 1000;
+    expect(Number(spec![2])).toBe(Math.round(realMs));
+    expect(realMs).toBeLessThanOrEqual(350);
+  });
+
   it("has every wav referenced by the sound layer", () => {
     const paths = requiredAssets("lib/sound.ts");
     expect(paths.length).toBeGreaterThanOrEqual(17);

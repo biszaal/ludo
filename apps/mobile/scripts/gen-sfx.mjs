@@ -9,6 +9,7 @@
  *   pop.wav     — bubbly up-blip: a reaction emoji arrived
  *   msg.wav     — soft two-tone: a chat message arrived
  *   safe.wav    — sparkle chime: pawn lands on a safe star / enters its home column
+ *   six.wav     — bright quick double chime: you rolled a six
  * Run: node scripts/gen-sfx.mjs
  */
 import { writeFileSync, mkdirSync } from "node:fs";
@@ -148,4 +149,18 @@ function tone(out, at, freq, amp, decay, durationS = 0.6) {
   tone(out, 0.07, 1568.0, 0.3, 13); // G6
   tone(out, 0.07, 3136.0, 0.08, 18); // shimmer partial
   writeWav("safe.wav", out);
+}
+
+// six.wav — a six on the die: a grace note into a clear top note. Sits between
+// safe's sparkle and finish's chime so the three stay tellable apart, and it is
+// over before the pawn it earns can leave the yard.
+{
+  const out = buffer(0.3);
+  tone(out, 0.0, 784.0, 0.22, 26, 0.12); // G5
+  tone(out, 0.055, 1318.5, 0.32, 15); // E6
+  tone(out, 0.055, 1975.5, 0.09, 20); // B6, a fifth on top for the shine
+  // The last 30ms go to silence, or the cut-off tail clicks.
+  const fade = Math.floor(SR * 0.03);
+  for (let i = 0; i < fade; i++) out[out.length - 1 - i] *= i / fade;
+  writeWav("six.wav", out);
 }

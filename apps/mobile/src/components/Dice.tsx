@@ -153,6 +153,11 @@ interface DiceProps {
   rollLedger?: { current: number };
   /** Roll without the rattle — Frenzy's other seats, which roll all the time. */
   muted?: boolean;
+  /**
+   * Called as the die starts to land on a number, with how long it has left to
+   * turn. Keep it stable, or the memo below is wasted.
+   */
+  onLanding?: (value: number, ms: number) => void;
 }
 
 /**
@@ -162,7 +167,7 @@ interface DiceProps {
  * and timer traffic, and each of those used to re-run the derived value below
  * — which is a full picture re-record — for a die that had not changed.
  */
-export const Dice = memo(function Dice({ value, size = 64, spinSeq = 0, idle = false, theme, skin, onRollPress = null, pressLabel, rollLedger, muted = false }: DiceProps) {
+export const Dice = memo(function Dice({ value, size = 64, spinSeq = 0, idle = false, theme, skin, onRollPress = null, pressLabel, rollLedger, muted = false, onLanding }: DiceProps) {
   const t = useT();
   /**
    * The roll, as one number.
@@ -207,6 +212,9 @@ export const Dice = memo(function Dice({ value, size = 64, spinSeq = 0, idle = f
    *  their own render still read the current one. */
   const latestValue = useRef(value);
   latestValue.current = value;
+  /** Through a ref, so a caller's new function can never re-run the roll. */
+  const landed = useRef(onLanding);
+  landed.current = onLanding;
   /** A roll is on screen: between the tap and the squash finishing. */
   const rolling = useRef(false);
   /** The landing arc has been started, so a second answer must not restart it. */
@@ -240,6 +248,8 @@ export const Dice = memo(function Dice({ value, size = 64, spinSeq = 0, idle = f
       clearCap();
       const from = spin.value;
       const ms = diceLandingMs(from);
+      // Null when the roll gave up waiting: it lands on no number at all.
+      if (latestValue.current !== null) landed.current?.(latestValue.current, ms);
       cancelAnimation(spin);
       spin.value = from;
       spin.value = withTiming(
