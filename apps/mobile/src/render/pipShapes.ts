@@ -111,7 +111,7 @@ export function appendPip(sink: PathSink, shape: Exclude<PipShape, "dot">, cx: n
 }
 
 // --- Deterministic decorative overlays --------------------------------------
-// A cheap static "texture" pass drawn once per landing over the flat face —
+// A cheap static "texture" pass drawn over every side of the die —
 // dots and short strokes in unit-square [0,1]² coords, which the caller scales
 // onto the face rect. Seeded so the same skin always looks the same (no
 // shimmer between recordings), varied so different skins don't share a look.

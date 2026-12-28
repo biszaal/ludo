@@ -1,5 +1,5 @@
 /**
- * The first-roll cue around a die: a ring that pulses out from its edges while
+ * The first-roll cue around a die: a ring that pulses out from behind it while
  * a player who has never rolled is looking at their own turn (lib/rollCue.ts).
  *
  * It wraps the die rather than living inside Dice: the ring is a plain view
@@ -24,14 +24,13 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useFullMotion } from "../lib/useMotion";
+import { DIE_RING, DIE_RING_STILL } from "../render/dieRoll";
 import { palette } from "../theme";
 
 /** One pulse, edge to fade, in ms. Slow enough to read as "here", not alarm. */
 const PULSE_MS = 1100;
-/** How far past the die's edge a pulse travels, as a share of its size. */
+/** How much bigger the ring gets as it runs out. */
 const PULSE_REACH = 0.45;
-/** The still ring's size on reduced motion, just clear of the die's edge. */
-const STILL_SCALE = 1.26;
 
 export function RollCue({ active, size, children }: { active: boolean; size: number; children: ReactNode }) {
   const fullMotion = useFullMotion();
@@ -62,11 +61,12 @@ export function RollCue({ active, size, children }: { active: boolean; size: num
     fullMotion
       ? // Squared fade: the ring stays bright through most of its travel, so
         // the eye catches it moving out rather than only at the die's edge,
-        // where it blends into a white face.
+        // where it blends into a white die.
         { opacity: 0.95 * (1 - pulse.value * pulse.value), transform: [{ scale: 1 + PULSE_REACH * pulse.value }] }
-      : { opacity: 0.85, transform: [{ scale: STILL_SCALE }] },
+      : { opacity: 0.85, transform: [{ scale: DIE_RING_STILL }] },
   );
 
+  const across = Math.round(size * DIE_RING);
   return (
     <View style={{ width: size, height: size }}>
       {active ? (
@@ -75,11 +75,11 @@ export function RollCue({ active, size, children }: { active: boolean; size: num
           style={[
             {
               position: "absolute",
-              left: 0,
-              top: 0,
-              width: size,
-              height: size,
-              borderRadius: Math.round(size * 0.22),
+              left: (size - across) / 2,
+              top: (size - across) / 2,
+              width: across,
+              height: across,
+              borderRadius: across / 2,
               borderWidth: Math.max(2, Math.round(size * 0.05)),
               borderColor: palette.porcelain,
             },

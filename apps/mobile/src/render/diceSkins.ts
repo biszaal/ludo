@@ -533,6 +533,11 @@ export function hexRGB(hex: string): [number, number, number] {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
+/** [r, g, b] → "#rrggbb", the way back. */
+export function rgbHex(rgb: [number, number, number]): string {
+  return `#${rgb.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;
+}
+
 /** Plain-data render inputs for Dice.tsx — everything the picture worklet
  *  needs, pre-resolved on the JS thread so only serializable values cross
  *  into the worklet closure (see Dice.tsx's single `sp` memo). */

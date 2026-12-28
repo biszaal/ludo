@@ -10,8 +10,8 @@
  */
 
 import { memo, useCallback, useEffect, useMemo, useRef } from "react";
-import { Pressable, View } from "react-native";
-import { Canvas, Circle, DashPathEffect, Group, Line, LinearGradient, Path, RadialGradient, RoundedRect, Skia, vec } from "@shopify/react-native-skia";
+import { PixelRatio, Pressable } from "react-native";
+import { Canvas, Circle, DashPathEffect, FilterMode, Group, Image, Line, LinearGradient, Path, RadialGradient, RoundedRect, Skia, vec } from "@shopify/react-native-skia";
 import Animated, {
   cancelAnimation,
   Easing,
@@ -41,6 +41,8 @@ import { hopTick } from "../lib/haptics";
 import { cueDurations, soundLeadMs } from "../lib/moveTiming";
 import { FLY_MS, computeWaypoints, originsFromLastAction, positionKey, walkDurationMs } from "../render/waypoints";
 import { nudgeDelay } from "../render/boardMoments";
+import { nearestPawn } from "../render/pawnBox";
+import { pawnShadow, pawnSprite, type Sprite } from "../render/pawnSprite";
 import { BoardMoments, useBoardMoments } from "./BoardMoments";
 import { HOP_AIR, cuesBy, hopHeight, landingsBy, walkPoint, type WalkPt } from "../render/walkPath";
 import { shade } from "../theme";
@@ -362,7 +364,6 @@ export const Board = memo(function Board({ size, state, theme, isMovable, onSele
                   posKey={positionKey(token.position)}
                   r={spot.r}
                   color={theme.team[token.color]}
-                  stroke={theme.pawnStroke}
                   delay={capturedDelay(token, prev, moverHopMs)}
                   movable={isMovable(token.id)}
                   phase={tokenIndex(token.id) % 4}
@@ -380,9 +381,9 @@ export const Board = memo(function Board({ size, state, theme, isMovable, onSele
           cheap Skia transform path the hop uses, so no compositor overlay and
           no picture re-record. */}
 
-      {/* Single tap layer: selects the movable token NEAREST the tap, so fanned
+      {/* Single tap layer: selects the movable pawn NEAREST the tap, so fanned
           tokens sharing a cell are disambiguated precisely (no overlapping hit
-          boxes stealing the touch). */}
+          boxes stealing the touch). Nearest its body: see nearestPawn. */}
       {screenReader && renderData.map(({ token, spot }) => {
         const number = state.tokens.filter(pawn => pawn.color === token.color).findIndex(pawn => pawn.id === token.id) + 1;
         const position = token.position === "home" ? t("game.pawnYard")
@@ -409,19 +410,9 @@ export const Board = memo(function Board({ size, state, theme, isMovable, onSele
           style={{ position: "absolute", left: 0, top: 0, width: size, height: size }}
           onPress={(e) => {
             const { locationX, locationY } = e.nativeEvent;
-            let bestId: string | null = null;
-            let bestDist = Infinity;
-            for (const { token, spot } of renderData) {
-              if (!isMovable(token.id)) continue;
-              const dx = spot.x - locationX;
-              const dy = spot.y - locationY;
-              const dist = dx * dx + dy * dy;
-              if (dist < bestDist) {
-                bestDist = dist;
-                bestId = token.id;
-              }
-            }
-            if (bestId && Math.sqrt(bestDist) <= cell * 1.1) onSelectToken(bestId);
+            const pawns = renderData.filter(({ token }) => isMovable(token.id)).map(({ token, spot }) => ({ id: token.id, ...spot }));
+            const hit = nearestPawn(pawns, locationX, locationY, cell * 1.1);
+            if (hit) onSelectToken(hit.id);
           }}
         />
       )}
@@ -1105,7 +1096,6 @@ interface AnimatedPawnProps {
   posKey: string;
   r: number;
   color: string;
-  stroke: string;
   /** Wait this many ms before animating — captured tokens wait for the mover. */
   delay: number;
   /** True while this pawn is a legal move this turn — shows the bob + shadow cue. */
@@ -1149,7 +1139,7 @@ const HOP_LIFT_R = 0.65;
  * referentially equal is a no-op for the intent/prev refs below — equal props
  * mean an unchanged `posKey`, which is the only thing they latch on.
  */
-const AnimatedPawn = memo(function AnimatedPawn({ waypoints, walk, stepMs, retrace, preRollMs, posKey, r, color, stroke, delay, movable, phase, fullMotion, quiet }: AnimatedPawnProps) {
+const AnimatedPawn = memo(function AnimatedPawn({ waypoints, walk, stepMs, retrace, preRollMs, posKey, r, color, delay, movable, phase, fullMotion, quiet }: AnimatedPawnProps) {
   const last = waypoints[waypoints.length - 1]!;
   const tx = useSharedValue(last.x);
   const ty = useSharedValue(last.y);
@@ -1366,85 +1356,58 @@ const AnimatedPawn = memo(function AnimatedPawn({ waypoints, walk, stepMs, retra
     { translateY: ty.value - hop.value * r * HOP_LIFT_R - bob.value * cue.value * (r * 0.4) },
   ]);
 
-  // Ground shadow: stays on the board under the pawn's foot — never lifted —
-  // squashed into an ellipse, and shrinks as the pawn rises. It shows for the
-  // "tap me" lift and for every hop: a pawn and a shadow parting company is
-  // what makes a hop read as leaving the board rather than gliding along an
-  // arc (the pawn's own foot shadow rides up with it).
-  const shadowTransform = useDerivedValue(() => {
-    const s = 1 - bob.value * cue.value * 0.18 - hop.value * 0.3;
-    return [{ translateX: tx.value }, { translateY: ty.value + r * 0.5 }, { scaleX: s }, { scaleY: 0.32 * s }];
-  });
-  const shadowOpacity = useDerivedValue(() => Math.max(cue.value * (1 - bob.value * cue.value * 0.4), hop.value * 0.8));
+  // The shadow stays on the board — never lifted — and slides away from the
+  // light and fades as the pawn rises. A pawn and its shadow parting company is
+  // what makes a hop read as leaving the board rather than gliding along an arc.
+  const away = useDerivedValue(() => Math.min(1, hop.value + bob.value * cue.value * 0.6));
+  const shadowTransform = useDerivedValue(() => [
+    { translateX: tx.value + away.value * r * 0.3 },
+    { translateY: ty.value + away.value * r * 0.08 },
+    { scale: 1 - away.value * 0.08 },
+  ]);
+  const shadowOpacity = useDerivedValue(() => 1 - away.value * 0.45);
 
+  const dpr = PixelRatio.get();
   return (
     <Group>
       <Group transform={shadowTransform} opacity={shadowOpacity}>
-        <Circle cx={0} cy={0} r={r * 0.95}>
-          <RadialGradient c={vec(0, 0)} r={r * 0.95} colors={["rgba(9,12,16,0.55)", "rgba(9,12,16,0)"]} />
-        </Circle>
+        <SpriteImage sprite={pawnShadow(r, dpr)} />
       </Group>
       <Group transform={transform}>
-        <PawnShape r={r} color={color} stroke={stroke} />
+        <PawnBody r={r} color={color} />
       </Group>
     </Group>
   );
 });
 
+function SpriteImage({ sprite }: { sprite: Sprite | null }) {
+  if (!sprite) return null;
+  return (
+    <Image image={sprite.image} x={sprite.x} y={sprite.y} width={sprite.width} height={sprite.height} fit="fill" sampling={{ filter: FilterMode.Linear }} />
+  );
+}
+
+/** The piece on its own. A phone with no memory for the picture still gets a
+ *  counter in the team's colour: a pawn that is not there cannot be played. */
+function PawnBody({ r, color }: { r: number; color: string }) {
+  const sprite = pawnSprite(color, r, PixelRatio.get());
+  return sprite ? <SpriteImage sprite={sprite} /> : <Circle cx={0} cy={0} r={r * 0.8} color={color} />;
+}
+
 /**
- * The glossy 3D pawn drawn at the origin (exported for static uses like
- * how-to-play diagrams — wrap in a translated Group to place it).
+ * The pawn standing still, with its shadow, drawn at the origin: a turned
+ * board-game piece (render/pawnSprite.ts). For static uses like the how-to-play
+ * diagrams; wrap it in a translated Group to place it.
  *
- * Ludo Club-style standing piece: the base disc sits on the cell (origin ≈
- * cell center) and the tapered body + ball head rise ~1.6r above it, tall
- * enough to overlap the cell behind — the pieces read as standing ON the
- * board, not printed in the squares.
+ * Its foot is on the cell (origin = the middle of the cell) and its head rises
+ * over the one behind, so a piece reads as standing ON the board and not as
+ * printed in its square.
  */
-export function PawnShape({ r, color, stroke }: { r: number; color: string; stroke: string }) {
-  const bodyGrad = [shade(color, 0.55), color, shade(color, -0.45)];
-  const headGrad = [shade(color, 0.72), shade(color, 0.12), shade(color, -0.3)];
-
-  // Base-and-body silhouette: elliptical foot bulging to ±0.70r, sides pulling
-  // in to a 0.20r-wide neck at -0.62r (the head sphere sits above it).
-  const body = useMemo(() => {
-    const p = Skia.PathBuilder.Make();
-    p.moveTo(-0.7 * r, 0.42 * r);
-    p.quadTo(0, 0.7 * r, 0.7 * r, 0.42 * r); // foot underside
-    p.quadTo(0.72 * r, 0.16 * r, 0.5 * r, 0.02 * r); // foot shoulder
-    p.quadTo(0.24 * r, -0.18 * r, 0.2 * r, -0.62 * r); // taper to neck
-    p.lineTo(-0.2 * r, -0.62 * r);
-    p.quadTo(-0.24 * r, -0.18 * r, -0.5 * r, 0.02 * r);
-    p.quadTo(-0.72 * r, 0.16 * r, -0.7 * r, 0.42 * r);
-    p.close();
-    return p.detach();
-  }, [r]);
-
+export function PawnShape({ r, color }: { r: number; color: string }) {
   return (
     <Group>
-      {/* Ground shadow under the foot — sells the lift off the cell */}
-      <Group transform={[{ translateY: r * 0.5 }, { scaleY: 0.36 }]}>
-        <Circle cx={0} cy={0} r={r * 0.92} color="rgba(0,0,0,0.32)" />
-      </Group>
-
-      {/* Foot + tapered body */}
-      <Path path={body}>
-        <RadialGradient c={vec(-r * 0.35, -r * 0.15)} r={r * 1.7} colors={bodyGrad} />
-      </Path>
-      <Path path={body} color={stroke} style="stroke" strokeWidth={1.2} />
-
-      {/* Collar where the neck meets the head */}
-      <Group transform={[{ translateY: -r * 0.62 }, { scaleY: 0.4 }]}>
-        <Circle cx={0} cy={0} r={r * 0.34} color={shade(color, -0.2)} />
-      </Group>
-
-      {/* Head */}
-      <Circle cx={0} cy={-r * 1.08} r={r * 0.46}>
-        <RadialGradient c={vec(-r * 0.18, -r * 1.26)} r={r * 0.8} colors={headGrad} />
-      </Circle>
-      <Circle cx={0} cy={-r * 1.08} r={r * 0.46} color={stroke} style="stroke" strokeWidth={1.2} />
-
-      {/* Gloss highlight */}
-      <Circle cx={-r * 0.14} cy={-r * 1.22} r={r * 0.14} color="rgba(255,255,255,0.65)" />
+      <SpriteImage sprite={pawnShadow(r, PixelRatio.get())} />
+      <PawnBody r={r} color={color} />
     </Group>
   );
 }
@@ -1462,7 +1425,7 @@ function computeLayout(tokens: Token[], cell: number): Map<string, Spot> {
   }
 
   const layout = new Map<string, Spot>();
-  // Sized so the standing pawn (≈2.2r tall) clearly overtops its cell.
+  // Everything about a pawn is sized off this: see render/pawnBox.ts.
   const baseR = cell * 0.4;
   for (const group of groups.values()) {
     const n = group.length;

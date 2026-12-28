@@ -31,7 +31,6 @@ describe("board themes", () => {
     expect(c.starColor).toBe("#AEB4BD");
     expect(c.team).toEqual(teamColor);
     expect(c.dice).toEqual({ face: "#FFFFFF", pip: "#17181C" });
-    expect(c.pawnStroke).toBe("rgba(0,0,0,0.32)");
   });
 
   it("classic is the default theme, and is free", () => {
@@ -43,7 +42,7 @@ describe("board themes", () => {
     for (const [key, t] of Object.entries(BOARD_THEMES)) {
       expect(t.id).toBe(key);
       expect(t.label.length).toBeGreaterThan(0);
-      for (const v of [t.boardBase, t.boardEdge, t.cellFill, t.cellBorder, t.starColor, t.pawnStroke, t.dice.face, t.dice.pip]) {
+      for (const v of [t.boardBase, t.boardEdge, t.cellFill, t.cellBorder, t.starColor, t.dice.face, t.dice.pip]) {
         expect(v).toMatch(COLOR);
       }
       for (const color of ["red", "green", "yellow", "blue"] as const) {
