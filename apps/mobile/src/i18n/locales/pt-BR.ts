@@ -79,7 +79,7 @@ export const ptBR: Strings = {
   "event.streakFinish": "Abra o baú de hoje para completar sua sequência do fim de semana de Natal: {coins} moedas extras.",
   "event.streakTomorrow": "Volte amanhã e abra seu baú de novo para ganhar {coins} moedas extras.",
   "event.streakDone": "Sequência do fim de semana completa: {coins} moedas extras são suas. Feliz Natal!",
-  "event.friendsPlay": "Fim de semana de Natal: termine uma partida com um amigo hoje e ganhe {coins} moedas.",
+  "event.friendsPlay": "Fim de semana de Ano-Novo: termine uma partida com um amigo hoje e ganhe {coins} moedas.",
   "event.friendsTomorrow": "Bônus de amigo recebido. Jogue com um amigo amanhã e ganhe mais {coins} moedas.",
   "home.dailyBonusReady": "Bônus diário pronto",
   "home.claimNow": "Resgatar",
