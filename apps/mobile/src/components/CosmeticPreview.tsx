@@ -16,6 +16,7 @@ import { BoardSurface, plateRadius } from "./Board";
 import { Dice } from "./Dice";
 import { resolveBoardTheme, type BoardTheme } from "../render/boardThemes";
 import { resolveDiceSkin } from "../render/diceSkins";
+import { DIE_OVERHANG } from "../render/dieRoll";
 import type { CosmeticCategory } from "../lib/cosmetics";
 import { depth, font, palette, radius, space } from "../theme";
 import { useT } from "../i18n";
@@ -36,9 +37,10 @@ const previewHeight = (windowHeight: number) =>
 /** The art inside keeps its proportion of the box, whatever the box became. */
 const BOARD_RATIO = 176 / 224;
 const AVATAR_RATIO = 132 / 224;
-const DIE_RATIO = 104 / 224;
-/** The die is tappable, so it shrinks with the box but never past a comfortable target. */
-const DIE_MIN = 84;
+/** The die stands out past this above and below (render/dieRoll's DIE_OVERHANG),
+ *  so it fills more of the box than the number says, and stays well over a
+ *  comfortable tap in the shortest one. */
+const DIE_RATIO = 90 / 224;
 
 export function CosmeticPreview({
   category,
@@ -66,7 +68,7 @@ export function CosmeticPreview({
     >
       {category === "avatar" ? <AvatarGlyph id={itemId} size={Math.round(boxH * AVATAR_RATIO)} /> : null}
       {category === "board" ? <BoardPreview themeId={itemId} size={Math.round(boxH * BOARD_RATIO)} /> : null}
-      {category === "dice" ? <DicePreview skinId={itemId} boardTheme={boardTheme} size={Math.max(DIE_MIN, Math.round(boxH * DIE_RATIO))} /> : null}
+      {category === "dice" ? <DicePreview skinId={itemId} boardTheme={boardTheme} size={Math.round(boxH * DIE_RATIO)} /> : null}
     </View>
   );
 }
@@ -100,7 +102,7 @@ function DicePreview({ skinId, boardTheme, size }: { skinId: string; boardTheme:
   };
 
   return (
-    <View style={{ alignItems: "center", gap: space.md }}>
+    <View style={{ alignItems: "center", gap: Math.round(size * DIE_OVERHANG) + space.sm }}>
       <Dice
         value={value}
         spinSeq={seq}

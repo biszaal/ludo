@@ -1,6 +1,6 @@
 /**
  * What a six does to the die: a small pop as it stops turning, and one gold
- * ring running out from its edges. lib/sixCue.ts decides whether it plays.
+ * ring running out from behind it. lib/sixCue.ts decides whether it plays.
  *
  * It wraps the die, like RollCue, so both halves are plain view transforms on
  * the compositor and the die's own Skia picture is not touched. The die says
@@ -25,12 +25,11 @@ import { soundLeadMs } from "../lib/moveTiming";
 import type { SixCue as Cue } from "../lib/sixCue";
 import { playSound } from "../lib/sound";
 import { useEffectsTier } from "../lib/useMotion";
+import { DIE_RING, DIE_RING_STILL } from "../render/dieRoll";
 
 const RING_MS = 520;
-/** How far past the die's edge the ring travels, as a share of its size. */
+/** How much bigger the ring gets as it runs out. */
 const RING_REACH = 0.55;
-/** Where the ring sits when it may not travel. */
-const STILL_SCALE = 1.26;
 const POP = 0.12;
 const GOLD = "#F5C542";
 const NEVER = ReduceMotion.Never;
@@ -86,10 +85,11 @@ export function SixCue({ size, cueFor, children }: SixCueProps) {
   const ringStyle = useAnimatedStyle(() => {
     const t = ring.value;
     if (t <= 0 || t >= 1) return { opacity: 0, transform: [{ scale: 1 }] };
-    if (still) return { opacity: Math.sin(Math.PI * t), transform: [{ scale: STILL_SCALE }] };
+    if (still) return { opacity: Math.sin(Math.PI * t), transform: [{ scale: DIE_RING_STILL }] };
     return { opacity: 1 - t * t, transform: [{ scale: 1 + RING_REACH * (1 - Math.pow(1 - t, 3)) }] };
   });
 
+  const across = Math.round(size * DIE_RING);
   return (
     <Animated.View style={[{ width: size, height: size }, popStyle]}>
       <Animated.View
@@ -97,11 +97,11 @@ export function SixCue({ size, cueFor, children }: SixCueProps) {
         style={[
           {
             position: "absolute",
-            left: 0,
-            top: 0,
-            width: size,
-            height: size,
-            borderRadius: Math.round(size * 0.22),
+            left: (size - across) / 2,
+            top: (size - across) / 2,
+            width: across,
+            height: across,
+            borderRadius: across / 2,
             borderWidth: Math.max(2, Math.round(size * 0.07)),
             borderColor: GOLD,
           },

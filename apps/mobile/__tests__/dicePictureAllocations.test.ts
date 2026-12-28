@@ -8,8 +8,8 @@
  * each of those frames, and on 1.1.1 that was enough to make the spin judder on
  * a 120Hz Galaxy while every slower motion in the game stayed smooth.
  *
- * Anything that depends only on the skin and the size belongs in `kit` or
- * `landedKit`, built once per skin. This test reads the worklet's source and
+ * Anything that depends only on the skin and the size belongs in `kit`, built
+ * once per skin. This test reads the worklet's source and
  * pins that, because a regression here is invisible in review and on a 60Hz
  * simulator — it only shows up as a feel on the fastest phones.
  */
@@ -46,8 +46,15 @@ describe("Dice picture worklet allocations", () => {
   });
 
   it("builds only the two rects that genuinely change every frame", () => {
-    // The recording bounds, and the ground shadow — which shrinks with the
-    // die's height, so it cannot be hoisted.
+    // The recording bounds, and the ring the hit knocks out of the table.
     expect(count(pictureWorklet(), "Skia.XYWHRect(")).toBe(2);
+  });
+
+  it("makes the die itself out of one shader, whatever it is doing", () => {
+    // One drawing for the roll and the rest. A second one, for either, is how
+    // the die came to change its looks as it landed.
+    expect(count(pictureWorklet(), ".makeShaderWithChildren(")).toBe(1);
+    expect(count(pictureWorklet(), "kit.die)")).toBe(1);
+    expect(count(pictureWorklet(), "Skia.Matrix(")).toBe(1);
   });
 });

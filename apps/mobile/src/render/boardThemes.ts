@@ -107,8 +107,6 @@ export interface BoardTheme {
   /** Team colors as rendered on this board (classic = the app-wide set). */
   team: Record<PlayerColor, string>;
   dice: { face: string; pip: string };
-  /** Outline stroke around pawn body/head. */
-  pawnStroke: string;
 
   // --- Premium treatments. Every one is optional and every one defaults to
   // exactly what the board drew before they existed. ------------------------
@@ -365,7 +363,6 @@ export const BOARD_THEMES: Record<BoardThemeId, BoardTheme> = {
     starColor: "#AEB4BD",
     team: teamColor,
     dice: { face: "#FFFFFF", pip: "#17181C" },
-    pawnStroke: "rgba(0,0,0,0.32)",
     interior: { colors: ["#FDFDFB", "#E6E6E4"], angle: "diagonal" },
   },
   // Slate plate with ivory track — the board joins the dark table.
@@ -381,7 +378,6 @@ export const BOARD_THEMES: Record<BoardThemeId, BoardTheme> = {
     starColor: "#8B93A1",
     team: { red: "#C9403F", green: "#27915A", yellow: "#D9A422", blue: "#3B58C4" },
     dice: { face: palette.raisedSlate, pip: palette.porcelain },
-    pawnStroke: "rgba(0,0,0,0.5)",
     plate: { colors: ["#393E45", "#232830", "#1F232A"], positions: [0, 0.55, 1], angle: "diagonal" },
     lip: "rgba(255,255,255,0.22)",
     cellTop: "#F7F4EC",
@@ -405,7 +401,6 @@ export const BOARD_THEMES: Record<BoardThemeId, BoardTheme> = {
     starColor: "#A08454",
     team: teamColor,
     dice: { face: "#6B4E30", pip: "#F3E9D7" },
-    pawnStroke: "rgba(0,0,0,0.38)",
     plate: { colors: ["#977757", "#8B6844", "#7A5C3C"], positions: [0, 0.55, 1], angle: "diagonal" },
     lip: "rgba(255,225,180,0.3)",
     cellTop: "#FBF4E6",
@@ -429,7 +424,6 @@ export const BOARD_THEMES: Record<BoardThemeId, BoardTheme> = {
     starColor: "#B5A88E",
     team: teamColor,
     dice: { face: "#E8DFCE", pip: "#5B5344" },
-    pawnStroke: "rgba(0,0,0,0.28)",
     plate: { colors: ["#F2EBE0", "#F0E9DC", "#D3CDC2"], positions: [0, 0.55, 1], angle: "diagonal" },
     lip: "rgba(255,255,255,0.6)",
     cellTop: "#FFFCF4",
@@ -485,7 +479,6 @@ export const BOARD_THEMES: Record<BoardThemeId, BoardTheme> = {
     // each is pulled toward something that grows.
     team: { red: "#C4514C", green: "#3E9C63", yellow: "#DFAE3E", blue: "#4767C6" },
     dice: { face: "#F3EFE2", pip: "#2C4835" },
-    pawnStroke: "rgba(0,0,0,0.34)",
     interior: { colors: ["#3F5D48", "#2D4A35"], angle: "diagonal" },
     texture: { kind: "foliage", color: "#8FAE7E", alpha: 0.45 },
     table: { colors: ["#26382A", "#182619", "#0D150E"], positions: [0, 0.52, 1], ink: "rgba(225,245,220,0.05)", lamp: "rgba(235,255,230,0.055)" },
@@ -522,7 +515,6 @@ export const BOARD_THEMES: Record<BoardThemeId, BoardTheme> = {
     vignette: 0.18,
     team: { red: "#CF5763", green: "#48A06A", yellow: "#E0B24A", blue: "#4C63BE" },
     dice: { face: "#F7F1EC", pip: "#3A2C38" },
-    pawnStroke: "rgba(0,0,0,0.36)",
     interior: { colors: ["#573E51", "#432C3E"], angle: "diagonal" },
     texture: { kind: "damask", color: "#D9A9B6", alpha: 0.35 },
     table: { colors: ["#33242C", "#20161C", "#120C10"], positions: [0, 0.52, 1], ink: "rgba(255,230,240,0.05)", lamp: "rgba(255,235,245,0.055)" },
@@ -565,7 +557,6 @@ export const BOARD_THEMES: Record<BoardThemeId, BoardTheme> = {
     vignette: 0.3,
     team: { red: "#FF4D5E", green: "#9BE83C", yellow: "#FFC13C", blue: "#3FA6FF" },
     dice: { face: "#25292E", pip: "#9BE83C" },
-    pawnStroke: "rgba(0,0,0,0.55)",
     table: { colors: ["#1A1D20", "#111315", "#08090A"], positions: [0, 0.52, 1], ink: "rgba(155,232,60,0.05)", lamp: "rgba(200,255,150,0.04)" },
   },
   onyx: {
@@ -600,7 +591,6 @@ export const BOARD_THEMES: Record<BoardThemeId, BoardTheme> = {
     // reads on white does not automatically read on graphite.
     team: { red: "#D6524E", green: "#33AE72", yellow: "#E4B93E", blue: "#5273DD" },
     dice: { face: "#282A31", pip: "#E5C979" },
-    pawnStroke: "rgba(0,0,0,0.5)",
     interior: { colors: ["#2A2B30", "#18191D"], angle: "diagonal" },
     texture: { kind: "grain", color: "#C9A24A", alpha: 0.12 },
     emboss: { top: "rgba(255,255,255,0.14)", bottom: "rgba(0,0,0,0.5)" },
@@ -662,7 +652,6 @@ export const BOARD_THEMES: Record<BoardThemeId, BoardTheme> = {
     // glazed pot could hold.
     team: { red: "#C24E48", green: "#4FA57A", yellow: "#DBAE4A", blue: "#2F55AA" },
     dice: { face: "#FAFCF8", pip: "#27459A" },
-    pawnStroke: "rgba(0,0,0,0.28)",
     table: { colors: ["#3B4A46", "#26312E", "#161D1B"], positions: [0, 0.52, 1], ink: "rgba(235,245,240,0.05)", lamp: "rgba(240,255,250,0.05)" },
   },
   riverstone: {
@@ -692,7 +681,6 @@ export const BOARD_THEMES: Record<BoardThemeId, BoardTheme> = {
     // clear 90 on every pair while staying as drab as slate allows.
     team: { red: "#9E4238", green: "#4E9A5C", yellow: "#C29A3E", blue: "#2C4A86" },
     dice: { face: "#5A6260", pip: "#171B1A" },
-    pawnStroke: "rgba(0,0,0,0.45)",
     table: { colors: ["#2E3A38", "#1C2524", "#101514"], positions: [0, 0.52, 1], ink: "rgba(220,240,220,0.05)", lamp: "rgba(230,255,230,0.05)" },
     decor: [
       { shape: "blob", x: -0.02, y: 0.26, w: 0.0889, h: 0.1867, rot: 12, fill: "rgba(126,170,84,1)", edge: "rgba(56,86,44,0.9)", a: 0.72 },
@@ -743,7 +731,6 @@ export const BOARD_THEMES: Record<BoardThemeId, BoardTheme> = {
     // swallowing that corner.
     team: { red: "#A2382C", green: "#3A8C54", yellow: "#E8B95A", blue: "#2C3F86" },
     dice: { face: "#F6ECD8", pip: "#33200C" },
-    pawnStroke: "rgba(0,0,0,0.45)",
     table: { colors: ["#4A3520", "#2E2114", "#18110A"], positions: [0, 0.52, 1], ink: "rgba(255,230,190,0.05)", lamp: "rgba(255,235,200,0.06)" },
   },
   gilded: {
@@ -779,7 +766,6 @@ export const BOARD_THEMES: Record<BoardThemeId, BoardTheme> = {
     // ladder is that it does not.
     team: { red: "#B23B41", green: "#2A8A5E", yellow: "#EFC03A", blue: "#3457B8" },
     dice: { face: "#FBF4E2", pip: "#6E5116" },
-    pawnStroke: "rgba(0,0,0,0.4)",
     interior: { colors: ["#C4A14A", "#AF8C37"], angle: "diagonal" },
     texture: { kind: "damask", color: "#6E5116", alpha: 0.3 },
     table: { colors: ["#2E2414", "#1E170D", "#100C06"], positions: [0, 0.52, 1], ink: "rgba(255,230,160,0.05)", lamp: "rgba(255,235,175,0.06)" },
@@ -810,7 +796,6 @@ export const BOARD_THEMES: Record<BoardThemeId, BoardTheme> = {
     starColor: "#8FA0C4",
     team: { red: "#D9484F", green: "#2FA98C", yellow: "#D9B02E", blue: "#5B76E8" },
     dice: { face: "#2E3554", pip: "#BFE8DF" },
-    pawnStroke: "rgba(0,0,0,0.45)",
     plate: { colors: ["#3A3F57", "#242A44", "#20253C"], positions: [0, 0.55, 1], angle: "diagonal" },
     lip: "rgba(200,225,255,0.3)",
     cellTop: "#F4F8FF",
@@ -850,7 +835,6 @@ export const BOARD_THEMES: Record<BoardThemeId, BoardTheme> = {
     vignette: 0.24,
     team: { red: "#CE565A", green: "#37A874", yellow: "#DDB44B", blue: "#5477DA" },
     dice: { face: "#2C4039", pip: "#E2E8E4" },
-    pawnStroke: "rgba(0,0,0,0.45)",
     interior: { colors: ["#2F3D3A", "#1C2A27"], angle: "diagonal" },
     texture: { kind: "foliage", color: "#B9C9C4", alpha: 0.35 },
     table: { colors: ["#1E2E2C", "#14201E", "#0B1211"], positions: [0, 0.52, 1], ink: "rgba(220,240,235,0.05)", lamp: "rgba(230,250,245,0.055)" },
@@ -909,7 +893,6 @@ export const BOARD_THEMES: Record<BoardThemeId, BoardTheme> = {
     // allows.
     team: { red: "#AE4230", green: "#3E9668", yellow: "#C99B36", blue: "#3F51A6" },
     dice: { face: "#5A5F67", pip: "#E9CB8E" },
-    pawnStroke: "rgba(0,0,0,0.5)",
     table: { colors: ["#2A2E34", "#1A1D22", "#101214"], positions: [0, 0.52, 1], ink: "rgba(255,235,190,0.05)", lamp: "rgba(255,240,215,0.05)" },
   },
   nacre: {
@@ -939,7 +922,6 @@ export const BOARD_THEMES: Record<BoardThemeId, BoardTheme> = {
     // (a bright vermilion against a dark oxblood), never on hue.
     team: { red: "#E05A50", green: "#2F9C77", yellow: "#E2B446", blue: "#4A66C8" },
     dice: { face: "#F6EFE6", pip: "#5A2028" },
-    pawnStroke: "rgba(0,0,0,0.42)",
     interior: { colors: ["#663037", "#521D24"], angle: "diagonal" },
     texture: { kind: "veins", color: "#E0B87A", alpha: 0.3 },
     table: { colors: ["#331A1E", "#201013", "#12080A"], positions: [0, 0.52, 1], ink: "rgba(255,225,200,0.05)", lamp: "rgba(255,230,205,0.06)" },
@@ -987,7 +969,6 @@ export const BOARD_THEMES: Record<BoardThemeId, BoardTheme> = {
     // channel, which keeps the herbarium palette and loses none of the seats.
     team: { red: "#B54A35", green: "#5E7A3C", yellow: "#D2A63C", blue: "#3A5A9A" },
     dice: { face: "#FBF4E3", pip: "#43602C" },
-    pawnStroke: "rgba(0,0,0,0.3)",
     table: { colors: ["#4A4436", "#302C22", "#1A1813"], positions: [0, 0.52, 1], ink: "rgba(255,245,220,0.05)", lamp: "rgba(255,248,225,0.06)" },
     decor: [
       { shape: "leaf", x: 0.01, y: 0.01, w: 0.2133, h: 0.0667, rot: 8, fill: "rgba(94,122,60,1)", edge: "rgba(52,76,32,0.9)", a: 0.72 },
@@ -1056,7 +1037,6 @@ export const BOARD_THEMES: Record<BoardThemeId, BoardTheme> = {
     // the 90 a seat has to clear. The vermilion and the gold are the design's.
     team: { red: "#D9412C", green: "#2F9A62", yellow: "#E0A92B", blue: "#2A4694" },
     dice: { face: "#1C100B", pip: "#C9973F" },
-    pawnStroke: "rgba(0,0,0,0.55)",
     table: { colors: ["#2A1A14", "#170D09", "#0A0605"], positions: [0, 0.52, 1], ink: "rgba(255,220,160,0.05)", lamp: "rgba(255,225,170,0.06)" },
   },
   amber: {
@@ -1095,7 +1075,6 @@ export const BOARD_THEMES: Record<BoardThemeId, BoardTheme> = {
     // the other three by a wide margin.
     team: { red: "#C8503A", green: "#6E8E3A", yellow: "#F5D25A", blue: "#4A6C90" },
     dice: { face: "#FFCE6E", pip: "#2E1804" },
-    pawnStroke: "rgba(0,0,0,0.5)",
     table: { colors: ["#3A2410", "#24160A", "#140C05"], positions: [0, 0.52, 1], ink: "rgba(255,220,150,0.05)", lamp: "rgba(255,225,160,0.06)" },
     decor: [
       { shape: "leaf", x: 0.02, y: 0.04, w: 0.2444, h: 0.0667, rot: 6, fill: "rgba(96,74,26,1)", edge: "rgba(52,36,10,0.9)", a: 0.7 },
@@ -1135,7 +1114,6 @@ export const BOARD_THEMES: Record<BoardThemeId, BoardTheme> = {
     vignette: 0.24,
     team: { red: "#D6564F", green: "#39B07E", yellow: "#E5BA47", blue: "#4F6FD8" },
     dice: { face: "#1F5A63", pip: "#F4EFE3" },
-    pawnStroke: "rgba(0,0,0,0.45)",
     interior: { colors: ["#2B5760", "#19434C"], angle: "diagonal" },
     texture: { kind: "ripple", color: "#C9A44E", alpha: 0.3 },
     table: { colors: ["#14343A", "#0D2228", "#061316"], positions: [0, 0.52, 1], ink: "rgba(200,240,245,0.05)", lamp: "rgba(215,250,255,0.055)" },
@@ -1186,7 +1164,6 @@ export const BOARD_THEMES: Record<BoardThemeId, BoardTheme> = {
     vignette: 0.38,
     team: { red: "#E05A5F", green: "#35B183", yellow: "#E9C24C", blue: "#5B7FEA" },
     dice: { face: "#1E2758", pip: "#EDEBF6" },
-    pawnStroke: "rgba(0,0,0,0.5)",
     interior: { colors: ["#1F233E", "#0D102C"], angle: "diagonal" },
     emboss: { top: "rgba(190,205,255,0.16)", bottom: "rgba(0,0,0,0.5)" },
     table: { colors: ["#151A3C", "#0D1028", "#060816"], positions: [0, 0.52, 1], ink: "rgba(215,225,255,0.05)", lamp: "rgba(230,235,255,0.06)" },
@@ -1238,7 +1215,6 @@ export const BOARD_THEMES: Record<BoardThemeId, BoardTheme> = {
     vignette: 0.34,
     team: { red: "#FF6B8A", green: "#5BE3B0", yellow: "#FFD36B", blue: "#6FB2FF" },
     dice: { face: "#E2F0FF", pip: "#5D8FD6" },
-    pawnStroke: "rgba(0,0,0,0.45)",
     table: { colors: ["#16203A", "#0D1426", "#070A14"], positions: [0, 0.52, 1], ink: "rgba(200,225,255,0.05)", lamp: "rgba(210,235,255,0.06)" },
   },
 };

@@ -604,10 +604,10 @@ function VsAiGlyph({ theme, scale = 1 }: { theme: BoardTheme; scale?: number }) 
     <Canvas style={{ width: 44 * scale, height: 32 * scale }}>
       <Group transform={[{ scale }]}>
         <Group transform={[{ translateX: 30 }, { translateY: 20 }]}>
-          <PawnShape r={9} color={theme.team.blue} stroke={theme.pawnStroke} />
+          <PawnShape r={9} color={theme.team.blue} />
         </Group>
         <Group transform={[{ translateX: 14 }, { translateY: 22 }]}>
-          <PawnShape r={11} color={theme.team.red} stroke={theme.pawnStroke} />
+          <PawnShape r={11} color={theme.team.red} />
         </Group>
       </Group>
     </Canvas>

@@ -30,10 +30,10 @@ function cellsRow(x: number, y: number, n: number, theme: BoardTheme, highlight?
   ));
 }
 
-function pawnAt(x: number, y: number, r: number, color: string, theme: BoardTheme) {
+function pawnAt(x: number, y: number, r: number, color: string) {
   return (
     <Group transform={[{ translateX: x }, { translateY: y }]}>
-      <PawnShape r={r} color={color} stroke={theme.pawnStroke} />
+      <PawnShape r={r} color={color} />
     </Group>
   );
 }
@@ -148,7 +148,7 @@ export function RollSixDiagram({ width, theme }: DiagramProps) {
       {/* Yard slot with a waiting pawn */}
       <Circle cx={yardX} cy={cy} r={22} color={theme.team.red} />
       <Circle cx={yardX} cy={cy} r={18} color={theme.cellFill} />
-      {pawnAt(yardX, cy, 12, theme.team.red, theme)}
+      {pawnAt(yardX, cy, 12, theme.team.red)}
       {arrow(yardX + 26, cy - 14, outX, cy - 22, palette.mutedSteel, 18)}
       {cellsRow(outX - CELL / 2, cy - 6, 1, theme, { 0: theme.team.red })}
     </Canvas>
@@ -166,9 +166,9 @@ export function CaptureDiagram({ width, theme }: DiagramProps) {
   return (
     <Canvas style={{ width, height: DIAGRAM_HEIGHT }}>
       {cellsRow(x0, y, 5, theme)}
-      {pawnAt(x0 + CELL / 2, y + CELL / 2 - 4, 11, theme.team.red, theme)}
+      {pawnAt(x0 + CELL / 2, y + CELL / 2 - 4, 11, theme.team.red)}
       {arrow(x0 + CELL, y - 8, midX - 8, y - 2, palette.mutedSteel, 20)}
-      {pawnAt(midX, y + CELL / 2 - 4, 11, theme.team.green, theme)}
+      {pawnAt(midX, y + CELL / 2 - 4, 11, theme.team.green)}
       {/* Captured pawn returns to its yard */}
       <Circle cx={yardX} cy={yardY} r={13} color={theme.team.green} />
       <Circle cx={yardX} cy={yardY} r={10} color={theme.cellFill} />
@@ -187,8 +187,8 @@ export function SafeSquareDiagram({ width, theme }: DiagramProps) {
     <Canvas style={{ width, height: DIAGRAM_HEIGHT }}>
       {cellsRow(x0, y, 3, theme)}
       {star(midX, y + CELL / 2, CELL * 0.34, CELL * 0.15, theme.starColor)}
-      {pawnAt(midX - 8, y + CELL / 2 - 2, 9, theme.team.red, theme)}
-      {pawnAt(midX + 8, y + CELL / 2 - 2, 9, theme.team.green, theme)}
+      {pawnAt(midX - 10, y + CELL / 2 + 1, 8, theme.team.red)}
+      {pawnAt(midX + 10, y + CELL / 2 + 1, 8, theme.team.green)}
     </Canvas>
   );
 }
@@ -208,7 +208,7 @@ export function HomeColumnDiagram({ width, theme }: DiagramProps) {
     <Canvas style={{ width, height: DIAGRAM_HEIGHT }}>
       {cellsRow(x0, y, 5, theme, { 0: theme.team.red, 1: theme.team.red, 2: theme.team.red, 3: theme.team.red, 4: theme.team.red })}
       <Path path={tri.detach()} color={theme.team.red} />
-      {pawnAt(x0 + CELL * 2 + CELL / 2, y + CELL / 2 - 4, 11, theme.team.red, theme)}
+      {pawnAt(x0 + CELL * 2 + CELL / 2, y + CELL / 2 - 4, 11, theme.team.red)}
     </Canvas>
   );
 }
@@ -224,10 +224,10 @@ export function WinDiagram({ width, theme }: DiagramProps) {
       <RoundedRect x={cx - stepW * 1.5 - 6} y={baseY - 26} width={stepW} height={26} r={6} color={palette.liftedSlate} />
       <RoundedRect x={cx - stepW / 2} y={baseY - 44} width={stepW} height={44} r={6} color={palette.liftedSlate} />
       <RoundedRect x={cx + stepW / 2 + 6} y={baseY - 18} width={stepW} height={18} r={6} color={palette.liftedSlate} />
-      {pawnAt(cx - stepW - 6, baseY - 40, 12, theme.team.green, theme)}
-      {pawnAt(cx, baseY - 60, 14, theme.team.red, theme)}
-      {pawnAt(cx + stepW + 6, baseY - 32, 12, theme.team.blue, theme)}
-      {star(cx, 20, 11, 4.5, theme.team.yellow)}
+      {pawnAt(cx - stepW - 6, baseY - 32, 11, theme.team.green)}
+      {pawnAt(cx, baseY - 51, 13, theme.team.red)}
+      {pawnAt(cx + stepW + 6, baseY - 24, 11, theme.team.blue)}
+      {star(cx, 9, 8.5, 3.5, theme.team.yellow)}
     </Canvas>
   );
 }
@@ -248,7 +248,7 @@ export function BlitzDiagram({ width, theme }: DiagramProps) {
     <Canvas style={{ width, height: DIAGRAM_HEIGHT }}>
       {cellsRow(x0, y, 4, theme, { 0: theme.team.red, 1: theme.team.red, 2: theme.team.red, 3: theme.team.red })}
       <Path path={tri.detach()} color={theme.team.red} />
-      {pawnAt(lastX, y + CELL / 2 - 4, 11, theme.team.red, theme)}
+      {pawnAt(lastX, y + CELL / 2 - 4, 11, theme.team.red)}
       {arrow(lastX + 8, y - 8, triX + 14, y + 2, palette.mutedSteel, 16)}
       {star(triX + 12, 18, 11, 4.5, theme.team.yellow)}
     </Canvas>
@@ -274,7 +274,7 @@ export function FrenzyDiagram({ width, theme }: DiagramProps) {
         return (
           <Group key={color}>
             {die(x, dieY, size, value)}
-            {pawnAt(x + size / 2, dieY + size + 30, 11, color, theme)}
+            {pawnAt(x + size / 2, dieY + size + 30, 11, color)}
           </Group>
         );
       })}
