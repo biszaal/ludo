@@ -17,6 +17,15 @@
 /** What the app actually does. Derived, never stored. */
 export type MotionTier = "full" | "reduced";
 
+/**
+ * How much a board moment (a capture, a six, a pawn getting home) may move.
+ *
+ * The reduced motion tier covers two different people: someone whose phone is
+ * weak, and someone who asked for less motion. The first should still see a
+ * capture land, drawn cheaply; the second gets fades and nothing that travels.
+ */
+export type EffectsTier = "full" | "light" | "still";
+
 /** What the player asked for. Stored in settings; "auto" means "you decide". */
 export type MotionPref = "auto" | "full" | "reduced";
 
@@ -137,4 +146,13 @@ export function motionTier(s: MotionSignals): MotionTier {
     return "reduced";
   }
   return "full";
+}
+
+/**
+ * Pick the tier for one-shot board effects. Same rules as motionTier, with the
+ * reason for "reduced" kept: asked for (still) or cannot afford it (light).
+ */
+export function effectsTier(s: MotionSignals): EffectsTier {
+  if (motionTier(s) === "full") return "full";
+  return s.override === "reduced" || s.osReduceMotion ? "still" : "light";
 }

@@ -27,6 +27,15 @@ export const FIREWORKS_MS = 2600;
 export const BURST_COUNT = 4;
 export const SPARKS_PER_BURST = 16;
 
+/** How big a show is. */
+export interface ShowSize {
+  bursts: number;
+  sparks: number;
+}
+export const FULL_SHOW: ShowSize = { bursts: BURST_COUNT, sparks: SPARKS_PER_BURST };
+/** Weak phones: a quarter of the circles, and over sooner. */
+export const LIGHT_SHOW: ShowSize = { bursts: 2, sparks: 8 };
+
 /** Fixed (not random) so the show is identical every time and under test. */
 // Around the crown and avatar, never on the winner's name (about y 0.36) or
 // the line under it: one above the crown, one each side, the finale top right.
@@ -39,18 +48,24 @@ const SLOTS: ReadonlyArray<{ x: number; y: number; start: number }> = [
   { x: 0.72, y: 0.1, start: 0.5 },
 ];
 
-export function planFireworks(width: number, height: number, colorCount: number, rand: () => number = Math.random): Burst[] {
+export function planFireworks(
+  width: number,
+  height: number,
+  colorCount: number,
+  rand: () => number = Math.random,
+  show: ShowSize = FULL_SHOW,
+): Burst[] {
   // Radius follows the short side so a tablet's burst is not stretched, and a
   // phone's is not wider than the screen.
   const radius = Math.min(width, height) * 0.22;
-  return SLOTS.slice(0, BURST_COUNT).map((slot, b) => ({
+  return SLOTS.slice(0, show.bursts).map((slot, b) => ({
     x: slot.x * width,
     y: slot.y * height,
     start: slot.start,
     end: Math.min(1, slot.start + 0.5),
     radius,
-    sparks: Array.from({ length: SPARKS_PER_BURST }, (_u, i) => ({
-      angle: (i / SPARKS_PER_BURST) * Math.PI * 2 + (rand() - 0.5) * 0.2,
+    sparks: Array.from({ length: show.sparks }, (_u, i) => ({
+      angle: (i / show.sparks) * Math.PI * 2 + (rand() - 0.5) * 0.2,
       reach: 0.55 + rand() * 0.45,
       size: 3.5 + rand() * 2.5,
       colorIndex: (i + b) % Math.max(1, colorCount),

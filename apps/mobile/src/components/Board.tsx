@@ -12,19 +12,22 @@
 import { memo, useCallback, useEffect, useMemo, useRef } from "react";
 import { Pressable, View } from "react-native";
 import { Canvas, Circle, DashPathEffect, Group, Line, LinearGradient, Path, RadialGradient, RoundedRect, Skia, vec } from "@shopify/react-native-skia";
-import {
+import Animated, {
   cancelAnimation,
   Easing,
+  ReduceMotion,
   runOnJS,
   runOnUI,
   useAnimatedReaction,
+  useAnimatedStyle,
   useDerivedValue,
   useSharedValue,
   withDelay,
   withRepeat,
+  withSequence,
   withTiming,
 } from "react-native-reanimated";
-import { useFullMotion } from "../lib/useMotion";
+import { useEffectsTier, useFullMotion } from "../lib/useMotion";
 import { HighFrameRate } from "../../modules/high-frame-rate";
 import {
   SAFE_SQUARES,
@@ -37,6 +40,8 @@ import { playHop } from "../lib/sound";
 import { hopTick } from "../lib/haptics";
 import { cueDurations, soundLeadMs } from "../lib/moveTiming";
 import { FLY_MS, computeWaypoints, originsFromLastAction, positionKey, walkDurationMs } from "../render/waypoints";
+import { nudgeDelay } from "../render/boardMoments";
+import { BoardMoments, useBoardMoments } from "./BoardMoments";
 import { HOP_AIR, cuesBy, hopHeight, landingsBy, walkPoint, type WalkPt } from "../render/walkPath";
 import { shade } from "../theme";
 import type { BoardTheme, PlateWash } from "../render/boardThemes";
@@ -68,6 +73,10 @@ const SAFE = new Set(SAFE_SQUARES);
  * (in JS, so the tap layer stays aligned). 1 = no frame; lower = thicker frame.
  */
 const BOARD_INTERIOR_SCALE = 0.94;
+
+/** How far a capture knocks the board down, as a share of its size: about 2.5
+ *  points on a phone. Felt more than seen. */
+const NUDGE = 0.007;
 
 // Hop/fly durations live in lib/moveTiming: feedback.ts mirrors them so landing
 // sounds (capture, safe chime) fire when the pawn arrives, not when state lands.
@@ -152,6 +161,10 @@ export const Board = memo(function Board({ size, state, theme, isMovable, onSele
   // repainting at display rate for as long as the player is deciding — which is
   // most of every turn. On a device that cannot afford it, the lift holds still.
   const fullMotion = useFullMotion();
+  const effects = useEffectsTier();
+  // Whoever the board is turned towards is this phone's player; a shared phone
+  // turns it towards nobody.
+  const moments = useBoardMoments(state, viewColor);
   const cell = cellSize(size);
   const q = viewColor ? VIEW_QUARTER[viewColor] : 0;
   const center = size / 2;
@@ -178,6 +191,36 @@ export const Board = memo(function Board({ size, state, theme, isMovable, onSele
     (x: number, y: number): Spot2 => ({ x: center + (x - center) * BOARD_INTERIOR_SCALE, y: center + (y - center) * BOARD_INTERIOR_SCALE }),
     [center],
   );
+
+  const toScreen = useCallback(
+    (x: number, y: number): Spot2 => {
+      const r = rotatePt(x, y);
+      return insetPt(r.x, r.y);
+    },
+    [rotatePt, insetPt],
+  );
+
+  // A capture you made or suffered gives the board one small knock as the pawn
+  // lands. A view transform, so neither canvas repaints for it.
+  const nudge = useSharedValue(0);
+  const { fresh } = moments;
+  useEffect(() => {
+    const at = nudgeDelay(fresh, effects);
+    if (at === null) return;
+    nudge.value = withDelay(
+      at,
+      withSequence(
+        withTiming(1, { duration: 50, easing: Easing.out(Easing.quad), reduceMotion: ReduceMotion.Never }),
+        withTiming(0, { duration: 190, easing: Easing.out(Easing.quad), reduceMotion: ReduceMotion.Never }),
+      ),
+      ReduceMotion.Never,
+    );
+    // `effects` is read as it was when the moment arrived: a tier that settles a
+    // second into the game must not replay the last knock.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fresh, nudge]);
+  const nudgePx = size * NUDGE;
+  const nudgeStyle = useAnimatedStyle(() => ({ transform: [{ translateY: nudge.value * nudgePx }] }));
 
   // Extra Skia canvas room around the plate so a tall pawn (or its bob) on the
   // top row rises past the board's edge instead of being clipped. The board's
@@ -209,12 +252,8 @@ export const Board = memo(function Board({ size, state, theme, isMovable, onSele
         const spot = layout.get(token.id)!;
         const prev = origins.get(token.id);
         const walked = computeWaypoints(token.color, prev, token.position, spot, cell);
-        const waypoints = walked.points.map((p) => {
-          const r = rotatePt(p.x, p.y);
-          return insetPt(r.x, r.y);
-        });
-        const rotated = rotatePt(spot.x, spot.y);
-        const seat = insetPt(rotated.x, rotated.y);
+        const waypoints = walked.points.map((p) => toScreen(p.x, p.y));
+        const seat = toScreen(spot.x, spot.y);
         return {
           token,
           spot: { x: seat.x, y: seat.y, r: spot.r * BOARD_INTERIOR_SCALE },
@@ -226,7 +265,7 @@ export const Board = memo(function Board({ size, state, theme, isMovable, onSele
           preRollMs: walked.preRollMs,
         };
       }),
-    [state.tokens, layout, origins, cell, rotatePt, insetPt],
+    [state.tokens, layout, origins, cell, toScreen],
   );
 
   // How long each capturing mover takes to reach a track cell, so a captured
@@ -251,8 +290,8 @@ export const Board = memo(function Board({ size, state, theme, isMovable, onSele
   const painted = useMemo(() => [...renderData].sort((a, b) => a.spot.y - b.spot.y), [renderData]);
 
   return (
-    <View
-      style={{
+    <Animated.View
+      style={[{
         width: size,
         height: size,
         borderRadius: plateRadius(size),
@@ -266,7 +305,7 @@ export const Board = memo(function Board({ size, state, theme, isMovable, onSele
         // Let the oversized canvas (and pawns rising past the top row) draw
         // beyond this footprint instead of being clipped to it.
         overflow: "visible",
-      }}
+      }, nudgeStyle]}
     >
       {/* Two canvases, and the split is the whole point.
 
@@ -308,6 +347,9 @@ export const Board = memo(function Board({ size, state, theme, isMovable, onSele
       >
         <Canvas style={{ width: size + pad * 2, height: size + pad * 2 }}>
           <Group transform={[{ translateX: pad }, { translateY: pad }]}>
+            {/* Rings and washes under the pawns, sparks over them, all in this
+                canvas: it is already repainting while a pawn walks. */}
+            <BoardMoments layer="under" moments={moments.live} tier={effects} theme={theme} cell={cell} scale={BOARD_INTERIOR_SCALE} toScreen={toScreen} />
             {painted
               .map(({ token, spot, prev, waypoints, walk, stepMs, retrace, preRollMs }) => (
                 <AnimatedPawn
@@ -328,6 +370,7 @@ export const Board = memo(function Board({ size, state, theme, isMovable, onSele
                   quiet={soundColor !== undefined && token.color !== soundColor}
                 />
               ))}
+            <BoardMoments layer="over" moments={moments.live} tier={effects} theme={theme} cell={cell} scale={BOARD_INTERIOR_SCALE} toScreen={toScreen} />
           </Group>
         </Canvas>
       </HighFrameRate>
@@ -382,7 +425,7 @@ export const Board = memo(function Board({ size, state, theme, isMovable, onSele
           }}
         />
       )}
-    </View>
+    </Animated.View>
   );
 });
 

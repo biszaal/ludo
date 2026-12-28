@@ -38,7 +38,7 @@ import { setMeasuredSoundLead } from "./soundSync";
 import { useSettings } from "../store/settingsStore";
 
 export type SoundName =
-  | "hop" | "dice" | "capture" | "finish" | "win" | "tap" | "turn" | "ding" | "pop" | "msg" | "safe"
+  | "hop" | "dice" | "capture" | "finish" | "win" | "tap" | "turn" | "ding" | "pop" | "msg" | "safe" | "six"
   | "laugh" | "crying" | "angry" | "tease" | "cheer" | "shock" | "thumbs" | "gg";
 
 /**
@@ -67,6 +67,7 @@ const SPECS: Record<SoundName, { source: number; pool: number; volume: number; m
   pop: { source: require("../../assets/audio/sfx/pop.wav"), pool: 1, volume: 0.5, ms: 140 },
   msg: { source: require("../../assets/audio/sfx/msg.wav"), pool: 1, volume: 0.45, ms: 280 },
   safe: { source: require("../../assets/audio/sfx/safe.wav"), pool: 1, volume: 0.45, ms: 400 },
+  six: { source: require("../../assets/audio/sfx/six.wav"), pool: 1, volume: 0.45, ms: 300 },
   // Reaction-emoji voices — one per sprite, so a reaction never borrows a UI
   // sound. These are recorded audio normalized by scripts/process-reaction-sfx.mjs
   // (sources in assets/source/raw-reactions/), not synthesis: a synthesized voice next

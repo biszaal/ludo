@@ -23,6 +23,9 @@ import type { ChatTurn } from "./ChatHeader";
 import { ChatSheet } from "./ChatSheet";
 import { Dice } from "./Dice";
 import { RollCue } from "./RollCue";
+import { SixCue } from "./SixCue";
+import { homeArrival } from "../render/boardMoments";
+import { sixCue } from "../lib/sixCue";
 import { PauseMenu } from "./PauseMenu";
 import { PlayerChip } from "./PlayerChip";
 import { ReactionBar } from "./ReactionBar";
@@ -330,6 +333,11 @@ export function GameView({
   // not move on the first roll, and nobody else's layout changes.
   const [rollLineRoom] = useState(!firstRollDone);
   const goal = tokensToWin(state);
+  // Asked by SixCue as a die starts to land, so it always reads this render.
+  const cueForSeat = (rollerId: string) => (value: number) =>
+    sixCue(value, state, { rollerId, meId: mySeat?.id, busted: bustHold });
+  // A pawn on its way home: its seat's counter waits for it to land.
+  const arriving = useMemo(() => homeArrival(state), [state]);
   const variant = variantOf(state);
   // Every seat's entry, bot seats included — matches what the server pays out.
   const pot = potFor(stake, state.players.length);
@@ -629,18 +637,23 @@ export function GameView({
     return (
       <View style={{ alignItems: "center", gap: space.xs }}>
         <View style={{ opacity: recharging ? 0.55 : 1 }}>
-          <Dice
-            value={seat.face}
-            spinSeq={seat.rollSeq}
-            size={diceSize}
-            idle={seat.ready && seat.held === null}
-            theme={theme}
-            skin={resolveDiceSkin(diceSkinFor?.(playerId) ?? null)}
-            onRollPress={canRoll ? rollStable : null}
-            pressLabel={t("game.rollTheDice")}
-            rollLedger={ledgerFor(playerId, seat.rollSeq)}
-            muted={!mine}
-          />
+          <SixCue size={diceSize} cueFor={cueForSeat(playerId)}>
+            {(onLanding) => (
+              <Dice
+                value={seat.face}
+                spinSeq={seat.rollSeq}
+                size={diceSize}
+                idle={seat.ready && seat.held === null}
+                theme={theme}
+                skin={resolveDiceSkin(diceSkinFor?.(playerId) ?? null)}
+                onRollPress={canRoll ? rollStable : null}
+                pressLabel={t("game.rollTheDice")}
+                rollLedger={ledgerFor(playerId, seat.rollSeq)}
+                muted={!mine}
+                onLanding={onLanding}
+              />
+            )}
+          </SixCue>
         </View>
         {mine ? (
           <RechargeMeter
@@ -690,6 +703,7 @@ export function GameView({
           <PlayerChip
             seatColor={p.color}
             finished={finishedByPlayer.get(p.id) ?? 0}
+            finishedInMs={arriving?.color === p.color ? arriving.ms : 0}
             goal={goal}
             active={isActive}
             label={nameFor?.(p.id) ?? undefined}
@@ -726,19 +740,24 @@ export function GameView({
           // longer the active one: the face must show its number rather than
           // the awaiting-roll swirl, and nothing about it may be tappable — the
           // roll it represents is already spent.
-          <RollCue active={rollCue && isActive} size={diceSize}>
-            <Dice
-              value={dieValue}
-              spinSeq={rollSeq}
-              size={diceSize}
-              idle={dieIdle}
-              theme={theme}
-              skin={resolveDiceSkin(diceSkinFor?.(p.id) ?? null)}
-              onRollPress={heldDie ? null : canRoll ? rollStable : pilot ? autoPilot?.onTakeControl ?? null : null}
-              pressLabel={canRoll ? t("game.rollTheDice") : t("game.autopilotShort")}
-              rollLedger={rollLedger}
-            />
-          </RollCue>
+          <SixCue size={diceSize} cueFor={cueForSeat(p.id)}>
+            {(onLanding) => (
+              <RollCue active={rollCue && isActive} size={diceSize}>
+                <Dice
+                  value={dieValue}
+                  spinSeq={rollSeq}
+                  size={diceSize}
+                  idle={dieIdle}
+                  theme={theme}
+                  skin={resolveDiceSkin(diceSkinFor?.(p.id) ?? null)}
+                  onRollPress={heldDie ? null : canRoll ? rollStable : pilot ? autoPilot?.onTakeControl ?? null : null}
+                  pressLabel={canRoll ? t("game.rollTheDice") : t("game.autopilotShort")}
+                  rollLedger={rollLedger}
+                  onLanding={onLanding}
+                />
+              </RollCue>
+            )}
+          </SixCue>
         ) : null}
       </View>
     );
@@ -888,19 +907,24 @@ export function GameView({
   const dieSeat = state.players.find((p) => p.id === dieSeatId) ?? activeSeat;
   const railDie =
     dieSeat && !finished && !frenzy ? (
-      <RollCue active={rollCue} size={diceSize}>
-        <Dice
-          value={dieValue}
-          spinSeq={rollSeq}
-          size={diceSize}
-          idle={dieIdle}
-          theme={theme}
-          skin={resolveDiceSkin(diceSkinFor?.(dieSeat.id) ?? null)}
-          onRollPress={heldDie ? null : canRollNow ? rollStable : activeIsPilot ? autoPilot?.onTakeControl ?? null : null}
-          pressLabel={canRollNow ? t("game.rollTheDice") : t("game.autopilotShort")}
-          rollLedger={rollLedger}
-        />
-      </RollCue>
+      <SixCue size={diceSize} cueFor={cueForSeat(dieSeat.id)}>
+        {(onLanding) => (
+          <RollCue active={rollCue} size={diceSize}>
+            <Dice
+              value={dieValue}
+              spinSeq={rollSeq}
+              size={diceSize}
+              idle={dieIdle}
+              theme={theme}
+              skin={resolveDiceSkin(diceSkinFor?.(dieSeat.id) ?? null)}
+              onRollPress={heldDie ? null : canRollNow ? rollStable : activeIsPilot ? autoPilot?.onTakeControl ?? null : null}
+              pressLabel={canRollNow ? t("game.rollTheDice") : t("game.autopilotShort")}
+              rollLedger={rollLedger}
+              onLanding={onLanding}
+            />
+          </RollCue>
+        )}
+      </SixCue>
     ) : null;
 
   // What the chat header says about the turn. The die can still be sitting at
