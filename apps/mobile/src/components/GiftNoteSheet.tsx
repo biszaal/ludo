@@ -10,7 +10,8 @@
  * The letter has no line height on purpose: a message may be in Hindi, Nepali
  * or Bengali, and Android has cut the last word of those when one is set.
  *
- * With reduced motion the envelope is already open and nothing moves.
+ * With reduced motion the envelope is already open, the amounts are already
+ * whole and nothing moves.
  */
 
 import { useEffect, useRef, useState, type ComponentRef, type RefObject } from "react";
@@ -21,6 +22,7 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withDelay,
+  withSequence,
   withTiming,
 } from "react-native-reanimated";
 import { Canvas, Circle, Group, Path, RoundedRect } from "@shopify/react-native-skia";
@@ -29,7 +31,7 @@ import { Button } from "./Button";
 import { CoinGlyph } from "./CoinsPill";
 import { GemGlyph } from "./GemGlyph";
 import type { Currency, GiftNote } from "../lib/gifts";
-import { COUNT_UP_MS, countUpAt } from "../lib/countUp";
+import { countUpAt, GIFT_COUNT_MS, steady } from "../lib/countUp";
 import { formatExact } from "../lib/format";
 import { playSound } from "../lib/sound";
 import { win as winHaptic } from "../lib/haptics";
@@ -49,8 +51,9 @@ const H = 92;
 const FLAP_H = 74;
 const SEAL = 44;
 
-/** What happens when, in ms from the card appearing. */
-const T = { seal: 620, flap: 780, letter: 1080, prizes: 1600 };
+/** What happens when, in ms from the card appearing. The amounts pop in
+ *  as "+0" and only then start to climb, or the climb is lost in the pop. */
+const T = { seal: 620, flap: 780, letter: 1080, prizes: 1600, count: 1970, land: 1970 + GIFT_COUNT_MS };
 
 /** The middle of a view in window coordinates; null when it is not on screen. */
 export function centreOf(view: ViewRef | null): Point | null {
@@ -64,9 +67,8 @@ export function GiftNoteSheet({ note, onClose }: { note: GiftNote; onClose: (fro
   const full = useFullMotion();
   const coinRef = useRef<ViewRef>(null);
   const gemRef = useRef<ViewRef>(null);
-  const [counted, setCounted] = useState(full ? 0 : 1);
 
-  // One sound and one buzz as the letter opens, one as the amounts land.
+  // A sound as the letter opens, then a sound and a buzz as the amounts land.
   const animated = useRef(full);
   useEffect(() => {
     if (!animated.current) {
@@ -74,24 +76,24 @@ export function GiftNoteSheet({ note, onClose }: { note: GiftNote; onClose: (fro
       winHaptic();
       return;
     }
-    let frame = 0;
     const letter = setTimeout(() => playSound("msg"), T.seal);
-    const prizes = setTimeout(() => {
+    const land = setTimeout(() => {
       playSound("ding");
       winHaptic();
-      const start = performance.now();
-      const tick = () => {
-        const p = Math.min(1, (performance.now() - start) / COUNT_UP_MS);
-        setCounted(p);
-        if (p < 1) frame = requestAnimationFrame(tick);
-      };
-      tick();
-    }, T.prizes);
+    }, T.land);
     return () => {
       clearTimeout(letter);
-      clearTimeout(prizes);
-      cancelAnimationFrame(frame);
+      clearTimeout(land);
     };
+  }, []);
+
+  // A busy Android phone can lose a canvas's first drawing, and it then stays
+  // missing. Rendering again draws it again: once when the amounts are on
+  // screen, and once as they land.
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    const timers = [T.count, T.land].map((ms) => setTimeout(() => redraw(ms), ms));
+    return () => timers.forEach(clearTimeout);
   }, []);
 
   const closing = useRef(false);
@@ -115,14 +117,14 @@ export function GiftNoteSheet({ note, onClose }: { note: GiftNote; onClose: (fro
 
         <View style={{ flexDirection: "row", gap: space.xl }}>
           {note.coins > 0 ? (
-            <Prize index={0} full={full} label={`${formatExact(note.coins)} ${t("firstGame.coinsA11y")}`} amount={countUpAt(0, note.coins, counted)}>
+            <Prize index={0} full={full} label={`${formatExact(note.coins)} ${t("firstGame.coinsA11y")}`} amount={note.coins}>
               <View ref={coinRef} collapsable={false}>
                 <CoinGlyph size={Math.round(32 * k)} />
               </View>
             </Prize>
           ) : null}
           {note.gems > 0 ? (
-            <Prize index={note.coins > 0 ? 1 : 0} full={full} label={`${formatExact(note.gems)} ${t("firstGame.gemsA11y")}`} amount={countUpAt(0, note.gems, counted)}>
+            <Prize index={note.coins > 0 ? 1 : 0} full={full} label={`${formatExact(note.gems)} ${t("firstGame.gemsA11y")}`} amount={note.gems}>
               <View ref={gemRef} collapsable={false}>
                 <GemGlyph size={Math.round(32 * k)} />
               </View>
@@ -152,14 +154,52 @@ function Prize({ index, full, label, amount, children }: { index: number; full: 
     if (full) p.value = withDelay(T.prizes + index * 90, withTiming(1, { duration: 280, easing: Easing.bezier(0.34, 1.45, 0.5, 1) }));
   }, [full, index, p]);
   const style = useAnimatedStyle(() => ({
-    opacity: Math.min(1, p.value * 2),
+    // Never quite 0: Android skips what is fully transparent, and the gem's
+    // only drawing could be lost with it.
+    opacity: Math.max(0.01, Math.min(1, p.value * 2)),
     transform: [{ scale: interpolate(p.value, [0, 1], [0.4, 1]) }],
   }));
   return (
     <Animated.View accessible accessibilityLabel={label} style={[{ alignItems: "center", gap: space.sm, minWidth: 104 }, style]}>
       {children}
-      <Text style={{ fontFamily: font.display, fontSize: 22, color: palette.porcelain }}>+{formatExact(amount)}</Text>
+      <Amount to={amount} full={full} />
     </Animated.View>
+  );
+}
+
+/**
+ * The number, climbing from 0 to what the gift holds, with a small bump as it
+ * gets there. It keeps its own count so that a frame redraws one line of text,
+ * not the whole letter. The digits are equal width: this font's own are not
+ * (a 1 is little over half a 0), and the number would shake as it climbs.
+ */
+function Amount({ to, full }: { to: number; full: boolean }) {
+  const [shown, setShown] = useState(full ? 0 : to);
+  const animated = useRef(full);
+  const bump = useSharedValue(1);
+  useEffect(() => {
+    if (!animated.current) return;
+    let frame = 0;
+    const wait = setTimeout(() => {
+      const start = performance.now();
+      const tick = () => {
+        const p = (performance.now() - start) / GIFT_COUNT_MS;
+        setShown(countUpAt(0, to, p, steady));
+        if (p < 1) frame = requestAnimationFrame(tick);
+        else bump.value = withSequence(withTiming(1.14, { duration: 90 }), withTiming(1, { duration: 170 }));
+      };
+      tick();
+    }, T.count);
+    return () => {
+      clearTimeout(wait);
+      cancelAnimationFrame(frame);
+    };
+  }, [to, bump]);
+  const style = useAnimatedStyle(() => ({ transform: [{ scale: bump.value }] }));
+  return (
+    <Animated.Text style={[{ fontFamily: font.display, fontSize: 22, color: palette.porcelain, fontVariant: ["tabular-nums"] }, style]}>
+      +{formatExact(shown)}
+    </Animated.Text>
   );
 }
 
