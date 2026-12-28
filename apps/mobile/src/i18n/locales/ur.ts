@@ -644,4 +644,5 @@ export const ur: Strings = {
   "firstGame.finishHint": "یہ گیم مکمل کریں اور اپنا خوش آمدید تحفہ پائیں",
   "firstGame.coinsA11y": "سکے",
   "firstGame.gemsA11y": "جیمز",
+  "gift.collect": "لیں",
 };

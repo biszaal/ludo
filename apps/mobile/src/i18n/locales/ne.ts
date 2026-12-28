@@ -641,4 +641,5 @@ export const ne: Strings = {
   "firstGame.finishHint": "यो खेल पूरा गर्नुहोस् र स्वागत उपहार पाउनुहोस्",
   "firstGame.coinsA11y": "सिक्का",
   "firstGame.gemsA11y": "जेम",
+  "gift.collect": "लिनुहोस्",
 };

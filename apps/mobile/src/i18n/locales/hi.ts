@@ -645,4 +645,5 @@ export const hi: Strings = {
   "firstGame.finishHint": "यह गेम पूरा करें और अपना वेलकम गिफ़्ट पाएँ",
   "firstGame.coinsA11y": "सिक्के",
   "firstGame.gemsA11y": "जेम्स",
+  "gift.collect": "लें",
 };

@@ -155,7 +155,7 @@ test("the app's other direct writes still land", async () => {
 
 const ALLOWED = {
   ad_rewards: 'SELECT', blocks: 'DELETE,INSERT,SELECT', catalog: 'SELECT', entitlements: 'SELECT', friend_codes: 'SELECT',
-  friendships: 'DELETE,SELECT', games: 'SELECT', gem_txns: 'SELECT', iap_purchases: 'SELECT', moves: 'SELECT',
+  friendships: 'DELETE,SELECT', games: 'SELECT', gem_txns: 'SELECT', gift_notes: 'SELECT', iap_purchases: 'SELECT', moves: 'SELECT',
   player_stats: 'SELECT', players: 'SELECT', profiles: 'INSERT,SELECT,UPDATE', room_invites: 'DELETE,SELECT',
   spin_log: 'SELECT', user_presence: 'INSERT,SELECT,UPDATE', wallet_txns: 'SELECT', wallets: 'SELECT',
 };
@@ -188,7 +188,7 @@ test('privileged functions clients can call are a known, short list', async () =
     and p.prosecdef and has_function_privilege($1, p.oid, 'execute') order by 1`, [role]);
   assert.deepEqual((await callable('anon')).map((r) => r.proname), []);
   assert.deepEqual((await callable('authenticated')).map((r) => r.proname),
-    ['is_game_participant', 'record_product_event', 'set_product_analytics_consent']);
+    ['gift_note_seen', 'is_game_participant', 'record_product_event', 'set_product_analytics_consent']);
 });
 
 test('a table or function added by a later migration starts closed to clients', async () => {

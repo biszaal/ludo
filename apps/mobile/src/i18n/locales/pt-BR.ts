@@ -641,4 +641,5 @@ export const ptBR: Strings = {
   "firstGame.finishHint": "Termine esta partida e ganhe seu presente de boas-vindas",
   "firstGame.coinsA11y": "moedas",
   "firstGame.gemsA11y": "gemas",
+  "gift.collect": "Coletar",
 };
