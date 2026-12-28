@@ -29,10 +29,24 @@ import { useFullMotion } from "../lib/useMotion";
 
 const PULSE_SCALE = 1.12;
 
+const swell = () =>
+  withSequence(
+    withTiming(PULSE_SCALE, { duration: 110, easing: Easing.out(Easing.quad) }),
+    withSpring(1, { stiffness: 220, damping: 14 }),
+  );
+const blink = () =>
+  withSequence(
+    withTiming(0.45, { duration: 90, easing: Easing.out(Easing.quad) }),
+    withTiming(1, { duration: 220, easing: Easing.out(Easing.quad) }),
+  );
+
 /** Returns the number to draw (mid count-up it trails the real balance) and the
  *  animated style for the pill's outer view. Accessibility labels should keep
- *  reading the real balance, not `shown`. */
-export function useWalletPulse(value: number | null) {
+ *  reading the real balance, not `shown`.
+ *
+ *  `nudge` pulses the pill without a gain, each time it goes up: a gift was
+ *  already in the balance when its coins visibly arrive. */
+export function useWalletPulse(value: number | null, nudge = 0) {
   const full = useFullMotion();
   const last = useRef(value);
   const [shown, setShown] = useState(value);
@@ -48,16 +62,10 @@ export function useWalletPulse(value: number | null) {
     }
     if (!full) {
       setShown(value);
-      opacity.value = withSequence(
-        withTiming(0.45, { duration: 90, easing: Easing.out(Easing.quad) }),
-        withTiming(1, { duration: 220, easing: Easing.out(Easing.quad) }),
-      );
+      opacity.value = blink();
       return;
     }
-    scale.value = withSequence(
-      withTiming(PULSE_SCALE, { duration: 110, easing: Easing.out(Easing.quad) }),
-      withSpring(1, { stiffness: 220, damping: 14 }),
-    );
+    scale.value = swell();
     const start = performance.now();
     let frame = 0;
     const tick = () => {
@@ -69,6 +77,14 @@ export function useWalletPulse(value: number | null) {
     // A newer balance (or unmount) takes over from wherever this one got to.
     return () => cancelAnimationFrame(frame);
   }, [value, full, scale, opacity]);
+
+  const nudged = useRef(nudge);
+  useEffect(() => {
+    if (nudge === nudged.current) return;
+    nudged.current = nudge;
+    if (full) scale.value = swell();
+    else opacity.value = blink();
+  }, [nudge, full, scale, opacity]);
 
   const style = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],

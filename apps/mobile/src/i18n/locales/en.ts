@@ -675,4 +675,5 @@ export const en = {
   "firstGame.finishHint": "Finish this game for a welcome gift",
   "firstGame.coinsA11y": "coins",
   "firstGame.gemsA11y": "gems",
+  "gift.collect": "Collect",
 } as const;

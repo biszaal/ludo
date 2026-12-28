@@ -640,4 +640,5 @@ export const bn: Strings = {
   "firstGame.finishHint": "এই গেমটি শেষ করুন আর পেয়ে যান স্বাগত উপহার",
   "firstGame.coinsA11y": "কয়েন",
   "firstGame.gemsA11y": "জেম",
+  "gift.collect": "নিন",
 };

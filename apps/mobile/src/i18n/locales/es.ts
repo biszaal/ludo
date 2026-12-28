@@ -643,4 +643,5 @@ export const es: Strings = {
   "firstGame.finishHint": "Termina esta partida y recibe tu regalo de bienvenida",
   "firstGame.coinsA11y": "monedas",
   "firstGame.gemsA11y": "gemas",
+  "gift.collect": "Recoger",
 };

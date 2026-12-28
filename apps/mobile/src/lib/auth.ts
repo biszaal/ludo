@@ -21,6 +21,7 @@ import { ensureSignedIn, getProfiles, deleteAccount as apiDeleteAccount } from "
 import { useWallet } from "../store/walletStore";
 import { useEntitlements } from "../store/entitlementsStore";
 import { useSpin } from "../store/spinStore";
+import { useGifts } from "../store/giftStore";
 import { useProfile } from "../store/profileStore";
 import { useFriends } from "../store/friendsStore";
 import { nameAfterAuth } from "./profileCarry";
@@ -265,6 +266,7 @@ function resetLocalIdentity(): void {
   useEntitlements.setState({ owned: [], prices: {}, currencies: {}, buying: null });
   // The spin state and any claim id waiting to be retried belong to the old account.
   useSpin.getState().reset();
+  useGifts.getState().reset();
 }
 
 /** After the signed-in user changes, resync everything keyed to the user id.
@@ -275,6 +277,7 @@ async function rehydrateAfterAuth(previousUserId: string | null): Promise<void> 
   if (uid !== previousUserId) {
     useWallet.getState().reset();
     useSpin.getState().reset();
+    useGifts.getState().reset();
     useSettings.getState().setAnalytics(false);
   }
   await Promise.allSettled([
@@ -286,6 +289,7 @@ async function rehydrateAfterAuth(previousUserId: string | null): Promise<void> 
     // sees the account changed and starts over — without it the new account's
     // friends were read against the old id (store/friendsStore).
     useFriends.getState().init(),
+    useGifts.getState().load(),
   ]);
 }
 

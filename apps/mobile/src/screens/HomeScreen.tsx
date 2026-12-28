@@ -67,6 +67,11 @@ import { introEntry, playedAnyGame } from "../lib/firstGame";
 import { headedForGame, stageOnHome } from "../lib/firstGameFlow";
 import { claimFirstGame } from "../lib/firstGameClaimLive";
 import { FirstGameRewardSheet } from "../components/FirstGameRewardSheet";
+import { GiftNoteSheet, centreOf, type PrizePoints, type ViewRef } from "../components/GiftNoteSheet";
+import { RewardFlight, flying, type Flight } from "../components/RewardFlight";
+import { useGifts } from "../store/giftStore";
+import { useFullMotion } from "../lib/useMotion";
+import type { Currency, GiftNote } from "../lib/gifts";
 import { useWelcomeIntro } from "../lib/useWelcomeIntro";
 import { introStep } from "../lib/firstRun";
 import { markFirstRun } from "../lib/firstRunTracker";
@@ -224,6 +229,38 @@ export function HomeScreen() {
   const referralNotice =
     referralData?.config.enabled === true ? (unannounced(referralData, announcedReferrals)[0] ?? null) : null;
 
+  // A gift with a note (0104). It opens by itself when Home has nothing else up
+  // or on its way, and once open it stays until the player closes it.
+  const gift = useGifts((s) => s.notes[0] ?? null);
+  const [giftOpen, setGiftOpen] = useState<GiftNote | null>(null);
+  const fullMotion = useFullMotion();
+  const coinsPill = useRef<ViewRef>(null);
+  const gemsPill = useRef<ViewRef>(null);
+  const [flight, setFlight] = useState<Flight | null>(null);
+  const [landed, setLanded] = useState<Record<Currency, number>>({ coin: 0, gem: 0 });
+  const land = useCallback((kind: Currency) => setLanded((n) => ({ ...n, [kind]: n[kind] + 1 })), []);
+  useEffect(() => {
+    void useGifts.getState().load();
+  }, []);
+  // Nothing else opens by itself until the letter is closed and its coins are up.
+  const giftTurn = gift !== null || giftOpen !== null || flight !== null;
+  const giftMustWait =
+    flight !== null || !atHome || connecting || invitePending || sheetRequested !== null || intro.show ||
+    firstStage === "reward" || firstReward !== null || savePrompt.reason !== null ||
+    sheetMode !== null || coinsSheet || roomSheet || quickSheet || bonusSheet || spinSheet;
+  useEffect(() => {
+    if (gift && !giftOpen && !giftMustWait) setGiftOpen(gift);
+  }, [gift, giftOpen, giftMustWait]);
+  const closeGift = (note: GiftNote, from: PrizePoints) => {
+    setGiftOpen(null);
+    useGifts.getState().close(note.id);
+    void refreshWallet();
+    const trip: Flight = { from, to: { coin: centreOf(coinsPill.current) ?? undefined, gem: centreOf(gemsPill.current) ?? undefined } };
+    if (fullMotion && flying(trip).length > 0) return setFlight(trip);
+    if (note.coins > 0) land("coin");
+    if (note.gems > 0) land("gem");
+  };
+
   const push = useNav((s) => s.push);
   const friendships = useFriends((s) => s.friendships);
   const myUserId = useFriends((s) => s.userId);
@@ -286,13 +323,14 @@ export function HomeScreen() {
   // every popTo("home"), and a calendar that reopens after each match nags.
   useEffect(() => {
     // Never on top of the spin sheet or the intro; this runs again when they close.
-    // The first-game spin goes first when it is about to open by itself.
-    if (!bonusClaimable || spinSheet || intro.show || firstSpinPending || invitePending || sheetRequested || firstStage === "reward") return;
+    // The first-game spin goes first when it is about to open by itself, and so
+    // does a gift waiting to be read.
+    if (!bonusClaimable || giftTurn || spinSheet || intro.show || firstSpinPending || invitePending || sheetRequested || firstStage === "reward") return;
     const today = utcDay();
     if (!shouldAutoShow(useDailyBonus.getState(), true, today, playedBefore)) return;
     useDailyBonus.getState().noteAutoShown(today);
     setBonusSheet(true);
-  }, [bonusClaimable, playedBefore, spinSheet, intro.show, firstSpinPending, invitePending, sheetRequested, firstStage]);
+  }, [bonusClaimable, giftTurn, playedBefore, spinSheet, intro.show, firstSpinPending, invitePending, sheetRequested, firstStage]);
 
   // The first-game spin opens by itself, once per device, the first time Home
   // finds it owed: right after a player's first finished game, the reward
@@ -300,17 +338,17 @@ export function HomeScreen() {
   // within a day). Dismissed, it never opens itself again; the tile keeps its
   // badge. Never over the intro or the bonus calendar.
   useEffect(() => {
-    if (!firstSpinPending || spinSheet || bonusSheet || intro.show || invitePending || sheetRequested || firstStage === "reward") return;
+    if (!firstSpinPending || giftTurn || spinSheet || bonusSheet || intro.show || invitePending || sheetRequested || firstStage === "reward") return;
     useProfile.getState().markFirstSpinShown();
     setSpinSheet(true);
-  }, [firstSpinPending, spinSheet, bonusSheet, intro.show, invitePending, sheetRequested, firstStage]);
+  }, [firstSpinPending, giftTurn, spinSheet, bonusSheet, intro.show, invitePending, sheetRequested, firstStage]);
 
   // "Collect today's chest" / "Take your free spin" on a results screen: the
   // game has been left, so open the sheet the player asked for. Ahead of the
   // automatic ones above, which wait while a request is parked; cleared first,
   // so a remount can't open it twice.
   useEffect(() => {
-    if (!sheetRequested || spinSheet || bonusSheet || intro.show || invitePending || firstStage === "reward") return;
+    if (!sheetRequested || giftOpen || flight || spinSheet || bonusSheet || intro.show || invitePending || firstStage === "reward") return;
     useHomeSheet.getState().clear();
     if (sheetRequested === "spin") {
       if (firstSpinPending) useProfile.getState().markFirstSpinShown();
@@ -319,7 +357,7 @@ export function HomeScreen() {
       useDailyBonus.getState().noteAutoShown(utcDay());
       setBonusSheet(true);
     }
-  }, [sheetRequested, spinSheet, bonusSheet, intro.show, invitePending, firstStage, firstSpinPending]);
+  }, [sheetRequested, giftOpen, flight, spinSheet, bonusSheet, intro.show, invitePending, firstStage, firstSpinPending]);
 
   // "Play with friends on WhatsApp" from a results screen: the game has been
   // left, so once the online store is idle, open a free room (create() takes
@@ -365,8 +403,12 @@ export function HomeScreen() {
           balance instead of piling four chips against the right. */}
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: space.lg, paddingTop: metrics.headerPad }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-          <CoinsPill placeholder onPress={() => setCoinsSheet(true)} />
-          <GemsPill placeholder />
+          <View ref={coinsPill} collapsable={false}>
+            <CoinsPill placeholder onPress={() => setCoinsSheet(true)} nudge={landed.coin} />
+          </View>
+          <View ref={gemsPill} collapsable={false}>
+            <GemsPill placeholder nudge={landed.gem} />
+          </View>
         </View>
         <ProfileChip />
       </View>
@@ -532,7 +574,9 @@ export function HomeScreen() {
           }}
         />
       )}
-      {savePrompt.reason && !intro.show && !firstReward && (
+      {giftOpen && <GiftNoteSheet key={giftOpen.id} note={giftOpen} onClose={(from) => closeGift(giftOpen, from)} />}
+      {flight && <RewardFlight flight={flight} onLand={land} onDone={() => setFlight(null)} />}
+      {savePrompt.reason && !intro.show && !firstReward && !giftOpen && !flight && (
         <AccountSheet
           initialMode="save"
           heading={savePromptCopy(savePrompt.reason)}
@@ -552,6 +596,7 @@ export function HomeScreen() {
       {roomSheet && <RoomSheet onClose={() => setRoomSheet(false)} />}
       {referralNotice &&
         referralData &&
+        !giftTurn &&
         !bonusSheet &&
         !spinSheet &&
         !coinsSheet &&
