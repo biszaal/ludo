@@ -73,3 +73,9 @@ coverage/
 .claude/
 .agents/
 skills-lock.json
+
+# Raw dice recordings: apps/mobile/assets/source/DICE-SOUNDS.md says where they
+# come from. Listed here and not in apps/mobile/.gitignore because that file is
+# part of the app's runtime fingerprint: one changed line there, and an OTA update
+# is published for a runtime no installed app has.
+apps/mobile/assets/source/raw-dice/

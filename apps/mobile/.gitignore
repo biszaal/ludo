@@ -63,8 +63,6 @@ _to_delete/
 # these originals are large and re-fetchable from the URLs in
 # assets/source/REACTION-SOUNDS.md. Run scripts/process-reaction-sfx.mjs to rebuild.
 assets/source/raw-reactions/
-# The same for the dice sounds: assets/source/DICE-SOUNDS.md, scripts/mix-dice-sounds.py.
-assets/source/raw-dice/
 
 # expo-updates code signing.
 #
