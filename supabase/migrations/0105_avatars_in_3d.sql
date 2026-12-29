@@ -1,4 +1,4 @@
--- Avatars in 3D: eighteen new characters, three leave the shop.
+-- Avatars in 3D: eighteen new characters, seven leave the shop.
 --
 -- Every avatar was redrawn as a 3D character for this release. As in 0070, a
 -- redraw needs nothing here: an id is what a profile stores and an entitlement
@@ -66,9 +66,11 @@ on conflict (sku) do nothing;
 
 -- Out of the shop. The rows stay: an owner keeps the avatar (sellableItems and
 -- ownedItems in the app both keep anything owned), and the price is what the
--- trigger below still needs.
+-- trigger below still needs. Quick-match opponents may go on wearing ivy, bruno
+-- and milo, as an owner does.
 update public.catalog set active = false
- where sku in ('avatar.onyx-ii', 'avatar.laurel', 'avatar.sylva');
+ where sku in ('avatar.onyx-ii', 'avatar.laurel', 'avatar.sylva', 'avatar.ivy',
+               'avatar.bruno', 'avatar.milo', 'avatar.solis');
 
 -- 0059's trigger looked the price up among ACTIVE rows only, so an avatar taken
 -- out of the shop came back with no price and passed as free: a modified app

@@ -1,4 +1,4 @@
-// 0105: new avatars on sale, three off it. Off sale must mean "owners keep it",
+// 0105: new avatars on sale, seven off it. Off sale must mean "owners keep it",
 // never "free for whoever asks".
 import { before, after, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,7 +8,7 @@ import { asClient, fullSchema } from './helpers/fullSchema.mjs';
 let db;
 const uid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const [OWNER, OTHER] = [1, 2].map(uid);
-const RETIRED = ['onyx-ii', 'laurel', 'sylva'];
+const RETIRED = ['onyx-ii', 'laurel', 'sylva', 'ivy', 'bruno', 'milo', 'solis'];
 const one = async (text, args) => (await db.query(text, args)).rows[0];
 const wear = async (user, id) => {
   await asClient(db, user, 'update profiles set avatar_id = $1 where user_id = $2', [id, user]);
@@ -26,11 +26,11 @@ beforeEach(async () => {
   for (const id of RETIRED) await db.query('insert into entitlements(user_id, sku, source) values ($1, $2, $3)', [OWNER, `avatar.${id}`, 'coins']);
 });
 
-test('the three are off sale and keep their price', async () => {
+test('the retired ones are off sale and keep their price', async () => {
   const { rows } = await db.query("select sku from catalog where kind = 'avatar' and not active order by sku");
   assert.deepEqual(rows.map((r) => r.sku), RETIRED.map((id) => `avatar.${id}`).sort());
   const { n } = await one("select count(*)::int n from catalog where kind = 'avatar' and not active and price > 0");
-  assert.equal(n, 3);
+  assert.equal(n, RETIRED.length);
 });
 
 test('an owner can still put a retired avatar on, and nobody else can', async () => {

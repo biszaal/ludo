@@ -39,9 +39,9 @@ export function AvatarSwatch({ id, selected, price = 0, currency = "coins", lock
       })}
     >
       <View>
-        <View style={{ opacity: locked ? 0.4 : 1 }}>
-          <AvatarGlyph id={id} size={56} />
-        </View>
+        {/* Full strength even when locked: fading washed out the gold and the
+            jewels, and the price tag already says it is not yours yet. */}
+        <AvatarGlyph id={id} size={56} />
         {locked ? (
           <View style={{ position: "absolute", left: 0, right: 0, bottom: -6, alignItems: "center" }}>
             <PriceTag price={price} currency={currency} />

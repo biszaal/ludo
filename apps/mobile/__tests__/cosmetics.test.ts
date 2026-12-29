@@ -54,7 +54,7 @@ describe("sellableItems", () => {
   });
 });
 
-// 0105 took Onyx II, Laurel and Sylva off sale: the server stops listing them.
+// 0105 took seven avatars off sale, Onyx II among them: the server stops listing them.
 describe("an avatar taken off sale", () => {
   const prices = { "avatar.leo": 0, "avatar.ribbit": 0, "avatar.rex": 300 };
 
