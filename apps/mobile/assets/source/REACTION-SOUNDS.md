@@ -37,4 +37,5 @@ keep a copy.
 ## Source not on record
 
 `tease.wav` came in as a finished file by August 2026, with no note of where it is
-from or under what licence.
+from or under what licence. Three CC0 versions were offered on 29 December 2026 and
+the original was kept on purpose.
