@@ -21,6 +21,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.biszaal.mobile",
+      "backgroundColor": "#1B2748",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "SKAdNetworkItems": [
@@ -264,6 +265,7 @@
       ],
       "./plugins/withAndroidLargeScreens",
       "./plugins/withGradleMemory",
+      "./plugins/withIosLaunchColor",
       [
         "./plugins/withPodDeploymentTarget",
         {
