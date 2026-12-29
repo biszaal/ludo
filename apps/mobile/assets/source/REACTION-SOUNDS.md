@@ -14,6 +14,10 @@ listing.
 
 | Sound | Emoji | Recordings (all CC0) |
 |---|---|---|
+| `laugh` | Laughing | [Girl Laugh](https://freesound.org/s/119450/) by lmbubec |
+| `crying` | Crying | [baby cry](https://freesound.org/s/240372/) by mariiao2 |
+| `angry` | Angry | [angry UUUGH!](https://freesound.org/s/241560/) by Reitanna |
+| `shock` | Shocked | [Gasp.](https://freesound.org/s/341908/) by bacruz666, [wow/whoa](https://freesound.org/s/323438/) by Alivvie |
 | `please` | Please | [Chihuahua Puppy Whine](https://freesound.org/s/350593/) by AustinXYZ |
 | `luckySix` | Lucky six | [Tada Fanfare A](https://freesound.org/s/397355/) by plasterbrain, over the game's own dice and hop |
 | `fire` | On fire | [Fire Trap](https://freesound.org/s/739487/) by qubodup, [MaleVoiceWoohoo](https://freesound.org/s/557125/) by melisandepope |
@@ -32,7 +36,5 @@ keep a copy.
 
 ## Source not on record
 
-`laugh.wav`, `crying.wav`, `tease.wav`, `angry.wav` and `shock.wav` came in as finished files
-by August 2026, with no note of where they are from or under what licence.
-`laugh.wav` is also what every other reaction is levelled to, so replacing it
-means running the mix script again.
+`tease.wav` came in as a finished file by August 2026, with no note of where it is
+from or under what licence.

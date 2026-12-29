@@ -2,9 +2,9 @@
  * Mixes the reaction voices into assets/audio/reactions/<name>.mp3.
  *
  * Each sound is one or more cuts of a recording, laid over each other and set to
- * the loudness of laugh.wav, the first voice the game had. Loudness is the
- * loudest 0.3 s with the rumble taken out, which is how loud a short sound feels;
- * an average would call a clap with a long tail quiet.
+ * one loudness, LEVEL. Loudness is the loudest 0.3 s with the rumble taken out,
+ * which is how loud a short sound feels; an average would call a clap with a long
+ * tail quiet.
  *
  * The recordings are gitignored: assets/source/REACTION-SOUNDS.md says where each
  * comes from. Numbers are Freesound ids. Needs ffmpeg.
@@ -22,11 +22,17 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const AUDIO = join(ROOT, "assets", "audio");
 const RAW = join(ROOT, "assets", "source", "raw-reactions");
 const RATE = 44100;
+/** How loud every reaction is: what the game's first laugh measured, kept when that file went. */
+const LEVEL = 0.2634257138749729;
 /** Highest sample before the limiter holds it down. */
 const PEAK = 0.86;
 
 /** [recording, from (s), to (s), { at: start in the mix (s), db, tempo, pitch (semitones), hp (Hz), out: fade (s) }] */
 const MIXES = {
+  laugh: [["119450.mp3", 0.34, 1.1, { hp: 90 }]],
+  crying: [["240372.mp3", 0.31, 1.73, { hp: 90, out: 0.08 }]],
+  angry: [["241560.mp3", 0.11, 1.38]],
+  shock: [["341908.mp3", 0.34, 0.65], ["323438.mp3", 0.19, 0.88, { at: 0.32 }]],
   worried: [["worried.wav"]],
   please: [["350593.mp3", 0, 0.68], ["350593.mp3", 0, 0.68, { at: 0.66, pitch: 2, db: -2 }]],
   luckySix: [
@@ -48,7 +54,7 @@ const MIXES = {
 
 /** One cut of a recording as mono samples, with its ends faded so it cannot click. */
 function cut(file, from = 0, to = 99, o = {}) {
-  const path = join(file.startsWith("sfx/") || file.startsWith("reactions/") ? AUDIO : RAW, file);
+  const path = join(file.startsWith("sfx/") ? AUDIO : RAW, file);
   if (!existsSync(path)) throw new Error(`missing ${path}: see assets/source/REACTION-SOUNDS.md`);
   const filters = [`atrim=${from}:${to}`, "asetpts=PTS-STARTPTS", `aresample=${RATE}`];
   if (o.pitch) {
@@ -90,7 +96,7 @@ function loudness(x) {
   return Math.sqrt(most);
 }
 
-function mix(cuts, target) {
+function mix(cuts) {
   const layers = cuts.map(([file, from, to, o = {}]) => {
     const x = cut(file, from, to, o);
     return { x, gain: (0.2 / loudness(x)) * 10 ** ((o.db ?? 0) / 20), at: Math.round((o.at ?? 0) * RATE) };
@@ -99,7 +105,7 @@ function mix(cuts, target) {
   for (const l of layers) for (let i = 0; i < l.x.length; i++) y[l.at + i] += l.x[i] * l.gain;
 
   // A limiter that looks 2 ms ahead: down fast, back up slowly.
-  const gain = target / loudness(y);
+  const gain = LEVEL / loudness(y);
   const ahead = Math.round(0.002 * RATE);
   const out = new Float32Array(y.length);
   let held = 1;
@@ -133,9 +139,8 @@ function wav(x) {
 
 const keep = process.argv[2] === "--wav" ? process.argv[3] : null;
 if (keep) mkdirSync(keep, { recursive: true });
-const target = loudness(cut("reactions/laugh.wav"));
 for (const [name, cuts] of Object.entries(MIXES)) {
-  const x = mix(cuts, target);
+  const x = mix(cuts);
   const staged = join(keep ?? tmpdir(), `${name}.wav`);
   writeFileSync(staged, wav(x));
   // Constant rate and no tags: __tests__/assets.test.ts reads the length off the size.
