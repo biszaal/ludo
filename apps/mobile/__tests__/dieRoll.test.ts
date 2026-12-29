@@ -15,6 +15,7 @@ import {
   DIE_OVERHANG,
   DIE_RING,
   DIE_RING_STILL,
+  DIE_SHAPE,
   DIE_WIDTH,
   FACE_ROUND,
   HIT_AT,
@@ -160,5 +161,19 @@ describe("the room round a resting die", () => {
     // Its inner edge: SixCue's line, the thicker of the two, is 0.07 wide and
     // drawn inwards from the outline.
     expect((DIE_RING / 2 - 0.07) * DIE_RING_STILL).toBeGreaterThan(reach.any);
+  });
+});
+
+describe("the room round the 2D die", () => {
+  // One square face, exactly as big as its place in the layout.
+  const flat = DIE_SHAPE["2d"];
+
+  it("is none at all", () => {
+    expect([flat.overhang, flat.width]).toEqual([0, 1]);
+  });
+
+  it("gives it a ring that starts on its edge, and a still one clear of it", () => {
+    expect(flat.ring).toBe(1);
+    expect((flat.ring / 2 - 0.07) * flat.ringStill).toBeGreaterThan(0.5);
   });
 });

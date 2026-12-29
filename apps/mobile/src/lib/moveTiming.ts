@@ -121,6 +121,9 @@ export const DICE_LANDING_MS = 560;
  * step in speed at all.
  */
 export const DICE_SPIN_REV_PER_MS = (LANDING_OPENS_AT * DICE_LANDING_REVS) / DICE_LANDING_MS;
+/** The same for the 2D die (components/FlatDie), whose landing is a cubic
+ *  ease-out: that leaves its start three times faster than its average. */
+export const FLAT_SPIN_REV_PER_MS = (3 * DICE_LANDING_REVS) / DICE_LANDING_MS;
 
 /**
  * Where a roll should come to rest, given the phase it had reached when the

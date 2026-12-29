@@ -108,3 +108,21 @@ export const DIE_WIDTH = 1.37;
 export const DIE_RING = 1.35;
 /** How much bigger it is when it may not move and has to show all the time. */
 export const DIE_RING_STILL = 1.42;
+
+/** The die a player can choose in Settings: the solid one, or the flat, square
+ *  face the game had before it (components/FlatDie). */
+export type DiceStyle = "3d" | "2d";
+
+/** The room each of them needs round its place in the layout, in shares of its
+ *  size. Ask this and not the numbers above, which are the 3D die's alone. */
+export const DIE_SHAPE: Record<DiceStyle, {
+  overhang: number;
+  width: number;
+  ring: number;
+  ringStill: number;
+  /** Corner radius of the ring: half is a circle. */
+  ringCorner: number;
+}> = {
+  "3d": { overhang: DIE_OVERHANG, width: DIE_WIDTH, ring: DIE_RING, ringStill: DIE_RING_STILL, ringCorner: 0.5 },
+  "2d": { overhang: 0, width: 1, ring: 1, ringStill: 1.26, ringCorner: 0.22 },
+};

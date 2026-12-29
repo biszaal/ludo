@@ -62,6 +62,30 @@ describe("motion preference", () => {
   });
 });
 
+describe("the die a player chose", () => {
+  const saved = (state: object) => storage.setItem("ludo-settings", JSON.stringify({ state, version: 3 }));
+
+  it("is the 3D one until they say otherwise, new player or old", async () => {
+    expect(useSettings.getState().diceStyle).toBe("3d");
+    // Saved by a version that had no such choice.
+    await saved({ soundOn: true, boardThemeId: "night" });
+    await useSettings.persist.rehydrate();
+    expect(useSettings.getState().diceStyle).toBe("3d");
+    expect(useSettings.getState().boardThemeId).toBe("night");
+  });
+
+  it("is still there after a restart", async () => {
+    useSettings.getState().setDiceStyle("2d");
+    await new Promise((r) => setTimeout(r, 0));
+    const raw = JSON.parse((await storage.getItem("ludo-settings"))!) as { state: object };
+    useSettings.getState().setDiceStyle("3d");
+    await saved(raw.state);
+    await useSettings.persist.rehydrate();
+    expect(useSettings.getState().diceStyle).toBe("2d");
+    useSettings.getState().setDiceStyle("3d");
+  });
+});
+
 describe("volume levels", () => {
   it("defaults both masters to full, so an existing mix is untouched", () => {
     // These multiply the per-sound levels in lib/sound rather than replacing

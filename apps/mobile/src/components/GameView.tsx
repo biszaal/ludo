@@ -58,7 +58,7 @@ import type { SeatDie } from "../store/frenzyStore";
 import { font, palette, radius, space, teamColor } from "../theme";
 import { resolveBoardTheme } from "../render/boardThemes";
 import { resolveDiceSkin } from "../render/diceSkins";
-import { DIE_OVERHANG } from "../render/dieRoll";
+import { DIE_SHAPE } from "../render/dieRoll";
 import { setBackInterceptor } from "../store/navStore";
 import { useSettings } from "../store/settingsStore";
 import { payoutSplit, potFor } from "../lib/economy";
@@ -278,9 +278,10 @@ export function GameView({
     ? railedBoardSize(colWidth, railedFreeHeight)
     : stackedBoardSize(colWidth, height, tier);
   const diceSize = Math.round(48 * scale);
-  const frenzySize = railed ? diceSize : frenzyDieSize(colWidth, diceSize);
-  // A die stands out past its place above and below: what sits there needs this.
-  const dieRoom = Math.round(diceSize * DIE_OVERHANG);
+  const dieShape = DIE_SHAPE[useSettings((s) => s.diceStyle)];
+  const frenzySize = railed ? diceSize : frenzyDieSize(colWidth, diceSize, dieShape.width);
+  // A 3D die stands out past its place above and below: what sits there needs this.
+  const dieRoom = Math.round(diceSize * dieShape.overhang);
 
   /**
    * The seat the die is still sitting at, if the roller's pawn is mid-hop.
@@ -706,7 +707,7 @@ export function GameView({
         style={{
           flexDirection: stack ? (vAlign === "below" ? "column" : "column-reverse") : align === "left" ? "row" : "row-reverse",
           alignItems: stack ? (align === "left" ? "flex-start" : "flex-end") : "center",
-          gap: stack ? dieRoom : space.md,
+          gap: (stack && dieRoom) || space.md,
         }}
       >
         <View>
@@ -918,7 +919,7 @@ export function GameView({
   const railDie =
     dieSeat && !finished && !frenzy ? (
       // On top of the rail's own gap, so the die clears the message and the buttons.
-      <View style={{ marginVertical: dieRoom - space.sm }}>
+      <View style={{ marginVertical: Math.max(0, dieRoom - space.sm) }}>
         <SixCue size={diceSize} cueFor={cueForSeat(dieSeat.id)}>
           {(onLanding) => (
             <RollCue active={rollCue} size={diceSize}>
