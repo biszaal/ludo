@@ -23,6 +23,26 @@
 -- Leo, so bots must not wear the new ones until most players have the update
 -- (see BOT_AVATARS in supabase/functions/game/bots.ts).
 
+-- Nobody can own one of these before this line. But the trigger below passes an
+-- id the catalog does not know, and entitlements_get grants whatever is worn, so
+-- a modified app that guessed an id early would keep it free for good. Clear
+-- both first. "Not in the catalog yet" makes this safe to run twice: once the
+-- rows exist, a real purchase is never touched.
+do $$
+declare
+  early text[] := array(
+    select id from unnest(array[
+      'bao', 'chiku', 'mochi', 'pip', 'rusty', 'gaju', 'sheru', 'hoot', 'yakku',
+      'prince-ribbit', 'shadow', 'maharaja', 'raja', 'lotl', 'pixie', 'mayur', 'himal'
+    ]) as id
+    where not exists (select 1 from public.catalog c where c.sku = 'avatar.' || id)
+  );
+begin
+  update public.profiles set avatar_id = 'leo' where avatar_id = any(early);
+  delete from public.entitlements e using unnest(early) as id where e.sku = 'avatar.' || id;
+end;
+$$;
+
 insert into public.catalog (sku, kind, price, currency, active) values
   ('avatar.ribbit',        'avatar', 0,      'coins', true),
   ('avatar.bao',           'avatar', 300,    'coins', true),
