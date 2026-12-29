@@ -23,10 +23,13 @@ export function stillDieColors(
   diceSkin: DiceSkin | undefined,
   _theme?: BoardTheme,
 ): { face: string; pip: string } {
+  // One flat colour has to stand for the whole die. For glass and metal that is
+  // the middle of the gradient: the light end is a highlight, not the material.
+  const middle = diceSkin?.clarity || diceSkin?.metal ? 1 : 0;
   const face = diceSkin?.face
     ? diceSkin.face.type === "solid"
       ? diceSkin.face.color
-      : diceSkin.face.colors[0]!
+      : diceSkin.face.colors[middle]!
     : DEFAULT_DIE.face;
   const pip = diceSkin?.pip?.color ?? DEFAULT_DIE.pip;
   if (diceSkin?.clarity) {

@@ -146,6 +146,11 @@ export interface DiceSkin {
    * which has to stay readable over whatever table it lands on.
    */
   clarity?: number;
+  /**
+   * Gold. The 3D die then shades it warm and gives it a gold gleam, not a white
+   * one (render/dieShader.ts): yellow shaded like paint goes olive.
+   */
+  metal?: true;
 }
 
 // Declared cheap → prestige; __tests__/diceSkins.test.ts asserts this order
@@ -489,26 +494,27 @@ export const DICE_SKINS: Record<DiceSkinId, DiceSkin> = {
     label: "Glacier Optic",
     price: 560,
     currency: "gems",
-    face: { type: "linear", colors: ["#D6EEFF", "#7DBDF5", "#3A82D0"], stops: [0, 0.45, 1] },
+    face: { type: "linear", colors: ["#D2EEFF", "#6FC0FF", "#2A86EA"], stops: [0, 0.4, 1] },
     pip: { color: "#FFFFFF", shape: "numeral", glow: "#5FA8F0" },
-    edge: "#4F8FD0",
+    edge: "#3F8EDC",
     frame: "#F4FAFF",
     sheen: 0.55,
     clarity: 0.6,
   },
   sovereign: {
     id: "sovereign",
-    label: "Sovereign",
+    label: "Pure Gold",
     price: 600,
     currency: "gems",
-    face: { type: "linear", colors: ["#F7E6AC", "#D8AE45", "#9C6E22"], stops: [0, 0.55, 1] },
+    face: { type: "linear", colors: ["#FFE978", "#FFC91C", "#EBA400"], stops: [0, 0.55, 1] },
     pip: { color: "#422E0C", shape: "numeral" },
-    edge: "#6E4E16",
-    frame: "#FCF2CE",
-    sheen: 0.6,
+    edge: "#94660A",
+    frame: "#FFE882",
+    sheen: 0.8,
+    metal: true,
     // Cut lines rather than inlay: the ornament is the same metal as the face,
     // which is exactly what engine turning is.
-    motif: { kind: "guilloche", color: "#7E5A1E", alpha: 0.45, scale: 0.44 },
+    motif: { kind: "guilloche", color: "#94660A", alpha: 0.45, scale: 0.44 },
   },
 };
 
@@ -531,6 +537,11 @@ export function resolveDiceSkin(id: string | null | undefined): DiceSkin {
 export function hexRGB(hex: string): [number, number, number] {
   const n = parseInt(hex.replace("#", ""), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+/** [r, g, b] → "#rrggbb", the way back. */
+export function rgbHex(rgb: [number, number, number]): string {
+  return `#${rgb.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;
 }
 
 /** Plain-data render inputs for Dice.tsx — everything the picture worklet
@@ -558,6 +569,8 @@ export interface DiceRenderParams {
   /** How much of the table shows through the body; 0 for every opaque die.
    *  See DiceSkin.clarity. */
   clarity: number;
+  /** Which of the 3D die's programs draws it (render/dieShader.ts). */
+  material: "solid" | "glass" | "metal";
 }
 
 /** FNV-1a string hash — deterministic, tiny, no collisions that matter for a
@@ -596,5 +609,6 @@ export function diceRenderParams(skin: DiceSkin | undefined, _theme?: BoardTheme
     motif: skin?.motif ?? null,
     overlaySeed: skin ? hashSeed(skin.id) : 0,
     clarity: skin?.clarity ?? 0,
+    material: skin?.clarity ? "glass" : skin?.metal ? "metal" : "solid",
   };
 }

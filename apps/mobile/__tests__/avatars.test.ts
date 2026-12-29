@@ -1,20 +1,18 @@
 /**
- * The avatar art is generated (scripts/avatar-art.mjs draws it, gen-avatars.mjs
- * rasterizes it) and shipped as PNGs, so these guard the catalog rather than the
- * rendering: the app's id list and the generator's must agree, every id must
- * have an image on disk, and the colors must stay legible against the chip and
- * distinct from the seat colors.
+ * The avatars are drawn by scripts/gen-avatars.mjs and shipped as pictures, so
+ * these guard the catalog rather than the drawing: the app's id list and the
+ * generator's must agree, every id must have its picture on disk and its price
+ * in the database, and the chips must stay distinct from the seat colors.
  */
 
 import { describe, it, expect } from "vitest";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { AVATARS, CHIP_TONES, buildSVG, contrastRatio, hslOf, parseColor, renderAvatar, saturationOf, svgToOps } from "../scripts/gen-avatars.mjs";
-import { AVATAR_IDS, AVATAR_NAMES, DEFAULT_AVATAR_ID, avatarName, resolveAvatarId } from "../src/render/avatars";
+import { AVATARS, CHIP_TONES, OUT_DIR, OUT_SIZE, modelName, shaderSource } from "../scripts/gen-avatars.mjs";
+import { AVATAR_IDS, AVATAR_NAMES, DEFAULT_AVATAR_ID, FREE_AVATARS, avatarName, resolveAvatarId } from "../src/render/avatars";
 import { teamColor } from "../src/theme";
 
-const AVATAR_DIR = join(__dirname, "..", "assets", "images", "avatars");
 const MIGRATIONS = join(__dirname, "..", "..", "..", "supabase", "migrations");
 
 /** Every `avatar.<id>` SKU seeded anywhere in the migrations. */
@@ -26,18 +24,68 @@ function seededAvatarSkus(): Set<string> {
   return new Set([...sql.matchAll(/'avatar\.([a-z0-9-]+)'/g)].map((m) => m[1]!));
 }
 
+/** What each avatar costs, from the migrations' catalog rows. */
+function avatarPrices(): Map<string, { price: number; currency: string }> {
+  const sql = readdirSync(MIGRATIONS)
+    .filter((f) => f.endsWith(".sql"))
+    .map((f) => readFileSync(join(MIGRATIONS, f), "utf8"))
+    .join("\n");
+  // The currency column came with the gems (0018); a row without one is coins.
+  const row = /'avatar\.([a-z0-9-]+)'\s*,\s*'avatar'\s*,\s*(\d+)\s*(?:,\s*'(coins|gems)')?/g;
+  return new Map([...sql.matchAll(row)].map((m) => [m[1]!, { price: Number(m[2]), currency: m[3] ?? "coins" }]));
+}
+
+/** Hue (deg), saturation and lightness (0-1) of a #rrggbb color. */
+function hslOf(hex: string): { h: number; s: number; l: number } {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number];
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+  const l = (max + min) / 2;
+  if (!d) return { h: 0, s: 0, l };
+  const h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return { h: h * 60, s: d / (l > 0.5 ? 2 - max - min : max + min), l };
+}
+
 describe("avatar catalog", () => {
-  it("ships an image for every id the app knows", () => {
-    expect(AVATAR_IDS.length).toBeGreaterThan(0);
+  it("ships a picture for every id the app knows, and no strays", () => {
+    // A leftover file is downloaded by nobody and reviewed by nobody; a missing
+    // one breaks the bundle.
+    expect(readdirSync(OUT_DIR).sort()).toEqual(AVATAR_IDS.map((id) => `${id}.webp`).sort());
+  });
+
+  // Every avatar in the shop is decoded at once, on the cheapest phones too, and
+  // every one of them is in the update players download.
+  it("keeps each picture the right size and light", () => {
     for (const id of AVATAR_IDS) {
-      expect(existsSync(join(AVATAR_DIR, `${id}.png`)), `missing ${id}.png — run scripts/gen-avatars.mjs`).toBe(true);
+      const file = readFileSync(join(OUT_DIR, `${id}.webp`));
+      expect(file.toString("latin1", 0, 4) + file.toString("latin1", 8, 12), `${id} is not a WebP`).toBe("RIFFWEBP");
+      // The extended header, which a picture with see-through corners always has.
+      expect(file.toString("latin1", 12, 16), `${id} has no see-through corners`).toBe("VP8X");
+      expect([file.readUIntLE(24, 3) + 1, file.readUIntLE(27, 3) + 1], `${id} is the wrong size`).toEqual([OUT_SIZE, OUT_SIZE]);
+      expect(file.length, `${id} is too heavy`).toBeLessThan(40_000);
     }
   });
 
+  it("loads each id's own picture", () => {
+    const map = readFileSync(join(__dirname, "..", "src", "render", "avatarImages.ts"), "utf8");
+    const pairs = [...map.matchAll(/^\s+"?([a-z-]+)"?: require\("\.\.\/\.\.\/assets\/images\/avatars\/([a-z-]+)\.webp"\)/gm)];
+    expect(pairs.map((m) => m[1]).sort()).toEqual([...AVATAR_IDS].sort());
+    for (const [, id, file] of pairs) expect(file).toBe(id);
+  });
+
   it("keeps the app's id list in step with the generator's", () => {
-    // The two lists live in different files now; drift would ship an avatar
-    // nobody can select, or a tile pointing at an image that was never drawn.
+    // Drift would ship an avatar nobody can select, or a tile pointing at a
+    // picture that was never drawn.
     expect([...AVATAR_IDS].sort()).toEqual(AVATARS.map((a) => a.id).sort());
+  });
+
+  // The shader picks a character by name. One it does not know falls through to
+  // the shared head with no face settings, which does not compile, but only when
+  // somebody next runs the generator.
+  it("has a model for every character", () => {
+    const models = shaderSource().replace(/^#define .*$/gm, "");
+    for (const { id } of AVATARS) {
+      expect(models, `the shader never mentions ${modelName(id)}`).toMatch(new RegExp(`ID==${modelName(id)}\\b`));
+    }
   });
 
   // An avatar with no catalog row is a tile the shop can never sell, and a
@@ -52,6 +100,25 @@ describe("avatar catalog", () => {
     for (const sku of seeded) {
       expect(AVATAR_IDS, `avatar.${sku} is seeded but no such avatar exists`).toContain(sku);
     }
+  });
+
+  // The grid shows this list as it stands, so an id appended at the end puts a
+  // free face after the dearest one.
+  it("lists them cheapest first, coins before gems", () => {
+    const prices = avatarPrices();
+    const rank = (id: string) => {
+      const { price, currency } = prices.get(id)!;
+      return price + (currency === "gems" ? 1e9 : 0);
+    };
+    const ranks = AVATAR_IDS.map(rank);
+    expect(ranks).toEqual([...ranks].sort((x, y) => x - y));
+  });
+
+  // New players start with one of these. A priced one in the list would be sent
+  // back by the server, and a free one left out would never be handed out.
+  it("knows which ones are free", () => {
+    const prices = avatarPrices();
+    expect([...FREE_AVATARS]).toEqual(AVATAR_IDS.filter((id) => prices.get(id)!.price === 0));
   });
 
   // The shop used to label an avatar with its raw id. That is fine while every
@@ -85,9 +152,12 @@ describe("avatar chip background", () => {
   // The chip is a flat fill and nothing else — no gradient, no motif behind the
   // character. A patterned chip reads as texture at 48pt on a player card and
   // competes with the board mid-turn, which is what got the patterns removed.
-  it("is one plain color per tone", () => {
+  it("is one plain color per tone, and every character has one", () => {
     for (const [name, tone] of tones()) {
       expect(tone, `chip ${name} is not a plain hex fill`).toMatch(/^#[0-9A-Fa-f]{6}$/);
+    }
+    for (const spec of AVATARS) {
+      expect(Object.keys(CHIP_TONES), `${spec.id} has an unknown tone`).toContain(spec.tone);
     }
   });
 
@@ -95,10 +165,6 @@ describe("avatar chip background", () => {
   // colorblindness (deuteranopia merges red and green; violet drifts toward
   // blue). A chip that is always paler and flatter than any seat reads as
   // tinted paper next to the frame's vivid ring, whatever your color vision.
-  //
-  // This is also the rule avatar set v2's reference sheet broke, by putting the
-  // rarity tier in the chip background: its "rare" was a pale blue at 215deg
-  // and its "legendary" a gold at 46deg, against the yellow seat's 46deg.
   it("stays paler and flatter than every seat color", () => {
     const seats = Object.entries(teamColor).map(([n, hex]) => [n, hslOf(hex)] as const);
     for (const [name, tone] of tones()) {
@@ -119,8 +185,7 @@ describe("avatar chip background", () => {
     for (const [name, tone] of tones()) {
       const c = hslOf(tone);
       if (c.s < 0.06) {
-        const [r, g, b] = parseColor(tone);
-        expect(r === g && g === b, `chip ${name} (${tone}) is nearly grey but not exactly`).toBe(true);
+        expect(c.s, `chip ${name} (${tone}) is nearly grey but not exactly`).toBe(0);
         continue;
       }
       expect(c.h, `chip ${name} (${tone}) is outside the violet band`).toBeGreaterThanOrEqual(VIOLET_BAND[0]);
@@ -142,169 +207,4 @@ describe("avatar chip background", () => {
       }
     }
   });
-
-  it("gives every character a known tone", () => {
-    // Tones repeat on purpose — the chip is a backdrop, and a character is told
-    // apart by its face, hair and bust (asserted below), never by its chip.
-    for (const spec of AVATARS) {
-      expect(Object.keys(CHIP_TONES), `${spec.id} has an unknown tone`).toContain(spec.tone);
-    }
-  });
-
-  // PlayerChip frames the avatar in the seat's colour and learned that a second
-  // coloured frame under that one reads as a double border, so the chip's own
-  // edge is a neutral hairline. The reference sheet drew a 10-unit tier ring
-  // here; this is the assertion that keeps it out.
-  it("draws no coloured ring inside the chip edge", () => {
-    // Only the chip's own edge — a stroke that traces a circle on the chip's
-    // centre at most of its radius. Earrings, a helmet rim and Selene's moon
-    // are circular strokes too, and they are allowed to have a colour.
-    const isChipEdge = (op: any) => {
-      if (!op.stroke || op.polys.length !== 1) return false;
-      const xs = op.polys[0].pts.map((p: number[]) => p[0]);
-      const ys = op.polys[0].pts.map((p: number[]) => p[1]);
-      const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
-      const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
-      const r = (Math.max(...xs) - Math.min(...xs)) / 2;
-      return Math.abs(cx - 256) < 2 && Math.abs(cy - 256) < 2 && r > 200;
-    };
-    for (const spec of AVATARS) {
-      const edges = svgToOps(buildSVG(spec)).filter(isChipEdge);
-      expect(edges.length, `${spec.id} has no chip edge`).toBe(1);
-      const stroke = edges[0].stroke as string;
-      const neutral = !stroke.startsWith("#") || hslOf(stroke).s < 0.06;
-      expect(neutral, `${spec.id} draws a coloured ring (${stroke}) inside the chip edge`).toBe(true);
-    }
-  });
-});
-
-describe("avatar silhouette", () => {
-  // Every spec declares the colour of its outermost shape where that shape
-  // meets the chip. v1's test read `hair` instead, which was the wrong field
-  // for anyone in a hat: saga declared a dark blonde the chip never sees,
-  // because a steel helm sits on top of it, and passed while rendering as a
-  // pale shape on a pale chip. Measuring the edge is measuring what you see.
-  it("declares an edge colour for every character", () => {
-    for (const a of AVATARS) {
-      expect(a.edge, `${a.id} declares no edge colour`).toMatch(/^#[0-9A-Fa-f]{6}$/);
-    }
-  });
-
-  // The head is drawn without an outline, so a silhouette no darker than the
-  // chip renders as nothing at all. A character clears the chip either on its
-  // own colour or on the rim it carries.
-  it("keeps every silhouette readable against its chip", () => {
-    for (const a of AVATARS) {
-      const edge = a.rim ?? a.edge;
-      expect(contrastRatio(edge, CHIP_TONES[a.tone]), `${a.id} vanishes into the ${a.tone} chip`).toBeGreaterThan(2);
-    }
-  });
-
-  // A rim is an escape hatch, so guard it: it must be a real colour, it must be
-  // darker than the edge it is rescuing (an outline that lightens a pale shape
-  // is not an outline), and it must only exist where the edge actually fails.
-  // Otherwise "add a rim" becomes the way to dodge the rule above.
-  it("only rims a silhouette the chip cannot tell on its own", () => {
-    for (const a of AVATARS) {
-      if (a.rim === undefined) continue;
-      expect(a.rim, `${a.id}'s rim is not a hex color`).toMatch(/^#[0-9A-Fa-f]{6}$/);
-      expect(
-        contrastRatio(a.edge, CHIP_TONES[a.tone]),
-        `${a.id} carries a rim it does not need — its edge already clears the chip`,
-      ).toBeLessThan(2);
-      expect(hslOf(a.rim).l, `${a.id}'s rim is lighter than the edge it outlines`).toBeLessThan(hslOf(a.edge).l);
-    }
-  });
-});
-
-describe("avatar identity", () => {
-  it("gives every avatar a hex bust color", () => {
-    for (const a of AVATARS) {
-      expect(a.bust, `${a.id} has no bust color`).toMatch(/^#[0-9A-Fa-f]{6}$/);
-    }
-  });
-
-  // v1 keyed this on style/hair/shirt, which was the whole of a v1 character.
-  // v2 varies the head as well, so the signature has to include it — otherwise
-  // two characters could share a face shape, eye kit, brow and mouth and still
-  // count as distinct because their hair differed by one hex digit.
-  it("never repeats a visual signature", () => {
-    const seen = new Map<string, string>();
-    for (const a of AVATARS) {
-      const key = [
-        // A character preserved from v1 brings its own body, so the feature
-        // fields say nothing about it — its art is the signature.
-        a.legacy ?? "-",
-        a.face ?? "round", a.eyes ?? "round", a.brow ?? "soft", a.mouth ?? "smile",
-        a.hair ?? "-", a.hat ?? "-",
-        (a.hairColor ?? a.hatColor ?? "-").toLowerCase(), a.bust.toLowerCase(), a.skin.toLowerCase(),
-      ].join("|");
-      const clash = seen.get(key);
-      expect(clash, `${a.id} is indistinguishable from ${clash}`).toBeUndefined();
-      seen.set(key, a.id);
-    }
-  });
-
-  // A hat override escapes the bust rule below, so guard the escape hatch: it
-  // has to be a real color, it has to be on an avatar that actually wears a
-  // hat, and it must clear the chip. Onyx's red is the loudest of them,
-  // restored because players recognised him by it.
-  it("keeps any hat colour deliberate and legible", () => {
-    for (const a of AVATARS) {
-      if (a.hatColor === undefined) continue;
-      expect(a.hatColor, `${a.id}'s hat is not a hex color`).toMatch(/^#[0-9A-Fa-f]{6}$/);
-      expect(a.hat, `${a.id} names a hat colour but wears no hat`).toBeTruthy();
-      expect(contrastRatio(a.rim ?? a.hatColor, CHIP_TONES[a.tone]), `${a.id}'s hat vanishes into the chip`).toBeGreaterThan(2);
-    }
-  });
-
-  it("keeps every bust muted below the least saturated team color", () => {
-    const floor = Math.min(...Object.values(teamColor).map(saturationOf));
-    for (const a of AVATARS) {
-      expect(saturationOf(a.bust), `${a.id}'s bust competes with the seat color`).toBeLessThan(floor);
-    }
-  });
-});
-
-describe("avatar rendering", () => {
-  // The SVG parser is deliberately strict — it throws on an element, attribute
-  // or path command it does not implement, rather than drawing nothing. That is
-  // only a safety net if something exercises every character through it, since
-  // a face silently missing its crown is exactly the failure a generated-art
-  // pipeline cannot see.
-  it("draws every character without hitting an unsupported feature", () => {
-    for (const spec of AVATARS) {
-      expect(() => svgToOps(buildSVG(spec)), `${spec.id} uses an SVG feature the rasterizer lacks`).not.toThrow();
-    }
-  });
-
-  // The regression this pins. Mirrored ornament — a laurel wreath, a winged
-  // helm, a crown — used to come out lopsided, because the metal ramp behind it
-  // ran on a diagonal axis and both ends clamped. v2's metals are flat, but the
-  // asymmetry is worth pinning anyway: a crown that is one pixel wider on the
-  // right is the kind of thing nothing but a render can prove.
-  //
-  // Only the crown of the chip is compared, and only for characters whose
-  // crown is mirrored ornament and nothing else. Excluded on purpose: Selene,
-  // because a crescent moon beside a star is asymmetric by design, and
-  // everyone wearing `longStraight` hair (Astra, Mira, Ember, Rani, Frost),
-  // because that hair carries a one-sided specular highlight — a light source
-  // has a direction, and the same exemption the eye shine gets.
-  const SIZE = 96;
-  const CROWN_ROWS = Math.floor(SIZE * 0.28);
-
-  for (const spec of AVATARS.filter((a) => ["laurel", "pharo", "regis", "solis"].includes(a.id))) {
-    it(`draws ${spec.id}'s ornament the same on both sides`, () => {
-      const px = renderAvatar(spec, SIZE);
-      let worst = 0;
-      for (let y = 0; y < CROWN_ROWS; y++) {
-        for (let x = 0; x < SIZE / 2; x++) {
-          const a = (y * SIZE + x) * 4;
-          const b = (y * SIZE + (SIZE - 1 - x)) * 4;
-          for (let c = 0; c < 4; c++) worst = Math.max(worst, Math.abs(px[a + c]! - px[b + c]!));
-        }
-      }
-      expect(worst, `${spec.id} is lopsided across the centre line`).toBeLessThanOrEqual(2);
-    });
-  }
 });

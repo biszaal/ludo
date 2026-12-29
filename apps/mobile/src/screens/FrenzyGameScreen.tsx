@@ -34,6 +34,7 @@ export function FrenzyGameScreen() {
   const displayName = useProfile((s) => s.displayName);
   const avatarId = useProfile((s) => s.avatarId);
   const diceSkinId = useProfile((s) => s.diceSkinId);
+  const markFirstRollDone = useProfile((s) => s.markFirstRollDone);
 
   const [myBubble, setMyBubble] = useState<{ value: string; kind: "reaction"; seq: number } | null>(null);
 
@@ -94,7 +95,11 @@ export function FrenzyGameScreen() {
       message={t("mode.frenzyHint")}
       hint={hint}
       canAct={racing && holding && myMoves.length > 0}
-      onRoll={roll}
+      // As in GameScreen: a roll here retires the online first-roll cue too.
+      onRoll={() => {
+        markFirstRollDone();
+        roll();
+      }}
       onSelectToken={selectToken}
       onLeave={leaveGame}
       onRematch={lastConfig ? () => newFrenzyGame(lastConfig) : undefined}

@@ -158,10 +158,10 @@ function modeGlyph(m: MatchMode, theme: BoardTheme): ReactNode {
   return (
     <Canvas style={{ width: 26, height: 22 }}>
       <Group transform={[{ translateX: 17 }, { translateY: 13 }]}>
-        <PawnShape r={6} color={theme.team.blue} stroke={theme.pawnStroke} />
+        <PawnShape r={6} color={theme.team.blue} />
       </Group>
       <Group transform={[{ translateX: 8 }, { translateY: 15 }]}>
-        <PawnShape r={7} color={theme.team.red} stroke={theme.pawnStroke} />
+        <PawnShape r={7} color={theme.team.red} />
       </Group>
     </Canvas>
   );

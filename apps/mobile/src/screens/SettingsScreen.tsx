@@ -16,6 +16,7 @@ import { ContentColumn } from "../components/ContentColumn";
 import { SectionLabel } from "../components/SectionLabel";
 import { SettingRow } from "../components/SettingRow";
 import { VolumeSlider } from "../components/VolumeSlider";
+import { DiceStylePicker } from "../components/DiceStylePicker";
 import { FeedbackSheet } from "../components/FeedbackSheet";
 import { registerForPush, unregisterPush } from "../lib/push";
 import { playSound } from "../lib/sound";
@@ -148,6 +149,10 @@ export function SettingsScreen() {
               onChange={(v) => settings.setMotionPref(v ? "full" : "reduced")}
             />
           </Row>
+        </Tray>
+
+        <Tray title={t("shop.dice")}>
+          <DiceStylePicker />
         </Tray>
 
         <Tray title={t("settings.notifications")}>

@@ -59,6 +59,8 @@ export function OnlineGameScreen() {
   const myName = useProfile((s) => s.displayName);
   const myAvatar = useProfile((s) => s.avatarId);
   const myDiceSkin = useProfile((s) => s.diceSkinId);
+  const firstRollDone = useProfile((s) => s.firstRollDone);
+  const markFirstRollDone = useProfile((s) => s.markFirstRollDone);
 
   // Once the board is really in front of the player (active, dealing cover
   // lifted), say so once: lib/boardShown.ts and migration 0099.
@@ -142,7 +144,12 @@ export function OnlineGameScreen() {
               name: shortName(profileOf(active.id)?.display_name ?? colorLabel(active.color)),
             })
       }
-      onRoll={() => void roll()}
+      onRoll={() => {
+        // GameView only calls this for a die that is the player's to roll.
+        markFirstRollDone();
+        void roll();
+      }}
+      firstRollDone={firstRollDone}
       onSelectToken={(id) => void selectToken(id)}
       onLeave={leave}
       confirmLeave

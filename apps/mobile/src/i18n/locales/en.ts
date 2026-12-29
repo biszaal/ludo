@@ -94,7 +94,7 @@ export const en = {
   "event.streakFinish": "Claim today's chest to finish your Christmas weekend streak: {coins} bonus coins.",
   "event.streakTomorrow": "Come back tomorrow and claim your chest again for {coins} bonus coins.",
   "event.streakDone": "Weekend streak done: {coins} bonus coins are yours. Merry Christmas!",
-  "event.friendsPlay": "Christmas weekend: finish a game with a friend today for {coins} coins.",
+  "event.friendsPlay": "New Year weekend: finish a game with a friend today for {coins} coins.",
   "event.friendsTomorrow": "Friend bonus collected. Play a friend again tomorrow for {coins} more coins.",
   "home.dailyBonusReady": "Daily bonus ready",
   "home.claimNow": "Claim now",
@@ -675,4 +675,5 @@ export const en = {
   "firstGame.finishHint": "Finish this game for a welcome gift",
   "firstGame.coinsA11y": "coins",
   "firstGame.gemsA11y": "gems",
+  "gift.collect": "Collect",
 } as const;

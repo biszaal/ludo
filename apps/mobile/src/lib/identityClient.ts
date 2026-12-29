@@ -14,7 +14,8 @@
 
 import * as SecureStore from "expo-secure-store";
 import { getSupabase } from "./supabase";
-import { createIdentity, type Identity, type IdentitySession } from "./identity";
+import { createIdentity, type Identity } from "./identity";
+import { createAuthDeps, toIdentitySession } from "./identityAuth";
 import { setCrashUser } from "./crashReporting";
 import { OnlineAccount } from "./onlineAccount";
 import { t } from "../i18n";
@@ -38,30 +39,12 @@ export function getIdentity(): Identity {
   const supabase = getSupabase();
 
   identity = createIdentity({
-    getSession: async () => {
-      const { data } = await supabase.auth.getSession();
-      return toIdentitySession(data.session);
-    },
-
-    refreshSession: async (refreshToken) => {
-      const { data, error } = await supabase.auth.refreshSession({ refresh_token: refreshToken });
-      if (error) return null;
-      return toIdentitySession(data.session);
-    },
-
-    signInAnonymously: async () => {
-      const { data, error } = await supabase.auth.signInAnonymously();
-      const session = toIdentitySession(data.session);
-      if (error || !session) {
-        // This message reaches the player (the online screens show e.message),
-        // so it says what they can do about it. Nearly every failure here is a
-        // dead or flaky connection. The old text was a setup hint for us
-        // ("enable anonymous sign-ins"), which only ever confused players; the
-        // server's own reason rides along as `cause` for the crash report.
-        throw Object.assign(new Error(t("common.signInFailed")), { cause: error ?? "no session" });
-      }
-      return session;
-    },
+    // The message reaches the player (the online screens show e.message), so it
+    // says what they can do about it. Nearly every failure here is a dead or
+    // flaky connection. The old text was a setup hint for us ("enable anonymous
+    // sign-ins"), which only ever confused players; the server's own reason
+    // rides along as `cause` for the crash report.
+    ...createAuthDeps(supabase.auth, (cause) => Object.assign(new Error(t("common.signInFailed")), { cause })),
 
     readStash: () => SecureStore.getItemAsync(STASH_KEY, STASH_OPTIONS),
     writeStash: (token) => SecureStore.setItemAsync(STASH_KEY, token, STASH_OPTIONS),
@@ -96,9 +79,4 @@ export function getIdentity(): Identity {
  *  only, where landing on a genuinely new guest is the point. */
 export async function forgetIdentity(): Promise<void> {
   await getIdentity().forgetIdentity();
-}
-
-function toIdentitySession(session: { user: { id: string }; refresh_token: string } | null): IdentitySession | null {
-  if (!session?.refresh_token) return null;
-  return { userId: session.user.id, refreshToken: session.refresh_token };
 }

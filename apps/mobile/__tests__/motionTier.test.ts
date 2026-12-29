@@ -13,6 +13,7 @@ import {
   HIGH_REFRESH_MEMORY_BYTES,
   LOW_DEVICE_YEAR,
   LOW_MEMORY_BYTES,
+  effectsTier,
   motionTier,
   type MotionSignals,
 } from "../src/lib/motionTier";
@@ -189,5 +190,42 @@ describe("motionTier on a high-refresh display", () => {
 
   it("still lets an explicit override beat the refresh rule", () => {
     expect(motionTier({ ...HIGH_REFRESH, totalMemoryBytes: 4 * 1024 ** 3, override: "full" })).toBe("full");
+  });
+});
+
+describe("effectsTier: how much a board moment may move", () => {
+  // The reduced budget covers two different people: someone whose phone is weak,
+  // and someone who asked for less motion. The first should still see a capture
+  // happen; the second asked for stillness and gets it.
+  it("gives a capable phone the full effects", () => {
+    expect(effectsTier(CAPABLE)).toBe("full");
+  });
+
+  it("gives a weak phone the light ones, never nothing", () => {
+    expect(effectsTier({ ...CAPABLE, totalMemoryBytes: LOW_MEMORY_BYTES - 1 })).toBe("light");
+    expect(effectsTier({ ...CAPABLE, deviceYear: LOW_DEVICE_YEAR - 1 })).toBe("light");
+    expect(
+      effectsTier({ ...CAPABLE, refreshHz: HIGH_REFRESH_HZ, totalMemoryBytes: HIGH_REFRESH_MEMORY_BYTES - 1 }),
+    ).toBe("light");
+  });
+
+  it("keeps the board still for someone who asked for less motion", () => {
+    expect(effectsTier({ ...CAPABLE, osReduceMotion: true })).toBe("still");
+    expect(effectsTier({ ...CAPABLE, override: "reduced" })).toBe("still");
+    expect(effectsTier({ ...CAPABLE, osReduceMotion: true, totalMemoryBytes: LOW_MEMORY_BYTES - 1 })).toBe("still");
+  });
+
+  it("lets the player's own choice overrule the phone", () => {
+    expect(effectsTier({ ...CAPABLE, override: "full", osReduceMotion: true })).toBe("full");
+    expect(effectsTier({ ...CAPABLE, override: "full", totalMemoryBytes: 1 })).toBe("full");
+  });
+
+  it("is full exactly when the motion budget is", () => {
+    for (const osReduceMotion of [true, false])
+      for (const override of ["auto", "full", "reduced"] as const)
+        for (const totalMemoryBytes of [null, 1, 8 * 1024 ** 3]) {
+          const s = { ...CAPABLE, osReduceMotion, override, totalMemoryBytes };
+          expect(effectsTier(s) === "full").toBe(motionTier(s) === "full");
+        }
   });
 });

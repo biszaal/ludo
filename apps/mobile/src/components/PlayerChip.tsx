@@ -9,11 +9,12 @@
  * Avatar falls back to a team-color disc.
  */
 
-import { memo, useEffect, useMemo } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { PixelRatio, Pressable, Text, View } from "react-native";
 import Animated, {
   cancelAnimation,
   Easing,
+  ReduceMotion,
   useAnimatedReaction,
   useAnimatedStyle,
   useDerivedValue,
@@ -23,7 +24,7 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from "react-native-reanimated";
-import { useFullMotion } from "../lib/useMotion";
+import { useEffectsTier, useFullMotion } from "../lib/useMotion";
 import { LOW_CLOCK, clockSteps, steppedProgress } from "../lib/clockSteps";
 import { Canvas, Path, Skia } from "@shopify/react-native-skia";
 import { TOKENS_PER_PLAYER, type PlayerState } from "@ludo/engine";
@@ -51,7 +52,7 @@ const RING_LENGTH = 4 * (RING_BOX - RING_INSET * 2 - RING_RADIUS * 2) + 2 * Math
  * The avatar used to be drawn with Skia, and the `popScale` animation below
  * dropped that canvas's native picture on every turn hand-off — only an
  * incidental re-render re-pushed it, so freezing this component blanked the
- * avatars one per turn. The art is a PNG now (see AvatarGlyph), and an Image
+ * avatars one per turn. The art is a picture now (see AvatarGlyph), and an Image
  * has no such coupling, so the block is gone.
  *
  * Worth taking: in an online game the store is written far more often than the
@@ -68,6 +69,9 @@ interface PlayerChipProps {
   seatColor: PlayerState["color"];
   /** Tokens this seat has brought home (of `goal`). */
   finished: number;
+  /** How long until the pawn behind a new `finished` lands, so the count changes
+   *  as it gets home rather than while it is still walking there. */
+  finishedInMs?: number;
   /** Tokens a seat needs home to place: all four, or one in Blitz. */
   goal?: number;
   active: boolean;
@@ -99,6 +103,7 @@ function flagPrefix(country: string | null): string {
 export const PlayerChip = memo(function PlayerChip({
   seatColor,
   finished,
+  finishedInMs = 0,
   goal = TOKENS_PER_PLAYER,
   active,
   label,
@@ -190,19 +195,58 @@ export const PlayerChip = memo(function PlayerChip({
             ? `${shownName} · Away`
             : shownName}
       </Text>
-      <Text
-        style={{
-          alignSelf: align === "right" ? "flex-end" : "flex-start",
-          fontFamily: font.mono,
-          fontSize: 11,
-          color: palette.mutedSteel,
-        }}
-      >
-        {finished}/{goal} home
-      </Text>
+      <HomeCount finished={finished} inMs={finishedInMs} goal={goal} align={align} />
     </Pressable>
   );
 });
+
+/** "2/4 home", which waits for the pawn to land and then pops once. */
+function HomeCount({ finished, inMs, goal, align }: { finished: number; inMs: number; goal: number; align: "left" | "right" }) {
+  const still = useEffectsTier() === "still";
+  const [shown, setShown] = useState(finished);
+  const pop = useSharedValue(0);
+  // Read when the count changes: the next state arrives before a long walk ends
+  // and says there is nothing to wait for.
+  const wait = useRef(inMs);
+  wait.current = inMs;
+  const calm = useRef(still);
+  calm.current = still;
+
+  useEffect(() => {
+    if (finished <= shown) {
+      setShown(finished);
+      return;
+    }
+    const timer = setTimeout(() => {
+      setShown(finished);
+      if (calm.current) return;
+      pop.value = withSequence(
+        withTiming(1, { duration: 130, easing: Easing.out(Easing.quad), reduceMotion: ReduceMotion.Never }),
+        withTiming(0, { duration: 260, easing: Easing.inOut(Easing.quad), reduceMotion: ReduceMotion.Never }),
+      );
+    }, wait.current);
+    return () => clearTimeout(timer);
+    // Only a new count starts this. `shown` is what it is compared with.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finished, pop]);
+
+  const popStyle = useAnimatedStyle(() => ({ transform: [{ scale: 1 + 0.35 * pop.value }] }));
+  return (
+    <Animated.View
+      style={[
+        {
+          alignSelf: align === "right" ? "flex-end" : "flex-start",
+          transformOrigin: align === "right" ? "right center" : "left center",
+        },
+        popStyle,
+      ]}
+    >
+      <Text style={{ fontFamily: font.mono, fontSize: 11, color: palette.mutedSteel }}>
+        {shown}/{goal} home
+      </Text>
+    </Animated.View>
+  );
+}
 
 /** "BOT" pill on the avatar while autopilot plays this seat (local-only). */
 function BotBadge() {

@@ -83,7 +83,7 @@ export const ur: Strings = {
   "event.streakFinish": "کرسمس ویک اینڈ اسٹریک مکمل کرنے کے لیے آج کا صندوق لیں: {coins} بونس سکے۔",
   "event.streakTomorrow": "کل پھر آئیں اور اپنا صندوق لیں، {coins} بونس سکوں کے لیے۔",
   "event.streakDone": "ویک اینڈ اسٹریک مکمل: {coins} بونس سکے آپ کے ہوئے۔ میری کرسمس!",
-  "event.friendsPlay": "کرسمس ویک اینڈ: آج کسی دوست کے ساتھ ایک گیم مکمل کریں اور {coins} سکے پائیں۔",
+  "event.friendsPlay": "نیو ایئر ویک اینڈ: آج کسی دوست کے ساتھ ایک گیم مکمل کریں اور {coins} سکے پائیں۔",
   "event.friendsTomorrow": "دوست بونس مل گیا۔ کل پھر کسی دوست کے ساتھ کھیلیں اور مزید {coins} سکے پائیں۔",
   "home.dailyBonusReady": "روزانہ بونس تیار",
   "home.claimNow": "ابھی لیں",
@@ -644,4 +644,5 @@ export const ur: Strings = {
   "firstGame.finishHint": "یہ گیم مکمل کریں اور اپنا خوش آمدید تحفہ پائیں",
   "firstGame.coinsA11y": "سکے",
   "firstGame.gemsA11y": "جیمز",
+  "gift.collect": "لیں",
 };

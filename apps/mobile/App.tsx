@@ -46,6 +46,7 @@ import { initFriends, initPresence } from "./src/store/friendsStore";
 import { useConfig } from "./src/store/configStore";
 import { useAds } from "./src/store/adsStore";
 import { useWallet } from "./src/store/walletStore";
+import { useGifts } from "./src/store/giftStore";
 import { resumeAds, watchAdsStart } from "./src/lib/ads/startWhenClear";
 import { watchAfterGameAd } from "./src/lib/ads/afterGameAd";
 import { initProfileSync } from "./src/net/profileSync";
@@ -203,6 +204,8 @@ export default function App() {
         // finishing pays out when the LAST player comes home, long after you
         // stopped watching. Re-read the balance so those coins actually show up.
         void useWallet.getState().refresh();
+        // And a gift sent meanwhile has a note to show, next time they are on Home.
+        void useGifts.getState().load();
         // Ads start once consent is known. If that check failed at launch, this
         // is the moment to ask again; it is a no-op once ads are running.
         resumeAds();

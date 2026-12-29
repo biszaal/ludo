@@ -49,15 +49,15 @@ export function HeroDiorama({ theme, diceSkin, width, height, scale = 1 }: HeroD
 
       {/* Opponents' pawns peeking from behind the far corner… */}
       <Group transform={[{ translateX: cx + board * 0.42 }, { translateY: cy - board * 0.34 }]}>
-        <PawnShape r={pawnR * 0.55} color={theme.team.green} stroke={theme.pawnStroke} />
+        <PawnShape r={pawnR * 0.55} color={theme.team.green} />
       </Group>
       <Group transform={[{ translateX: cx + board * 0.52 }, { translateY: cy - board * 0.18 }]}>
-        <PawnShape r={pawnR * 0.68} color={theme.team.blue} stroke={theme.pawnStroke} />
+        <PawnShape r={pawnR * 0.68} color={theme.team.blue} />
       </Group>
 
       {/* …your pawn up front, biggest piece on the table… */}
       <Group transform={[{ translateX: cx - board * 0.52 }, { translateY: cy + board * 0.36 }]}>
-        <PawnShape r={pawnR} color={theme.team.red} stroke={theme.pawnStroke} />
+        <PawnShape r={pawnR} color={theme.team.red} />
       </Group>
 
       {/* …and your die, freshly landed on 6. */}

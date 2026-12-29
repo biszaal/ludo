@@ -13,6 +13,7 @@
  */
 
 import type { Color, GameState, TokenPosition } from "@ludo/engine";
+import { LANDING_OPENS_AT } from "../render/dieRoll";
 import { positionKey, touchdownMs, walkDurationMs } from "../render/waypoints";
 import { measuredSoundLead } from "./soundSync";
 import { BUST_HOLD_MS, isBustHandoff } from "./projection";
@@ -82,8 +83,9 @@ export function cueDurations(cells: number, firstLandingMs: number, everyMs: num
  * REVOLUTIONS, and every axis is an integer multiple of it (X turns twice per
  * revolution, Y once). That one decision is what makes the whole thing work:
  * because the multipliers are integers, EVERY whole value of phi is the identity
- * rotation — the rolled face square to the camera. So the roll can stop at any
- * integer and be legible, and it never has to stop anywhere else.
+ * rotation — the die in its resting pose, the rolled face up (render/dieRoll).
+ * So the roll can stop at any integer and be legible, and it never has to stop
+ * anywhere else.
  *
  * WHY IT REPLACED THE LAPS. The previous design ran fixed 700ms laps and simply
  * went round again when the answer had not arrived. It never stopped on a
@@ -114,12 +116,14 @@ export const DICE_LANDING_MS = 560;
 /**
  * How fast the die spins while it is waiting, in revolutions per millisecond.
  *
- * Not a free choice. A cubic ease-out leaves its start three times faster than
- * its average, so this is the speed the landing arc BEGINS at — which is what
- * lets the wait hand over to the landing with no step in speed at all. Change
- * the landing curve and this has to change with it.
+ * Not a free choice. It is the speed the landing BEGINS at (render/dieRoll's
+ * landingTurn), which is what lets the wait hand over to the landing with no
+ * step in speed at all.
  */
-export const DICE_SPIN_REV_PER_MS = (3 * DICE_LANDING_REVS) / DICE_LANDING_MS;
+export const DICE_SPIN_REV_PER_MS = (LANDING_OPENS_AT * DICE_LANDING_REVS) / DICE_LANDING_MS;
+/** The same for the 2D die (components/FlatDie), whose landing is a cubic
+ *  ease-out: that leaves its start three times faster than its average. */
+export const FLAT_SPIN_REV_PER_MS = (3 * DICE_LANDING_REVS) / DICE_LANDING_MS;
 
 /**
  * Where a roll should come to rest, given the phase it had reached when the
@@ -137,13 +141,13 @@ export function diceLandingTarget(phi: number): number {
  * How long that landing takes, so it opens at exactly the speed the die was
  * already spinning.
  *
- * A cubic ease-out over distance d and duration D starts at 3d/D. Setting that
- * equal to the spin rate gives D = 3d/rate, which is all this is. The die
+ * The landing opens at LANDING_OPENS_AT distances per duration. Setting that
+ * equal to the spin rate gives the duration, which is all this is. The die
  * therefore never changes speed when the answer lands — it simply begins to
  * slow, which is the whole difference between one roll and two.
  */
 export function diceLandingMs(phi: number): number {
-  return (3 * (diceLandingTarget(phi) - phi)) / DICE_SPIN_REV_PER_MS;
+  return (LANDING_OPENS_AT * (diceLandingTarget(phi) - phi)) / DICE_SPIN_REV_PER_MS;
 }
 
 /**

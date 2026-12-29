@@ -9,7 +9,7 @@
 
 import { deviceYearClass, totalMemory } from "expo-device";
 import { useReducedMotion } from "react-native-reanimated";
-import { motionTier, type MotionTier } from "./motionTier";
+import { effectsTier, motionTier, type EffectsTier, type MotionSignals, type MotionTier } from "./motionTier";
 import { useRefreshHz } from "./useRefreshRate";
 import { useSettings } from "../store/settingsStore";
 
@@ -30,16 +30,19 @@ import { useSettings } from "../store/settingsStore";
  * that could not afford to keep running them.
  */
 export function useMotion(): MotionTier {
+  return motionTier(useSignals());
+}
+
+/** The tier for one-shot board effects: see EffectsTier. */
+export function useEffectsTier(): EffectsTier {
+  return effectsTier(useSignals());
+}
+
+function useSignals(): MotionSignals {
   const osReduceMotion = useReducedMotion();
   const override = useSettings((s) => s.motionPref);
   const refreshHz = useRefreshHz();
-  return motionTier({
-    totalMemoryBytes: totalMemory,
-    deviceYear: deviceYearClass,
-    osReduceMotion,
-    refreshHz,
-    override,
-  });
+  return { totalMemoryBytes: totalMemory, deviceYear: deviceYearClass, osReduceMotion, refreshHz, override };
 }
 
 /** True when this device should spend the full animation budget. */

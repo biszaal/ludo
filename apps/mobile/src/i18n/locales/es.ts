@@ -81,7 +81,7 @@ export const es: Strings = {
   "event.streakFinish": "Abre el cofre de hoy para completar tu racha del fin de semana de Navidad: {coins} monedas extra.",
   "event.streakTomorrow": "Vuelve mañana y abre tu cofre otra vez para ganar {coins} monedas extra.",
   "event.streakDone": "Racha del fin de semana completada: {coins} monedas extra son tuyas. ¡Feliz Navidad!",
-  "event.friendsPlay": "Fin de semana de Navidad: termina una partida con un amigo hoy y gana {coins} monedas.",
+  "event.friendsPlay": "Fin de semana de Año Nuevo: termina una partida con un amigo hoy y gana {coins} monedas.",
   "event.friendsTomorrow": "Bono de amigo conseguido. Juega con un amigo mañana y gana {coins} monedas más.",
   "home.dailyBonusReady": "Bono diario listo",
   "home.claimNow": "Reclamar",
@@ -643,4 +643,5 @@ export const es: Strings = {
   "firstGame.finishHint": "Termina esta partida y recibe tu regalo de bienvenida",
   "firstGame.coinsA11y": "monedas",
   "firstGame.gemsA11y": "gemas",
+  "gift.collect": "Recoger",
 };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BURST_COUNT, SPARKS_PER_BURST, burstProgress, planFireworks } from "../src/lib/fireworks";
+import { BURST_COUNT, LIGHT_SHOW, SPARKS_PER_BURST, burstProgress, planFireworks } from "../src/lib/fireworks";
 
 describe("fireworks plan", () => {
   const plan = planFireworks(390, 844, 4, () => 0.5);
@@ -28,6 +28,15 @@ describe("fireworks plan", () => {
     // Reanimated throws on the UI thread and the app aborts on the win screen,
     // which no logic test catches, so check the directive itself.
     expect(burstProgress.toString()).toContain("worklet");
+  });
+  it("has a small show for weak phones: fewer bursts, fewer sparks, same places", () => {
+    const small = planFireworks(390, 844, 4, () => 0.5, LIGHT_SHOW);
+    expect(small).toHaveLength(LIGHT_SHOW.bursts);
+    for (const b of small) expect(b.sparks).toHaveLength(LIGHT_SHOW.sparks);
+    const drawn = LIGHT_SHOW.bursts * LIGHT_SHOW.sparks;
+    expect(drawn).toBeGreaterThan(0);
+    expect(drawn).toBeLessThanOrEqual((BURST_COUNT * SPARKS_PER_BURST) / 4);
+    expect(small[0]).toMatchObject({ x: plan[0]!.x, y: plan[0]!.y, start: plan[0]!.start });
   });
   it("progress clamps", () => {
     const b = { start: 0.2, end: 0.6 };

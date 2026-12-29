@@ -24,15 +24,18 @@ export function GemsPill({
   compact = false,
   onPress,
   placeholder = false,
+  nudge,
 }: {
   compact?: boolean;
   onPress?: () => void;
   /** Hold the pill's footprint until the first balance lands (see CoinsPill). */
   placeholder?: boolean;
+  /** Goes up to pulse the pill without a gain (see useWalletPulse). */
+  nudge?: number;
 }) {
   const gems = useWallet((s) => s.gems);
   const setTab = useCosmeticsUI((s) => s.setTab);
-  const pulse = useWalletPulse(gems);
+  const pulse = useWalletPulse(gems, nudge);
   if (gems === null) return placeholder ? <PillPlaceholder compact={compact} width={compact ? 56 : 88} /> : null;
 
   const press =

@@ -1607,3 +1607,26 @@ export async function recordProductEvent(name: import("../lib/analytics").Produc
   const { error } = await getSupabase().rpc("record_product_event", { p_name: name, p_key: key });
   if (error) throw error;
 }
+
+/** Gifts this player has not read yet, oldest first (0104). Reads the table
+ *  directly: row-level security limits it to the player's own. Null when this
+ *  phone has no account yet: there is nobody to ask for, and asking must not
+ *  create one. */
+export async function getGiftNotes(): Promise<import("../lib/gifts").GiftNote[] | null> {
+  const { data: auth } = await getSupabase().auth.getSession();
+  if (!auth.session) return null;
+  const { data, error } = await getSupabase()
+    .from("gift_notes")
+    .select("id, title, message, signature, coins, gems")
+    .eq("user_id", auth.session.user.id)
+    .is("seen_at", null)
+    .order("created_at", { ascending: true })
+    .limit(5);
+  if (error) throw error;
+  return data ?? [];
+}
+
+export async function markGiftSeen(id: string): Promise<void> {
+  const { error } = await getSupabase().rpc("gift_note_seen", { p_id: id });
+  if (error) throw error;
+}

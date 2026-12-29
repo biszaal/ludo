@@ -84,7 +84,7 @@ export const hi: Strings = {
   "event.streakFinish": "क्रिसमस वीकेंड स्ट्रीक पूरी करने के लिए आज का संदूक लें: {coins} बोनस सिक्के।",
   "event.streakTomorrow": "कल फिर आइए और अपना संदूक लें, {coins} बोनस सिक्कों के लिए।",
   "event.streakDone": "वीकेंड स्ट्रीक पूरी: {coins} बोनस सिक्के आपके हुए। मेरी क्रिसमस!",
-  "event.friendsPlay": "क्रिसमस वीकेंड: आज किसी दोस्त के साथ एक गेम पूरा करें और {coins} सिक्के पाएँ।",
+  "event.friendsPlay": "न्यू ईयर वीकेंड: आज किसी दोस्त के साथ एक गेम पूरा करें और {coins} सिक्के पाएँ।",
   "event.friendsTomorrow": "दोस्त बोनस मिल गया। कल फिर किसी दोस्त के साथ खेलें और {coins} सिक्के और पाएँ।",
   "home.dailyBonusReady": "रोज़ का बोनस तैयार",
   "home.claimNow": "अभी लें",
@@ -645,4 +645,5 @@ export const hi: Strings = {
   "firstGame.finishHint": "यह गेम पूरा करें और अपना वेलकम गिफ़्ट पाएँ",
   "firstGame.coinsA11y": "सिक्के",
   "firstGame.gemsA11y": "जेम्स",
+  "gift.collect": "लें",
 };

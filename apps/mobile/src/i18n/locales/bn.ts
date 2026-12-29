@@ -79,7 +79,7 @@ export const bn: Strings = {
   "event.streakFinish": "ক্রিসমাস উইকেন্ডের স্ট্রিক শেষ করতে আজকের সিন্দুক নিন: {coins}টি বোনাস কয়েন।",
   "event.streakTomorrow": "কাল আবার এসে সিন্দুক নিন, {coins}টি বোনাস কয়েনের জন্য।",
   "event.streakDone": "উইকেন্ড স্ট্রিক শেষ: {coins}টি বোনাস কয়েন আপনার। মেরি ক্রিসমাস!",
-  "event.friendsPlay": "ক্রিসমাস উইকেন্ড: আজ কোনো বন্ধুর সাথে একটি গেম শেষ করুন, {coins}টি কয়েন পান।",
+  "event.friendsPlay": "নিউ ইয়ার উইকেন্ড: আজ কোনো বন্ধুর সাথে একটি গেম শেষ করুন, {coins}টি কয়েন পান।",
   "event.friendsTomorrow": "বন্ধু বোনাস পেয়েছেন। কাল আবার বন্ধুর সাথে খেলুন, আরও {coins}টি কয়েন পান।",
   "home.dailyBonusReady": "দৈনিক বোনাস তৈরি",
   "home.claimNow": "এখনই নিন",
@@ -640,4 +640,5 @@ export const bn: Strings = {
   "firstGame.finishHint": "এই গেমটি শেষ করুন আর পেয়ে যান স্বাগত উপহার",
   "firstGame.coinsA11y": "কয়েন",
   "firstGame.gemsA11y": "জেম",
+  "gift.collect": "নিন",
 };

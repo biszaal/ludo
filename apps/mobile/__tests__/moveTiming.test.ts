@@ -11,6 +11,7 @@ import {
   DICE_MAX_ROLL_MS,
   DICE_ROLL_MS,
   DICE_SPIN_REV_PER_MS,
+  FLAT_SPIN_REV_PER_MS,
   DICE_TURNS_X,
   DICE_TURNS_Y,
   diceLandingMs,
@@ -25,6 +26,7 @@ import {
   stateAnimationMs,
   type RollLatch,
 } from "../src/lib/moveTiming";
+import { LANDING_OPENS_AT } from "../src/render/dieRoll";
 import { RETURN_TOTAL_MS } from "../src/render/waypoints";
 
 describe("moveDurationMs", () => {
@@ -182,14 +184,25 @@ describe("the continuous roll", () => {
   });
 
   it("begins the landing at exactly the speed it was already spinning", () => {
-    // THE WHOLE FIX. A cubic ease-out over distance d in duration D opens at
-    // 3d/D; if that is not the spin rate the die visibly changes speed when the
-    // answer lands, and a speed change mid-roll is what reads as a second roll.
-    // This is the seam that 09b0606 could not close with two rotation sources.
+    // THE WHOLE FIX. If the landing does not open at the spin rate the die
+    // visibly changes speed when the answer lands, and a speed change mid-roll
+    // is what reads as a second roll. This is the seam that 09b0606 could not
+    // close with two rotation sources. dieRoll.test measures the curve itself.
     for (const phi of [0, 0.25, 0.5, 0.999, 4.2]) {
       const d = diceLandingTarget(phi) - phi;
-      const openingRate = (3 * d) / diceLandingMs(phi);
+      const openingRate = (LANDING_OPENS_AT * d) / diceLandingMs(phi);
       expect(openingRate).toBeCloseTo(DICE_SPIN_REV_PER_MS, 12);
+    }
+  });
+
+  it("does so for the 2D die too, which slows down on a cubic", () => {
+    // Its landing is Easing.out(cubic), and that leaves its start three times
+    // faster than its average.
+    const cubic = (p: number) => 1 - Math.pow(1 - p, 3);
+    for (const phi of [0, 0.25, 0.5, 0.999, 4.2]) {
+      const ms = diceLandingMs(phi);
+      const turned = (diceLandingTarget(phi) - phi) * cubic(0.001 / ms);
+      expect(turned / 0.001).toBeCloseTo(FLAT_SPIN_REV_PER_MS, 6);
     }
   });
 

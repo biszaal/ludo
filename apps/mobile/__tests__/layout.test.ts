@@ -6,8 +6,10 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  CHIP_COLUMN,
   contentMaxWidth,
   contentPadding,
+  frenzyDieSize,
   GAME_COLUMN_MAX,
   gameColumnWidth,
   gameShape,
@@ -23,6 +25,8 @@ import {
   TABLET_MIN_SHORT_SIDE,
   uiScale,
 } from "../src/lib/layout";
+import { DIE_SHAPE } from "../src/render/dieRoll";
+import { space } from "../src/theme";
 
 describe("layoutTier", () => {
   it("reads phones as phone in portrait and landscape", () => {
@@ -215,5 +219,28 @@ describe("homeMetrics", () => {
   it("falls back to natural size before the column has been measured", () => {
     expect(homeMetrics(0, 1).tile).toBe(HOME_NATURAL.tile);
     expect(homeMetrics(Number.NaN, 1).tile).toBe(HOME_NATURAL.tile);
+  });
+});
+
+describe("frenzyDieSize", () => {
+  /** Where the die beside a chip ends, from the edge of the row: the 3D die is
+   *  seen at an angle, so it is wider than its place in the row. */
+  const inner = (size: number, dieWidth: number) => CHIP_COLUMN + space.md + size / 2 + (size * dieWidth) / 2;
+
+  it("keeps the two dice of a row apart on every phone from 360 wide", () => {
+    for (const { width: dieWidth } of Object.values(DIE_SHAPE)) for (const width of [360, 375, 390, 412, 440]) {
+      const size = frenzyDieSize(width, 48, dieWidth);
+      expect(inner(size, dieWidth)).toBeLessThan((width - space.xl * 2) / 2);
+    }
+  });
+
+  it("is the ordinary die wherever that fits", () => {
+    expect(frenzyDieSize(375, 48, DIE_SHAPE["3d"].width)).toBe(48);
+    expect(frenzyDieSize(440, 48, DIE_SHAPE["3d"].width)).toBe(48);
+    expect(frenzyDieSize(620, 62, DIE_SHAPE["3d"].width)).toBe(62);
+  });
+
+  it("stays big enough to read and to tap on the narrowest", () => {
+    expect(frenzyDieSize(320, 48, DIE_SHAPE["3d"].width)).toBe(36);
   });
 });

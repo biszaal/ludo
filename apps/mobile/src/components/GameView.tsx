@@ -1,4 +1,5 @@
 import { trackProductEvent } from "../lib/analytics";
+import { rollCueFor } from "../lib/rollCue";
 /**
  * Presentational game view shared by local and online play. It renders the
  * board, players, dice and the context action from props alone — the local and
@@ -21,6 +22,10 @@ import { ChatBar } from "./ChatBar";
 import type { ChatTurn } from "./ChatHeader";
 import { ChatSheet } from "./ChatSheet";
 import { Dice } from "./Dice";
+import { RollCue } from "./RollCue";
+import { SixCue } from "./SixCue";
+import { homeArrival } from "../render/boardMoments";
+import { sixCue } from "../lib/sixCue";
 import { PauseMenu } from "./PauseMenu";
 import { PlayerChip } from "./PlayerChip";
 import { ReactionBar } from "./ReactionBar";
@@ -41,6 +46,7 @@ import { useHomeSheet } from "../store/homeSheetStore";
 import { ReviewOffer } from "../lib/reviewOffer";
 import {
   CHIP_COLUMN,
+  frenzyDieSize,
   GAME_RAIL_MIN,
   gameColumnWidth,
   gameShape,
@@ -52,6 +58,7 @@ import type { SeatDie } from "../store/frenzyStore";
 import { font, palette, radius, space, teamColor } from "../theme";
 import { resolveBoardTheme } from "../render/boardThemes";
 import { resolveDiceSkin } from "../render/diceSkins";
+import { DIE_SHAPE } from "../render/dieRoll";
 import { setBackInterceptor } from "../store/navStore";
 import { useSettings } from "../store/settingsStore";
 import { payoutSplit, potFor } from "../lib/economy";
@@ -159,6 +166,9 @@ interface GameViewProps {
    *  (Frenzy). Omitted, the view keeps its own. */
   paused?: boolean;
   onPausedChange?: (paused: boolean) => void;
+  /** False: the local player has never rolled, so their die gets the
+   *  first-roll cue while it waits for them (lib/rollCue.ts). Omitted: never. */
+  firstRollDone?: boolean;
 }
 
 export interface FrenzyView {
@@ -231,6 +241,7 @@ export function GameView({
   paused: pausedProp,
   onPausedChange,
   inviteFriendsAfter = false,
+  firstRollDone = true,
 }: GameViewProps) {
   const t = useT();
   useEffect(() => {
@@ -267,6 +278,10 @@ export function GameView({
     ? railedBoardSize(colWidth, railedFreeHeight)
     : stackedBoardSize(colWidth, height, tier);
   const diceSize = Math.round(48 * scale);
+  const dieShape = DIE_SHAPE[useSettings((s) => s.diceStyle)];
+  const frenzySize = railed ? diceSize : frenzyDieSize(colWidth, diceSize, dieShape.width);
+  // A 3D die stands out past its place above and below: what sits there needs this.
+  const dieRoom = Math.round(diceSize * dieShape.overhang);
 
   /**
    * The seat the die is still sitting at, if the roller's pawn is mid-hop.
@@ -316,7 +331,19 @@ export function GameView({
   // below is that.
   const dieIdle = !heldDie && !rollInFlight && state.phase === "awaiting-roll" && !bustHold;
   const finished = state.status === "finished";
+  // The first-roll cue: only the local player's own untouched die, this turn.
+  // dieIdle already rules out a held die, a roll in flight and a bust hold.
+  const rollCue = rollCueFor(firstRollDone, !frenzy && !finished && canAct && !paused && dieIdle);
+  // Whether this game may show the cue's larger roll line. Fixed when the board
+  // opens: the room it needs is then held for the whole game, so the board does
+  // not move on the first roll, and nobody else's layout changes.
+  const [rollLineRoom] = useState(!firstRollDone);
   const goal = tokensToWin(state);
+  // Asked by SixCue as a die starts to land, so it always reads this render.
+  const cueForSeat = (rollerId: string) => (value: number) =>
+    sixCue(value, state, { rollerId, meId: mySeat?.id, busted: bustHold });
+  // A pawn on its way home: its seat's counter waits for it to land.
+  const arriving = useMemo(() => homeArrival(state), [state]);
   const variant = variantOf(state);
   // Every seat's entry, bot seats included — matches what the server pays out.
   const pot = potFor(stake, state.players.length);
@@ -614,29 +641,39 @@ export function GameView({
     const recharging = !seat.ready && seat.held === null;
     const canRoll = mine && seat.ready && seat.held === null && !paused;
     return (
-      <View style={{ alignItems: "center", gap: space.xs }}>
+      <View style={{ alignItems: "center" }}>
         <View style={{ opacity: recharging ? 0.55 : 1 }}>
-          <Dice
-            value={seat.face}
-            spinSeq={seat.rollSeq}
-            size={diceSize}
-            idle={seat.ready && seat.held === null}
-            theme={theme}
-            skin={resolveDiceSkin(diceSkinFor?.(playerId) ?? null)}
-            onRollPress={canRoll ? rollStable : null}
-            pressLabel={t("game.rollTheDice")}
-            rollLedger={ledgerFor(playerId, seat.rollSeq)}
-            muted={!mine}
-          />
+          <SixCue size={frenzySize} cueFor={cueForSeat(playerId)}>
+            {(onLanding) => (
+              <Dice
+                value={seat.face}
+                spinSeq={seat.rollSeq}
+                size={frenzySize}
+                idle={seat.ready && seat.held === null}
+                theme={theme}
+                skin={resolveDiceSkin(diceSkinFor?.(playerId) ?? null)}
+                onRollPress={canRoll ? rollStable : null}
+                pressLabel={t("game.rollTheDice")}
+                rollLedger={ledgerFor(playerId, seat.rollSeq)}
+                muted={!mine}
+                onLanding={onLanding}
+              />
+            )}
+          </SixCue>
         </View>
         {mine ? (
-          <RechargeMeter
-            from={seat.rechargeFrom}
-            until={seat.readyAt}
-            visible={recharging}
-            width={diceSize}
-            color={teamColor[color]}
-          />
+          // Beside a chip the bar hangs under the die without taking room, or
+          // this die would sit higher than its neighbour. Stacked on a chip
+          // (landscape) it has to take the room.
+          <View style={railed ? { marginTop: dieRoom + space.xs } : { position: "absolute", top: frenzySize + dieRoom + space.xs }}>
+            <RechargeMeter
+              from={seat.rechargeFrom}
+              until={seat.readyAt}
+              visible={recharging}
+              width={frenzySize}
+              color={teamColor[color]}
+            />
+          </View>
         ) : null}
       </View>
     );
@@ -670,13 +707,14 @@ export function GameView({
         style={{
           flexDirection: stack ? (vAlign === "below" ? "column" : "column-reverse") : align === "left" ? "row" : "row-reverse",
           alignItems: stack ? (align === "left" ? "flex-start" : "flex-end") : "center",
-          gap: space.md,
+          gap: (stack && dieRoom) || space.md,
         }}
       >
         <View>
           <PlayerChip
             seatColor={p.color}
             finished={finishedByPlayer.get(p.id) ?? 0}
+            finishedInMs={arriving?.color === p.color ? arriving.ms : 0}
             goal={goal}
             active={isActive}
             label={nameFor?.(p.id) ?? undefined}
@@ -713,17 +751,24 @@ export function GameView({
           // longer the active one: the face must show its number rather than
           // the awaiting-roll swirl, and nothing about it may be tappable — the
           // roll it represents is already spent.
-          <Dice
-            value={dieValue}
-            spinSeq={rollSeq}
-            size={diceSize}
-            idle={dieIdle}
-            theme={theme}
-            skin={resolveDiceSkin(diceSkinFor?.(p.id) ?? null)}
-            onRollPress={heldDie ? null : canRoll ? rollStable : pilot ? autoPilot?.onTakeControl ?? null : null}
-            pressLabel={canRoll ? t("game.rollTheDice") : t("game.autopilotShort")}
-            rollLedger={rollLedger}
-          />
+          <SixCue size={diceSize} cueFor={cueForSeat(p.id)}>
+            {(onLanding) => (
+              <RollCue active={rollCue && isActive} size={diceSize}>
+                <Dice
+                  value={dieValue}
+                  spinSeq={rollSeq}
+                  size={diceSize}
+                  idle={dieIdle}
+                  theme={theme}
+                  skin={resolveDiceSkin(diceSkinFor?.(p.id) ?? null)}
+                  onRollPress={heldDie ? null : canRoll ? rollStable : pilot ? autoPilot?.onTakeControl ?? null : null}
+                  pressLabel={canRoll ? t("game.rollTheDice") : t("game.autopilotShort")}
+                  rollLedger={rollLedger}
+                  onLanding={onLanding}
+                />
+              </RollCue>
+            )}
+          </SixCue>
         ) : null}
       </View>
     );
@@ -801,19 +846,34 @@ export function GameView({
   const messageBlock = (
     <View style={{ gap: space.xs, marginBottom: space.sm, alignItems: "center" }}>
       <Text accessibilityLiveRegion="polite" style={{ fontFamily: font.medium, fontSize: Math.round(16 * scale), color: palette.porcelain, textAlign: "center" }}>{message}</Text>
-      <Text style={{ fontFamily: font.medium, fontSize: Math.round(13 * scale), color: palette.mutedSteel, textAlign: "center" }}>
-        {finished
-          ? " "
-          : hint !== undefined
-            ? hint
-            : !canAct
-            ? waitingLabel ?? t("common.waiting")
-            : state.phase === "awaiting-roll"
+      {/* The row holds the room for the cue's larger line, not a line height on
+          the text: with one set, Android dropped the last word of the Hindi,
+          Nepali and Bengali lines and iOS cut the tops off the letters. 28 fits
+          the tallest language, Urdu on Android. */}
+      <View style={{ minHeight: rollLineRoom ? Math.round(28 * scale) : undefined, justifyContent: "center" }}>
+        <Text
+          style={[
+            { textAlign: "center" },
+            rollCue
+              ? { fontFamily: font.semibold, fontSize: Math.round(16 * scale), color: palette.porcelain }
+              : { fontFamily: font.medium, fontSize: Math.round(13 * scale), color: palette.mutedSteel },
+          ]}
+        >
+          {finished
+            ? " "
+            : rollCue
               ? t("game.tapDieToRoll")
-              : validMoves.length === 0
-                ? t("game.noMovesPassing")
-                : t("game.tapGlowingToken")}
-      </Text>
+              : hint !== undefined
+              ? hint
+              : !canAct
+              ? waitingLabel ?? t("common.waiting")
+              : state.phase === "awaiting-roll"
+                ? t("game.tapDieToRoll")
+                : validMoves.length === 0
+                  ? t("game.noMovesPassing")
+                  : t("game.tapGlowingToken")}
+        </Text>
+      </View>
     </View>
   );
 
@@ -858,17 +918,27 @@ export function GameView({
   const dieSeat = state.players.find((p) => p.id === dieSeatId) ?? activeSeat;
   const railDie =
     dieSeat && !finished && !frenzy ? (
-      <Dice
-        value={dieValue}
-        spinSeq={rollSeq}
-        size={diceSize}
-        idle={dieIdle}
-        theme={theme}
-        skin={resolveDiceSkin(diceSkinFor?.(dieSeat.id) ?? null)}
-        onRollPress={heldDie ? null : canRollNow ? rollStable : activeIsPilot ? autoPilot?.onTakeControl ?? null : null}
-        pressLabel={canRollNow ? t("game.rollTheDice") : t("game.autopilotShort")}
-        rollLedger={rollLedger}
-      />
+      // On top of the rail's own gap, so the die clears the message and the buttons.
+      <View style={{ marginVertical: Math.max(0, dieRoom - space.sm) }}>
+        <SixCue size={diceSize} cueFor={cueForSeat(dieSeat.id)}>
+          {(onLanding) => (
+            <RollCue active={rollCue} size={diceSize}>
+              <Dice
+                value={dieValue}
+                spinSeq={rollSeq}
+                size={diceSize}
+                idle={dieIdle}
+                theme={theme}
+                skin={resolveDiceSkin(diceSkinFor?.(dieSeat.id) ?? null)}
+                onRollPress={heldDie ? null : canRollNow ? rollStable : activeIsPilot ? autoPilot?.onTakeControl ?? null : null}
+                pressLabel={canRollNow ? t("game.rollTheDice") : t("game.autopilotShort")}
+                rollLedger={rollLedger}
+                onLanding={onLanding}
+              />
+            </RollCue>
+          )}
+        </SixCue>
+      </View>
     ) : null;
 
   // What the chat header says about the turn. The die can still be sitting at

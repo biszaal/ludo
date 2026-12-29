@@ -17,16 +17,19 @@ export function CoinsPill({
   compact = false,
   onPress,
   placeholder = false,
+  nudge,
 }: {
   compact?: boolean;
   onPress?: () => void;
   /** Hold the pill's footprint (flat, no number) until the first balance lands,
    *  so a header that mounts before the wallet read does not jump. */
   placeholder?: boolean;
+  /** Goes up to pulse the pill without a gain (see useWalletPulse). */
+  nudge?: number;
 }) {
   const balance = useWallet((s) => s.balance);
   const bonusClaimable = useWallet((s) => s.bonusClaimable);
-  const pulse = useWalletPulse(balance);
+  const pulse = useWalletPulse(balance, nudge);
   if (balance === null) return placeholder ? <PillPlaceholder compact={compact} width={compact ? 64 : 88} /> : null;
 
   const body = (pressed: boolean) => (

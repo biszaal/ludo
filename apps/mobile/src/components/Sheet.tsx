@@ -83,10 +83,12 @@ export function Sheet({
     <Animated.View
       // A popup arrives where it already is, so it scales rather than travels.
       // Sliding a centred card up from the bottom edge reads as a bottom sheet
-      // that stopped halfway.
+      // that stopped halfway. It starts at 1%, not at nothing: at size zero iOS
+      // works out that the scroll view is under the status bar and leaves its
+      // scroll-edge blur over the whole card.
       entering={
         popup
-          ? ZoomIn.duration(180).easing(Easing.out(Easing.cubic))
+          ? ZoomIn.duration(180).easing(Easing.out(Easing.cubic)).withInitialValues({ transform: [{ scale: 0.01 }] })
           : SlideInDown.duration(240).easing(Easing.out(Easing.cubic))
       }
       exiting={popup ? ZoomOut.duration(140) : SlideOutDown.duration(180)}

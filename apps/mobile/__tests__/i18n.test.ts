@@ -207,3 +207,14 @@ describe("chat phrases", () => {
     }
   });
 });
+
+describe("the Friends Weekend line", () => {
+  // The same event ran at Christmas (0098) and runs again at New Year (0103).
+  // Its wording lives in the app, so the old holiday must be gone everywhere.
+  const CHRISTMAS = /Christmas|क्रिसमस|ক্রিসমাস|کرسمس|Navidad|Natal/;
+
+  it.each(LOCALES)("%s no longer says Christmas, and still names the coins", (locale) => {
+    expect(TABLES[locale]["event.friendsPlay"]).not.toMatch(CHRISTMAS);
+    expect(TABLES[locale]["event.friendsPlay"]).toContain("{coins}");
+  });
+});
