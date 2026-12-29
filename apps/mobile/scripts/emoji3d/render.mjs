@@ -12,16 +12,16 @@
  * The frame count and the grid are mirrored in src/lib/emojiFrames.ts. Needs
  * Google Chrome, ffmpeg and cwebp.
  */
-import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import http from "node:http";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { trace } from "./trace.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OUT = join(HERE, "..", "..", "assets", "images", "emoji");
-const CHROME = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const FRAMES = 30;
 
 /**
@@ -53,59 +53,7 @@ const EMOJIS = {
 const names = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(EMOJIS);
 for (const name of names) if (!EMOJIS[name]) throw new Error(`no emoji called "${name}"`);
 const tmp = mkdtempSync(join(tmpdir(), "emoji3d-"));
-
-/** Run render.html once; its frames land in tmp as <dir>/<n>_<frame>.png. */
-function trace(query) {
-  return new Promise((resolve, reject) => {
-    let chrome;
-    let failed = null;
-    const server = http.createServer((req, res) => {
-      const url = new URL(req.url, "http://x");
-      if (req.method === "GET") {
-        const file = url.pathname === "/" ? "render.html" : basename(url.pathname);
-        try {
-          const body = readFileSync(join(HERE, file));
-          res.setHeader("content-type", file.endsWith("html") ? "text/html" : "text/plain");
-          res.end(body);
-        } catch {
-          res.writeHead(404).end();
-        }
-        return;
-      }
-      const chunks = [];
-      req.on("data", (c) => chunks.push(c));
-      req.on("end", () => {
-        const body = Buffer.concat(chunks);
-        res.end();
-        if (url.pathname === "/save") {
-          const [dir, file] = url.searchParams.get("f").split("/");
-          mkdirSync(join(tmp, basename(dir)), { recursive: true });
-          writeFileSync(join(tmp, basename(dir), basename(file)), body);
-          return;
-        }
-        const line = body.toString();
-        if (line.startsWith("ERR")) failed = new Error(line);
-        if (line !== "DONE") return void console.log(line);
-        chrome.kill();
-        server.close();
-        if (failed) reject(failed);
-        else resolve();
-      });
-    });
-    server.listen(0, "127.0.0.1", () => {
-      chrome = spawn(
-        CHROME,
-        [
-          "--headless=new", "--use-angle=metal", "--disable-gpu-watchdog", "--no-first-run",
-          `--user-data-dir=${join(tmp, "profile")}`,
-          `http://127.0.0.1:${server.address().port}/?${new URLSearchParams(query)}`,
-        ],
-        { stdio: "ignore" },
-      );
-      chrome.on("error", reject);
-    });
-  });
-}
+const target = { shader: readFileSync(join(HERE, "shader.glsl"), "utf8"), out: tmp };
 
 /** Two traced folders in, the app's two files out. */
 function pack(name, movingDir, stillDir) {
@@ -123,8 +71,8 @@ try {
   for (const name of names) {
     const { n, pose, rays = 144 } = EMOJIS[name];
     if (!ready) {
-      await trace({ ids: n, n: FRAMES, s: 192, spp: rays, out: "f" });
-      await trace({ ids: n, n: 1, ph: pose, s: 384, spp: 768, out: "s" });
+      await trace({ ids: n, n: FRAMES, s: 192, spp: rays, out: "f" }, target);
+      await trace({ ids: n, n: 1, ph: pose, s: 384, spp: 768, out: "s" }, target);
     }
     pack(name, join(ready ?? tmp, "f"), join(ready ?? tmp, "s"));
     console.log(`${name}.webp, ${name}-move.webp`);

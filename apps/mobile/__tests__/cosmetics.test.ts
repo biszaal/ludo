@@ -54,6 +54,21 @@ describe("sellableItems", () => {
   });
 });
 
+// 0105 took seven avatars off sale, Onyx II among them: the server stops listing them.
+describe("an avatar taken off sale", () => {
+  const prices = { "avatar.leo": 0, "avatar.ribbit": 0, "avatar.rex": 300 };
+
+  it("is gone from the shop for anyone who does not own it", () => {
+    expect(sellableItems("avatar", [], prices).map((i) => i.id)).toEqual(["leo", "ribbit", "rex"]);
+    expect(ownedItems("avatar", [], prices).map((i) => i.id)).toEqual(["leo", "ribbit"]);
+  });
+
+  it("stays in both places for its owner", () => {
+    expect(sellableItems("avatar", ["avatar.onyx-ii"], prices).map((i) => i.id)).toContain("onyx-ii");
+    expect(ownedItems("avatar", ["avatar.onyx-ii"], prices).map((i) => i.id)).toContain("onyx-ii");
+  });
+});
+
 describe("ownedItems", () => {
   it("keeps free and owned items, drops priced-unowned ones", () => {
     // classic carries a real price-0 row (0014_dice_skins.sql seeds it); this

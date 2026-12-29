@@ -1,7 +1,9 @@
 <!-- Path-traces shader.glsl one frame at a time and posts each frame back to
-     render.mjs. Opened by that script; see it for the options. -->
+     trace.mjs, which opens it. `chip` (one hex colour per id) sets each picture on a
+     round avatar chip: flat colour, thin neutral edge. -->
 <canvas id=c></canvas><script type=module>
 const Q=new URLSearchParams(location.search);const ids=(Q.get('ids')||'0').split(',').map(Number),N=+Q.get('n')||1,S=+Q.get('s')||256,SPP=+Q.get('spp')||128,half=+Q.get('half')||1.36,out=Q.get('out')||'t',only=Q.get('frames')?Q.get('frames').split(',').map(Number):null,yaw=+(Q.get('yaw')||0),pit=+(Q.get('pit')||0),ph=Q.get('ph')?Q.get('ph').split(',').map(Number):null;
+const chip=Q.get('chip')?Q.get('chip').split(','):null;
 const log=m=>fetch('/log',{method:'POST',body:m});
 try{
 const cv=document.getElementById('c');cv.width=cv.height=S;const g=cv.getContext('webgl2',{antialias:false});g.getExtension('EXT_color_buffer_float');g.getExtension('EXT_float_blend');
@@ -19,7 +21,9 @@ const b=new Float32Array(S*S*4);g.readPixels(0,0,S,S,g.RGBA,g.FLOAT,b);const im=
 for(let y=0;y<S;y++)for(let x=0;x<S;x++){const i=((S-1-y)*S+x)*4,j=(y*S+x)*4,a=b[i+3];if(a<=0)continue;
  let r=b[i]/a,gg=b[i+1]/a,bb=b[i+2]/a;const tm=v=>{v*=.80;v=v<.6?v:.6+.4*(1-Math.exp(-(v-.6)/.4));return Math.max(0,Math.min(1,Math.pow(v,1/2.2)))};
  im.data[j]=tm(r)*255+.5;im.data[j+1]=tm(gg)*255+.5;im.data[j+2]=tm(bb)*255+.5;im.data[j+3]=Math.min(1,a/SPP)*255+.5;}
-x2.putImageData(im,0,0);const bl=await o2.convertToBlob({type:'image/png'});await fetch(`/save?f=${out}/${String(id).padStart(2,'0')}_${String(f).padStart(3,'0')}.png`,{method:'POST',body:bl});}
+x2.putImageData(im,0,0);let pic=o2;
+if(chip){pic=new OffscreenCanvas(S,S);const c=pic.getContext('2d'),R=S*250/512;c.imageSmoothingQuality='high';c.save();c.beginPath();c.arc(S/2,S/2,R,0,7);c.clip();c.fillStyle='#'+chip[ids.indexOf(id)];c.fillRect(0,0,S,S);c.drawImage(o2,S/2-R,S/2-R,2*R,2*R);c.restore();c.beginPath();c.arc(S/2,S/2,R,0,7);c.lineWidth=S*3/512;c.strokeStyle='rgba(0,0,0,.13)';c.stroke();}
+const bl=await pic.convertToBlob({type:'image/png'});await fetch(`/save?f=${out}/${String(id).padStart(2,'0')}_${String(f).padStart(3,'0')}.png`,{method:'POST',body:bl});}
 await log(`id ${id} ${(performance.now()-t0|0)}ms`);}
 await log('DONE');}catch(e){await log('ERR '+e.message);await log('DONE')}
 </script>

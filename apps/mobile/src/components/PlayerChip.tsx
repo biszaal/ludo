@@ -52,7 +52,7 @@ const RING_LENGTH = 4 * (RING_BOX - RING_INSET * 2 - RING_RADIUS * 2) + 2 * Math
  * The avatar used to be drawn with Skia, and the `popScale` animation below
  * dropped that canvas's native picture on every turn hand-off — only an
  * incidental re-render re-pushed it, so freezing this component blanked the
- * avatars one per turn. The art is a PNG now (see AvatarGlyph), and an Image
+ * avatars one per turn. The art is a picture now (see AvatarGlyph), and an Image
  * has no such coupling, so the block is gone.
  *
  * Worth taking: in an online game the store is written far more often than the

@@ -1,8 +1,8 @@
 /**
  * Avatar catalog — the ids the app knows, and nothing about how they look.
  *
- * The art lives in scripts/avatar-art.mjs, which draws each character, and
- * scripts/gen-avatars.mjs, which writes assets/images/avatars/<id>.png;
+ * The characters are 3D models in scripts/avatar3d/shader.glsl, which
+ * scripts/gen-avatars.mjs draws to assets/images/avatars/<id>.webp;
  * render/avatarImages.ts maps an id to its image. Splitting it that way keeps
  * this module dependency-free (like
  * boardThemes.ts and diceSkins.ts) so the cosmetics catalog and the Node unit
@@ -13,49 +13,66 @@
  * pointing at a stable face.
  */
 
+/** In shop order: cheapest first, coins then gems. The new ones lead their price. */
 export const AVATAR_IDS = [
+  // Free
   "leo",
+  "ribbit",
+  "zara",
   "sunny",
   "coco",
-  "zara",
+  // 300 coins
+  "bao",
+  "chiku",
+  "mochi",
   "rex",
   "nina",
   "milo",
   "ivy",
+  // 500 coins
+  "pip",
+  "rusty",
+  "gaju",
   "ace",
   "ruby",
   "bruno",
   "kito",
-  // The gem tier (0018 seed).
-  "nova",
-  "onyx",
-  // Regalia — the coin prestige tier (0059 seed).
-  "laurel",
-  "saga",
-  "pharo",
-  "regis",
-  // Celestial — the gem prestige tier (0059 seed).
-  "astra",
-  "selene",
-  "solis",
-  // Avatar set v2 (0070 seed). Twelve faces the set had nothing like: a South
-  // Asian line, which is the audience this game actually has, and characters
-  // who are not human at all.
+  // 800 to 12,000 coins
+  "sheru",
+  "hoot",
   "momo",
   "tashi",
+  "yakku",
   "bolt",
   "rana",
+  "laurel",
   "mira",
   "sylva",
+  "saga",
+  // 20,000 coins and up
+  "prince-ribbit",
   "draco",
-  "vega",
-  "frost",
   "diya",
-  "ember",
+  "shadow",
+  "pharo",
+  "maharaja",
+  "regis",
   "rani",
-  // Onyx II — the v2 drawing of Onyx, sold beside the original rather than
-  // replacing it (0071 seed). See scripts/avatar-art.mjs for why.
+  "raja",
+  // Gems
+  "lotl",
+  "nova",
+  "onyx",
   "onyx-ii",
+  "pixie",
+  "frost",
+  "astra",
+  "vega",
+  "selene",
+  "mayur",
+  "solis",
+  "ember",
+  "himal",
 ] as const;
 
 export type AvatarId = (typeof AVATAR_IDS)[number];
@@ -97,39 +114,57 @@ export function resolveAvatarId(id: string | null | undefined): AvatarId {
  */
 export const AVATAR_NAMES: Record<AvatarId, string> = {
   leo: "Leo",
+  ribbit: "Ribbit",
+  zara: "Zara",
   sunny: "Sunny",
   coco: "Coco",
-  zara: "Zara",
+  bao: "Bao",
+  chiku: "Chiku",
+  mochi: "Mochi",
   rex: "Rex",
   nina: "Nina",
   milo: "Milo",
   ivy: "Ivy",
+  pip: "Pip",
+  rusty: "Rusty",
+  gaju: "Gaju",
   ace: "Ace",
   ruby: "Ruby",
   bruno: "Bruno",
   kito: "Kito",
-  nova: "Nova",
-  onyx: "Onyx",
-  laurel: "Laurel",
-  saga: "Saga",
-  pharo: "Pharo",
-  regis: "Regis",
-  astra: "Astra",
-  selene: "Selene",
-  solis: "Solis",
+  sheru: "Sheru",
+  hoot: "Hoot",
   momo: "Momo",
   tashi: "Tashi",
+  yakku: "Yakku",
   bolt: "Bolt",
   rana: "Rana",
+  laurel: "Laurel",
   mira: "Mira",
   sylva: "Sylva",
+  saga: "Saga",
+  "prince-ribbit": "Prince Ribbit",
   draco: "Draco",
-  vega: "Vega",
-  frost: "Frost",
   diya: "Diya",
-  ember: "Ember",
+  shadow: "Shadow",
+  pharo: "Pharo",
+  maharaja: "Maharaja",
+  regis: "Regis",
   rani: "Rani",
+  raja: "Raja",
+  lotl: "Lotl",
+  nova: "Nova",
+  onyx: "Onyx",
   "onyx-ii": "Onyx II",
+  pixie: "Pixie",
+  frost: "Frost",
+  astra: "Astra",
+  vega: "Vega",
+  selene: "Selene",
+  mayur: "Mayur",
+  solis: "Solis",
+  ember: "Ember",
+  himal: "Himal",
 };
 
 /** The display name for any stored id, legacy slugs and unknowns included. */
