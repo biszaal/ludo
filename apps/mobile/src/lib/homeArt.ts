@@ -1,6 +1,6 @@
 /**
- * What Home shows, decided apart from how it is drawn: which picture, which
- * badge, and where the board scene's pieces stand. Pure, so it is tested in Node
+ * What Home and the windows that start a game show, decided apart from how it is
+ * drawn: which picture, which badge, and where the board scene's pieces stand. Pure, so it is tested in Node
  * (__tests__/homeArt.test.ts).
  */
 
@@ -11,15 +11,19 @@ export type HomePicture =
   | "chestShut" | "chestOpen"
   | "vs" | "pass" | "room"
   | "home" | "shop" | "friends" | "you"
-  | "coin" | "gem" | "gear";
+  | "coin" | "gem" | "gear"
+  | "classic" | "blitz" | "frenzy"
+  | "free" | "coins1" | "coins2" | "coins3"
+  | "people2" | "people3" | "people4"
+  | "bots2" | "bots3" | "bots4";
 
 /** Each file's width and height in pixels, so a piece can be laid out from its width alone. */
 export const PICTURE_SIZE: Record<HomePicture, [number, number]> = {
   chestShut: [240, 198],
   chestOpen: [240, 231],
-  vs: [250, 212],
-  pass: [250, 223],
-  room: [250, 244],
+  vs: [440, 375],
+  pass: [440, 391],
+  room: [440, 429],
   home: [150, 135],
   shop: [150, 132],
   friends: [150, 132],
@@ -27,6 +31,19 @@ export const PICTURE_SIZE: Record<HomePicture, [number, number]> = {
   coin: [140, 147],
   gem: [120, 103],
   gear: [100, 103],
+  classic: [230, 186],
+  blitz: [180, 190],
+  frenzy: [230, 185],
+  free: [170, 161],
+  coins1: [197, 99],
+  coins2: [266, 152],
+  coins3: [300, 226],
+  people2: [190, 124],
+  people3: [240, 143],
+  people4: [290, 168],
+  bots2: [210, 155],
+  bots3: [250, 172],
+  bots4: [300, 185],
 };
 
 /** The daily chest: open only once the wallet has said a bonus is waiting. */
@@ -42,6 +59,17 @@ export function friendsBadge(requests: number, online: number): { kind: "request
   const kind = requests > 0 ? "requests" : "online";
   const n = requests > 0 ? requests : online;
   return n > 0 ? { kind, text: n > 9 ? "9+" : String(n) } : null;
+}
+
+/** The pile for one of `count` entries, cheapest first: a few coins, some stacks, a hoard. */
+export function stakePicture(index: number, count: number): "coins1" | "coins2" | "coins3" {
+  if (index <= 0) return "coins1";
+  return index >= count - 1 ? "coins3" : "coins2";
+}
+
+/** Who sits down: you and robots, or people sharing the phone. */
+export function whoPicture(against: "ai" | "pass", players: 2 | 3 | 4): HomePicture {
+  return `${against === "ai" ? "bots" : "people"}${players}`;
 }
 
 export interface HeroLayout {

@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { chestPicture, friendsBadge, heroLayout, PICTURE_SIZE, type HomePicture } from "../src/lib/homeArt";
+import { chestPicture, friendsBadge, heroLayout, PICTURE_SIZE, stakePicture, whoPicture, type HomePicture } from "../src/lib/homeArt";
 import { homeMetrics, HOME_EVENT_STRIP, HOME_GUEST_STRIP } from "../src/lib/layout";
 
 /** The hub's column on each screen (window minus safe areas and the ad strip), its width, and the tablet scale. */
@@ -106,5 +106,24 @@ describe("Home's pictures", () => {
   it.each(Object.keys(PICTURE_SIZE) as HomePicture[])("%s is the size the app lays it out at", (name) => {
     expect(existsSync(file(name))).toBe(true);
     expect(webpSize(name)).toEqual(PICTURE_SIZE[name]);
+  });
+});
+
+describe("the choices' pictures", () => {
+  it("piles the coins higher as the entry goes up", () => {
+    expect([0, 1, 2].map((i) => stakePicture(i, 3))).toEqual(["coins1", "coins2", "coins3"]);
+    expect([0, 1, 2, 3].map((i) => stakePicture(i, 4))).toEqual(["coins1", "coins2", "coins2", "coins3"]);
+    expect(stakePicture(0, 1)).toBe("coins1");
+  });
+
+  it("draws one coin the same size in every pile", () => {
+    // Widths are three quarters of the drawing, so the heights must grow with the pile.
+    expect(PICTURE_SIZE.coins1[1]).toBeLessThan(PICTURE_SIZE.coins2[1]);
+    expect(PICTURE_SIZE.coins2[1]).toBeLessThan(PICTURE_SIZE.coins3[1]);
+  });
+
+  it("seats robots against the computer and people on a shared phone", () => {
+    expect(([2, 3, 4] as const).map((n) => whoPicture("ai", n))).toEqual(["bots2", "bots3", "bots4"]);
+    expect(whoPicture("pass", 3)).toBe("people3");
   });
 });
