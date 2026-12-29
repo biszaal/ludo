@@ -6,12 +6,14 @@
  * endpoint, and THIS is the only path that mints paid gems or grants a paid
  * entitlement in production — the client never grants itself anything.
  *
- * Two products arrive here and they differ only in what they hand over:
+ * Three kinds of product arrive here and they differ only in what they hand over:
  *
  *   gem packs   consumable. Credits a balance through gem_apply, idempotent on
  *               the store transaction id.
  *   noads       non-consumable (0063). Writes an entitlements row, idempotent
  *               on that table's own primary key.
+ *   packs       consumable (0107). A row in iap_packs: designs, gems and coins
+ *               together, given by fulfill_pack in one transaction.
  *
  * Security + correctness:
  *  - Auth: the request's `Authorization` header must equal RC_WEBHOOK_AUTH (set
@@ -30,7 +32,8 @@
  *    what this did until 0055 — still put real spendable gems in a real wallet,
  *    and gems exchange one-way into coins that are staked against other
  *    players. Set `gems.creditSandboxPurchases` in server config to re-enable
- *    it on a staging project; it is never seeded true.
+ *    it on a staging project; it is never seeded true. The one exception is a
+ *    pack bought by an account in that pack's own test_users (0107).
  *
  * FAIRNESS (0018 invariant): gems buy access and appearance only. This function
  * moves currency; it can never touch a match outcome.
@@ -118,12 +121,12 @@ export function productGems(gems: Json): Record<string, number> {
  * hatch and is never seeded true — so production refuses by construction rather
  * than by remembering to check.
  */
-export function creditable(environment: string, gems: Json): boolean {
+export function creditable(environment: string, gems: Json, tester = false): boolean {
   if (environment.toUpperCase() === "PRODUCTION") return true;
-  return environment.toUpperCase() === "SANDBOX" && gems.creditSandboxPurchases === true;
+  return environment.toUpperCase() === "SANDBOX" && (gems.creditSandboxPurchases === true || tester);
 }
 
-Deno.serve(async (req: Request) => {
+export async function handleWebhook(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed." }, 405);
 
@@ -183,16 +186,23 @@ Deno.serve(async (req: Request) => {
 
   // 4) Resolve what was bought.
   //
-  // Two shapes of product now arrive here, and they differ in what they hand
-  // over rather than in how they are paid for: a gem pack credits a balance,
-  // Remove Ads writes an entitlement. Everything before this point — auth,
-  // idempotency key, the anonymous-id guard — is common to both, and
-  // everything after branches once, at the end.
+  // The products differ in what they hand over rather than in how they are paid
+  // for: a gem pack credits a balance, Remove Ads writes an entitlement, a pack
+  // (0107) does both. Everything before this point — auth, idempotency key, the
+  // anonymous-id guard — is common to all, and everything after branches once,
+  // at the end.
   const cfg = await appConfig(admin);
   const gemsCfg = gemsBlock(cfg);
   const isRemoveAds = productId === removeAdsProduct(cfg);
-  const gems = isRemoveAds ? 0 : (productGems(gemsCfg)[productId] ?? 0);
-  if (!isRemoveAds && gems <= 0) return json({ error: `Unknown product ${productId}.` }, 400);
+  let gems = isRemoveAds ? 0 : (productGems(gemsCfg)[productId] ?? 0);
+  let pack: { gems: number; test_users: string[] } | null = null;
+  if (!isRemoveAds && gems <= 0) {
+    const { data, error } = await admin.from("iap_packs").select("gems, test_users").eq("product_id", productId).maybeSingle();
+    if (error) return json({ error: "Could not read the pack." }, 500);
+    if (!data) return json({ error: `Unknown product ${productId}.` }, 400);
+    pack = data as { gems: number; test_users: string[] };
+    gems = pack.gems;
+  }
 
   const provider = STORE_PROVIDER[store];
   if (!provider) return json({ error: "Unsupported store." }, 400);
@@ -201,7 +211,7 @@ Deno.serve(async (req: Request) => {
   //    arrived and the wiring is provably working, but never credited. 200 so
   //    RC treats it as delivered and stops retrying — this is a settled
   //    outcome, not a transient failure.
-  if (!creditable(environment, gemsCfg)) {
+  if (!creditable(environment, gemsCfg, pack?.test_users.includes(appUserId))) {
     console.log("rc: sandbox purchase not credited", { appUserId, productId, txnId });
     await admin
       .from("iap_purchases")
@@ -212,14 +222,12 @@ Deno.serve(async (req: Request) => {
 
   // Receipt, currency/entitlement and delivery marker commit together. An RPC
   // failure leaves no falsely credited receipt and asks RevenueCat to retry.
-  const { data, error } = await admin.rpc("fulfill_iap", {
-    p_user: appUserId,
-    p_product: productId,
-    p_provider: provider,
-    p_txn: txnId,
-    p_gems: gems,
-    p_noads: isRemoveAds,
-  });
+  const purchase = { p_user: appUserId, p_product: productId, p_provider: provider, p_txn: txnId };
+  const { data, error } = pack
+    ? await admin.rpc("fulfill_pack", purchase)
+    : await admin.rpc("fulfill_iap", { ...purchase, p_gems: gems, p_noads: isRemoveAds });
   if (error || !data?.delivered) return json({ error: "Fulfillment failed." }, 500);
   return json({ ok: true, userId: appUserId, ...data });
-});
+}
+
+Deno.serve(handleWebhook);

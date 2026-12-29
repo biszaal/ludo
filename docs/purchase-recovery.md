@@ -34,3 +34,31 @@ Operator procedure:
 Automatic clawback and entitlement-transfer execution are not implemented.
 They require a product/support policy for spent currency and ownership disputes.
 The review queue prevents silent loss of these events while that policy is set.
+
+## Packs (0107)
+
+A pack is one row in public.iap_packs: designs, gems and coins sold together as
+one consumable product. fulfill_pack gives all of it with a verified receipt in
+one transaction, so a receipt with fulfillment_verified proves the whole pack.
+The coins are in wallet_txns and the gems in gem_txns, both under
+`rc:<transaction id>`.
+
+Release order: apply 0107, deploy rc-webhook, add the product to the stores and
+RevenueCat, then switch the offer on. Until rc-webhook knows a product it
+answers 400 and RevenueCat keeps retrying.
+
+- Switch the offer on or off: `update public.iap_packs set active = true where
+  product_id = 'pack.starter';`. Payments already made are delivered either way.
+- Try it before launch: put the account id in `test_users`. That account sees the
+  offer, and its sandbox payments are delivered, so list only our own accounts
+  and empty the list afterwards.
+- PACK_ITEM_ALREADY_OWNED in iap_review_events: a buyer already had one of the
+  designs and was paid back its shop price. Nothing is owed.
+- PACK_PAID_TWICE: a player paid again for a one-time pack and got repeat_gems
+  instead of another pack. The app never offers it twice, so look at the
+  account: one of these can be two phones at once, several mean a modified app.
+  Point an honest player to the store's refund page.
+- Refunds are recorded, not taken back, as for gems. By hand: delete the
+  entitlements with source 'iap' for that pack's designs. If the player is
+  wearing one, change it first, because a worn avatar is granted again when the
+  shop opens.
