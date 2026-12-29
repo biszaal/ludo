@@ -58,7 +58,8 @@ export const DiceSwatch = memo(function DiceSwatch({ skin, selected, price = 0, 
       })}
     >
       <View>
-        <View style={{ width: THUMB, height: THUMB, opacity: locked ? 0.4 : 1 }}>
+        {/* Full strength when locked, like the avatars and the boards. */}
+        <View style={{ width: THUMB, height: THUMB }}>
           <DieCube skin={skin} size={THUMB} />
         </View>
         {locked ? (
