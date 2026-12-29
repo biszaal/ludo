@@ -116,12 +116,12 @@ describe("generated assets", () => {
     }
   });
 
-  it("holds every reaction voice back from launch, inside the limit on players", () => {
+  it("holds every reaction voice back from launch, and the reward wheel's whoosh with them", () => {
     const sound = readFileSync(join(SRC, "lib/sound.ts"), "utf8");
     const voices = sound.match(/const VOICES: [^=]+= new Set<SoundName>\(\[([^\]]+)\]/)![1]!;
     const emoji = readFileSync(join(SRC, "lib/emoji.ts"), "utf8");
     expect([...voices.matchAll(/"(\w+)"/g)].map((m) => m[1]).sort()).toEqual(
-      [...emoji.matchAll(/sound: "(\w+)"/g)].map((m) => m[1]).sort(),
+      [...[...emoji.matchAll(/sound: "(\w+)"/g)].map((m) => m[1]), "whoosh"].sort(),
     );
   });
 

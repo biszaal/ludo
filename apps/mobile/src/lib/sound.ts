@@ -48,7 +48,7 @@ import { setMeasuredSoundLead } from "./soundSync";
 import { useSettings } from "../store/settingsStore";
 
 export type SoundName =
-  | "hop" | "dice" | "capture" | "finish" | "win" | "tap" | "turn" | "ding" | "pop" | "msg" | "safe" | "six"
+  | "hop" | "dice" | "capture" | "finish" | "win" | "tap" | "turn" | "ding" | "pop" | "msg" | "safe" | "six" | "whoosh"
   | "laugh" | "crying" | "angry" | "tease" | "cheer" | "shock" | "thumbs" | "gg"
   | "worried" | "please" | "luckySix" | "fire" | "cool" | "sneaky" | "eyeroll" | "dizzy" | "sleepy" | "love";
 
@@ -79,6 +79,7 @@ const SPECS: Record<SoundName, { source: number; pool: number; volume: number; m
   msg: { source: require("../../assets/audio/sfx/msg.wav"), pool: 1, volume: 0.45, ms: 280 },
   safe: { source: require("../../assets/audio/sfx/safe.wav"), pool: 1, volume: 0.45, ms: 400 },
   six: { source: require("../../assets/audio/sfx/six.wav"), pool: 1, volume: 0.45, ms: 300 },
+  whoosh: { source: require("../../assets/audio/sfx/whoosh.wav"), pool: 1, volume: 0.5, ms: 900 },
   // Reaction-emoji voices — one per emoji, so a reaction never borrows a UI
   // sound. Where each comes from is in assets/source/REACTION-SOUNDS.md; the MP3s
   // are mixed by scripts/mix-reaction-sounds.mjs, all equally loud. MP3 here
@@ -258,6 +259,7 @@ function countPlayers(): number {
  * only the last few used keep theirs (soundPool.MAX_VOICES).
  */
 const VOICES: ReadonlySet<SoundName> = new Set<SoundName>([
+  "whoosh", // the reward wheel: once or twice a day, so it waits its turn too
   "laugh",
   "crying",
   "angry",
