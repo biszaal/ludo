@@ -25,6 +25,13 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
+/** Width and height out of an extended (VP8X) WebP header, the kind with alpha. */
+function webpSize(asset: string): [number, number] {
+  const b = readFileSync(join(__dirname, "..", asset));
+  expect(b.toString("latin1", 0, 4) + b.toString("latin1", 8, 16), asset).toBe("RIFFWEBPVP8X");
+  return [b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1];
+}
+
 describe("generated assets", () => {
   // The two checks below name the specific registries and the script that
   // rebuilds them. This one is the net for everything else — a new module that
@@ -56,11 +63,22 @@ describe("generated assets", () => {
     expect(paths.filter((p) => !existsSync(join(__dirname, "..", p)))).toEqual([]);
   });
 
-  it("has every sprite/sound referenced by the emoji registry", () => {
-    const paths = requiredAssets("lib/emoji.ts");
-    expect(paths.length).toBeGreaterThanOrEqual(8);
-    for (const p of paths) {
-      expect(existsSync(join(__dirname, "..", p)), `missing ${p} — run scripts/gen-emoji.mjs`).toBe(true);
+  it("has a still and a sheet of 30 frames for each of the 18 emojis, old ones first", () => {
+    const source = readFileSync(join(SRC, "lib/emoji.ts"), "utf8");
+    const rows = [
+      ...source.matchAll(/\{ id: "(\w+)", still: require\("\.\.\/\.\.\/([^"]+)"\), sheet: require\("\.\.\/\.\.\/([^"]+)"\)/g),
+    ].map((m) => ({ id: m[1]!, still: m[2]!, sheet: m[3]! }));
+    // The order is the strip's: players know where the first eight are.
+    expect(rows.map((r) => r.id)).toEqual([
+      "laugh", "cry", "tease", "angry", "shock", "cheer", "thumbs", "gg",
+      "worried", "please", "six", "fire", "cool", "sneaky", "eyeroll", "dizzy", "sleepy", "love",
+    ]);
+    for (const { id, still, sheet } of rows) {
+      expect(still).toBe(`assets/images/emoji/${id}.webp`);
+      expect(sheet).toBe(`assets/images/emoji/${id}-move.webp`);
+      expect(webpSize(still), still).toEqual([192, 192]);
+      // 6 columns by 5 rows of 192: what lib/emojiFrames steps through.
+      expect(webpSize(sheet), sheet).toEqual([1152, 960]);
     }
   });
 
@@ -73,12 +91,12 @@ describe("generated assets", () => {
         (m) => m[1]!,
       ),
     );
-    expect(declared.size).toBeGreaterThanOrEqual(19);
+    expect(declared.size).toBeGreaterThanOrEqual(30);
 
     const used = [
       ...readFileSync(join(SRC, "lib/emoji.ts"), "utf8").matchAll(/sound: "(\w+)"/g),
     ].map((m) => m[1]!);
-    expect(used.length).toBeGreaterThanOrEqual(8);
+    expect(used.length).toBe(18);
 
     for (const name of used) {
       expect(declared.has(name), `emoji.ts uses sound "${name}", absent from sound.ts SPECS`).toBe(
@@ -91,7 +109,7 @@ describe("generated assets", () => {
     const source = readFileSync(join(SRC, "lib/emoji.ts"), "utf8");
     const sounds = [...source.matchAll(/sound: "(\w+)"/g)].map((m) => m[1]!);
     expect(new Set(sounds).size, "two emoji share one sound").toBe(sounds.length);
-    for (const generic of ["pop", "finish", "ding", "tap", "msg"]) {
+    for (const generic of ["pop", "finish", "ding", "tap", "msg", "six"]) {
       expect(sounds, `a reaction is reusing the generic "${generic}" UI sound`).not.toContain(
         generic,
       );
@@ -115,8 +133,30 @@ describe("generated assets", () => {
     for (const p of paths) {
       expect(
         existsSync(join(__dirname, "..", p)),
-        `missing ${p} — run scripts/gen-sfx.mjs / process-reaction-sfx.mjs`,
+        `missing ${p} — run scripts/gen-sfx.mjs / mix-reaction-sounds.mjs`,
       ).toBe(true);
+    }
+  });
+
+  it("knows how long every reaction voice really is", () => {
+    // The pool frees a player by this number and picks which voice to drop by it.
+    const source = readFileSync(join(SRC, "lib/sound.ts"), "utf8");
+    const rows = [
+      ...source.matchAll(/^\s{2}(\w+): \{ source: require\("\.\.\/\.\.\/(assets\/audio\/reactions\/[^"]+)"\), .*ms: (\d+) \}/gm),
+    ];
+    expect(rows.length).toBe(18);
+    for (const [, name, file, ms] of rows) {
+      const bytes = readFileSync(join(__dirname, "..", file!));
+      if (file!.endsWith(".mp3")) {
+        // No tags, then one MPEG-1 layer 3 frame after another: 128 kbit/s,
+        // 44.1 kHz, mono. At a constant rate the size gives the length.
+        expect([bytes[0], bytes[1]! & 0xfe, bytes[2]! >> 2, bytes[3]! >> 6], file).toEqual([0xff, 0xfa, 0x90 >> 2, 3]);
+        expect(Math.abs(Number(ms) - (bytes.length * 8) / 128), `${name} says ${ms}ms`).toBeLessThanOrEqual(80);
+      } else {
+        const perSecond = bytes.readUInt32LE(28);
+        const data = bytes.indexOf("data") + 4;
+        expect(Math.abs(Number(ms) - (bytes.readUInt32LE(data) / perSecond) * 1000), `${name} says ${ms}ms`).toBeLessThanOrEqual(1);
+      }
     }
   });
 });

@@ -39,7 +39,8 @@ import { useSettings } from "../store/settingsStore";
 
 export type SoundName =
   | "hop" | "dice" | "capture" | "finish" | "win" | "tap" | "turn" | "ding" | "pop" | "msg" | "safe" | "six"
-  | "laugh" | "crying" | "angry" | "tease" | "cheer" | "shock" | "thumbs" | "gg";
+  | "laugh" | "crying" | "angry" | "tease" | "cheer" | "shock" | "thumbs" | "gg"
+  | "worried" | "please" | "luckySix" | "fire" | "cool" | "sneaky" | "eyeroll" | "dizzy" | "sleepy" | "love";
 
 /**
  * `ms` is the clip's real length, measured from the file. The pool uses it to
@@ -68,18 +69,29 @@ const SPECS: Record<SoundName, { source: number; pool: number; volume: number; m
   msg: { source: require("../../assets/audio/sfx/msg.wav"), pool: 1, volume: 0.45, ms: 280 },
   safe: { source: require("../../assets/audio/sfx/safe.wav"), pool: 1, volume: 0.45, ms: 400 },
   six: { source: require("../../assets/audio/sfx/six.wav"), pool: 1, volume: 0.45, ms: 300 },
-  // Reaction-emoji voices — one per sprite, so a reaction never borrows a UI
-  // sound. These are recorded audio normalized by scripts/process-reaction-sfx.mjs
-  // (sources in assets/source/raw-reactions/), not synthesis: a synthesized voice next
-  // to the recorded laugh reads as obviously fake.
+  // Reaction-emoji voices — one per emoji, so a reaction never borrows a UI
+  // sound. Where each comes from is in assets/source/REACTION-SOUNDS.md; the MP3s
+  // are mixed by scripts/mix-reaction-sounds.mjs, level with laugh.wav. MP3 here
+  // and WAV above: these are long, nothing on the board is timed to them, and as
+  // WAV they were a megabyte and a half more for every phone to download.
   laugh: { source: require("../../assets/audio/reactions/laugh.wav"), pool: 1, volume: 0.5, ms: 1360 },
   crying: { source: require("../../assets/audio/reactions/crying.wav"), pool: 1, volume: 0.5, ms: 1360 },
   angry: { source: require("../../assets/audio/reactions/angry.wav"), pool: 1, volume: 0.5, ms: 1360 },
-  tease: { source: require("../../assets/audio/reactions/tease.wav"), pool: 1, volume: 0.5, ms: 1360 },
-  cheer: { source: require("../../assets/audio/reactions/cheer.wav"), pool: 1, volume: 0.5, ms: 1360 },
   shock: { source: require("../../assets/audio/reactions/shock.wav"), pool: 1, volume: 0.5, ms: 1360 },
-  thumbs: { source: require("../../assets/audio/reactions/thumbs.wav"), pool: 1, volume: 0.5, ms: 140 },
-  gg: { source: require("../../assets/audio/reactions/gg.wav"), pool: 1, volume: 0.5, ms: 1000 },
+  tease: { source: require("../../assets/audio/reactions/tease.mp3"), pool: 1, volume: 0.5, ms: 1260 },
+  cheer: { source: require("../../assets/audio/reactions/cheer.mp3"), pool: 1, volume: 0.5, ms: 1550 },
+  thumbs: { source: require("../../assets/audio/reactions/thumbs.mp3"), pool: 1, volume: 0.5, ms: 820 },
+  gg: { source: require("../../assets/audio/reactions/gg.mp3"), pool: 1, volume: 0.5, ms: 1620 },
+  worried: { source: require("../../assets/audio/reactions/worried.mp3"), pool: 1, volume: 0.5, ms: 1540 },
+  please: { source: require("../../assets/audio/reactions/please.mp3"), pool: 1, volume: 0.5, ms: 1327 },
+  luckySix: { source: require("../../assets/audio/reactions/luckySix.mp3"), pool: 1, volume: 0.5, ms: 1940 },
+  fire: { source: require("../../assets/audio/reactions/fire.mp3"), pool: 1, volume: 0.5, ms: 1300 },
+  cool: { source: require("../../assets/audio/reactions/cool.mp3"), pool: 1, volume: 0.5, ms: 1550 },
+  sneaky: { source: require("../../assets/audio/reactions/sneaky.mp3"), pool: 1, volume: 0.5, ms: 1450 },
+  eyeroll: { source: require("../../assets/audio/reactions/eyeroll.mp3"), pool: 1, volume: 0.5, ms: 1123 },
+  dizzy: { source: require("../../assets/audio/reactions/dizzy.mp3"), pool: 1, volume: 0.5, ms: 1080 },
+  sleepy: { source: require("../../assets/audio/reactions/sleepy.mp3"), pool: 1, volume: 0.5, ms: 1622 },
+  love: { source: require("../../assets/audio/reactions/love.mp3"), pool: 1, volume: 0.5, ms: 1555 },
 };
 
 /**

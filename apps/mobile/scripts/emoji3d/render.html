@@ -1,0 +1,25 @@
+<!-- Path-traces shader.glsl one frame at a time and posts each frame back to
+     render.mjs. Opened by that script; see it for the options. -->
+<canvas id=c></canvas><script type=module>
+const Q=new URLSearchParams(location.search);const ids=(Q.get('ids')||'0').split(',').map(Number),N=+Q.get('n')||1,S=+Q.get('s')||256,SPP=+Q.get('spp')||128,half=+Q.get('half')||1.36,out=Q.get('out')||'t',only=Q.get('frames')?Q.get('frames').split(',').map(Number):null,yaw=+(Q.get('yaw')||0),pit=+(Q.get('pit')||0),ph=Q.get('ph')?Q.get('ph').split(',').map(Number):null;
+const log=m=>fetch('/log',{method:'POST',body:m});
+try{
+const cv=document.getElementById('c');cv.width=cv.height=S;const g=cv.getContext('webgl2',{antialias:false});g.getExtension('EXT_color_buffer_float');g.getExtension('EXT_float_blend');
+const src=await (await fetch('/shader.glsl')).text();
+const sh=(t,s)=>{const x=g.createShader(t);g.shaderSource(x,s);g.compileShader(x);if(!g.getShaderParameter(x,g.COMPILE_STATUS))throw new Error(g.getShaderInfoLog(x));return x};
+const tex=g.createTexture();g.bindTexture(g.TEXTURE_2D,tex);g.texStorage2D(g.TEXTURE_2D,1,g.RGBA32F,S,S);const fb=g.createFramebuffer();g.bindFramebuffer(g.FRAMEBUFFER,fb);g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,tex,0);
+const vb=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,vb);g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),g.STATIC_DRAW);g.enableVertexAttribArray(0);g.vertexAttribPointer(0,2,g.FLOAT,false,0,0);
+g.viewport(0,0,S,S);const o2=new OffscreenCanvas(S,S),x2=o2.getContext('2d');
+for(const id of ids){const pr=g.createProgram();g.attachShader(pr,sh(g.VERTEX_SHADER,'#version 300 es\nlayout(location=0) in vec2 a;void main(){gl_Position=vec4(a,0,1);}'));g.attachShader(pr,sh(g.FRAGMENT_SHADER,'#version 300 es\n#define ID '+id+'\n'+src));g.linkProgram(pr);if(!g.getProgramParameter(pr,g.LINK_STATUS))throw new Error(id+' '+g.getProgramInfoLog(pr));g.useProgram(pr);
+const u=n=>g.getUniformLocation(pr,n);g.uniform2f(u('uRes'),S,S);g.uniform1f(u('uHalf'),half);g.uniform2f(u('uYaw'),pit,yaw);
+const t0=performance.now();
+for(let f=0;f<N;f++){if(only&&!only.includes(f))continue;g.uniform1f(u('uPhase'),ph?ph[ids.indexOf(id)]:f/N);g.uniform1f(u('uShut'),N>1?.45/N:0);g.disable(g.BLEND);g.clearColor(0,0,0,0);g.clear(g.COLOR_BUFFER_BIT);g.enable(g.BLEND);g.blendFunc(g.ONE,g.ONE);
+for(let i=0;i<SPP;i++){g.uniform1ui(u('uSeed'),(i+1)*7919+f*104729);g.drawArrays(g.TRIANGLES,0,3);if(i%8==7){g.finish()}}
+const b=new Float32Array(S*S*4);g.readPixels(0,0,S,S,g.RGBA,g.FLOAT,b);const im=x2.createImageData(S,S);
+for(let y=0;y<S;y++)for(let x=0;x<S;x++){const i=((S-1-y)*S+x)*4,j=(y*S+x)*4,a=b[i+3];if(a<=0)continue;
+ let r=b[i]/a,gg=b[i+1]/a,bb=b[i+2]/a;const tm=v=>{v*=.80;v=v<.6?v:.6+.4*(1-Math.exp(-(v-.6)/.4));return Math.max(0,Math.min(1,Math.pow(v,1/2.2)))};
+ im.data[j]=tm(r)*255+.5;im.data[j+1]=tm(gg)*255+.5;im.data[j+2]=tm(bb)*255+.5;im.data[j+3]=Math.min(1,a/SPP)*255+.5;}
+x2.putImageData(im,0,0);const bl=await o2.convertToBlob({type:'image/png'});await fetch(`/save?f=${out}/${String(id).padStart(2,'0')}_${String(f).padStart(3,'0')}.png`,{method:'POST',body:bl});}
+await log(`id ${id} ${(performance.now()-t0|0)}ms`);}
+await log('DONE');}catch(e){await log('ERR '+e.message);await log('DONE')}
+</script>
