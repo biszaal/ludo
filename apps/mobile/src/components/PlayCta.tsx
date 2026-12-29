@@ -12,6 +12,9 @@ import { HOME_NATURAL } from "../lib/layout";
 import { font, palette, shade } from "../theme";
 import { useT } from "../i18n";
 
+/** Two lines in a key of fixed height leave little room for larger system text. */
+const MAX_TEXT = 1.1;
+
 interface PlayCtaProps {
   onPress: () => void;
   /** Entry stake quoted under the label (from remote config). */
@@ -39,17 +42,17 @@ export function PlayCta({ onPress, stake, busy = false, height }: PlayCtaProps) 
         if (!busy) onPress();
       }}
     >
-      <Text style={{ fontFamily: font.display, fontSize: title, color: palette.feltCharcoal, letterSpacing: 1 }}>
+      <Text maxFontSizeMultiplier={MAX_TEXT} style={{ fontFamily: font.display, fontSize: title, color: palette.feltCharcoal, letterSpacing: 1 }}>
         {busy ? "FINDING…" : "PLAY"}
       </Text>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-        <Text style={{ fontFamily: font.medium, fontSize: sub, color: shade(palette.feltCharcoal, 0.35) }}>
+        <Text maxFontSizeMultiplier={MAX_TEXT} style={{ fontFamily: font.medium, fontSize: sub, color: shade(palette.feltCharcoal, 0.35) }}>
           {busy ? t("match.lookingForOpponents") : `${t("home.quickMatch")} ·`}
         </Text>
         {!busy && (
           <>
             <CoinGlyph size={Math.round(sub * 1.25)} />
-            <Text style={{ fontFamily: font.mono, fontSize: sub, color: shade(palette.feltCharcoal, 0.35) }}>
+            <Text maxFontSizeMultiplier={MAX_TEXT} style={{ fontFamily: font.mono, fontSize: sub, color: shade(palette.feltCharcoal, 0.35) }}>
               {formatCompact(stake)}
             </Text>
           </>

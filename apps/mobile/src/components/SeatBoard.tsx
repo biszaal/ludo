@@ -3,6 +3,7 @@
  * game's own code, so it is the board they will sit down to.
  */
 
+import { useDeferredValue } from "react";
 import { BlurMask, Canvas, Group, RoundedRect } from "@shopify/react-native-skia";
 import { BoardSurface, PawnShape, plateRadius } from "./Board";
 import { YARD_BLOCKS } from "../render/boardLayout";
@@ -14,7 +15,10 @@ const TILT = -0.05;
 const INSET = 0.94;
 
 export function SeatBoard({ size, seats, theme }: { size: number; seats: 2 | 4; theme: BoardTheme }) {
-  if (size <= 0) return null;
+  // A board is the slowest thing in the window to draw. So the window comes first, and
+  // the boards fill in while it is still growing onto the screen.
+  const drawn = useDeferredValue(true, false);
+  if (size <= 0 || !drawn) return null;
   const n = size * 0.92;
   const at = (cell: number) => n / 2 + ((cell / 15) * n - n / 2) * INSET;
   const pawns = seatColors(seats)

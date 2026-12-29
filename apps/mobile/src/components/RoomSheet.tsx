@@ -40,7 +40,7 @@ import { onlineModes, type OnlineMode } from "../lib/standings";
 import { formatCompact } from "../lib/format";
 import { stakePicture } from "../lib/homeArt";
 import { canJoin } from "../lib/roomCode";
-import { codeRow, tileWidth } from "../lib/setupWindow";
+import { LINE, codeRow, tileWidth } from "../lib/setupWindow";
 import { useSetupFit } from "../lib/useSetupFit";
 import { useOnlineStore } from "../store/onlineStore";
 import { useConfig } from "../store/configStore";
@@ -121,13 +121,16 @@ export function RoomSheet({ onClose }: { onClose: () => void }) {
           ))}
         </TileRow>
       </Choice>
-      {stake > 0 && balance !== null && balance < stake ? (
-        <Note fit={fit} problem>{`You have ${formatCompact(balance)}. Top up before starting, or pick a smaller pot.`}</Note>
-      ) : (
-        <Note fit={fit} coin>
-          {stake === 0 ? "A friendly game. No coins change hands." : `Everyone pays ${formatCompact(stake)} when the game starts. Winner takes the pot.`}
-        </Note>
-      )}
+      {/* Always two lines tall, so choosing a pot doesn't move the tiles. */}
+      <View style={{ minHeight: LINE.note * 2 * fit.scale }}>
+        {stake > 0 && balance !== null && balance < stake ? (
+          <Note fit={fit} problem>{`You have ${formatCompact(balance)}. Top up before starting, or pick a smaller pot.`}</Note>
+        ) : (
+          <Note fit={fit} coin>
+            {stake === 0 ? "A friendly game. No coins change hands." : `Everyone pays ${formatCompact(stake)} when the game starts. Winner takes the pot.`}
+          </Note>
+        )}
+      </View>
 
       <PlainKey
         fit={fit}

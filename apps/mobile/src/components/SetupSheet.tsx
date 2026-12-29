@@ -120,6 +120,8 @@ export function SetupSheet({ window, fit, title, onClose, footer, keyboardAvoidi
             style={{
               flexShrink: 1,
               borderRadius: RAD,
+              // Lines scrolling away stay inside the round corners.
+              overflow: "hidden",
               backgroundImage: "linear-gradient(#2A3242, #191E27)",
               borderTopWidth: 2,
               borderTopColor: "rgba(255,255,255,0.16)",

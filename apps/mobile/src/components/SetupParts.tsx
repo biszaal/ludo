@@ -48,7 +48,7 @@ export function PlainKey({ fit, label, onPress }: { fit: SetupFit; label: string
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}>
       {({ pressed }) => (
         <Slab rad={18} edge={6} tone="tile" pressed={pressed} faceStyle={{ height: fit.plain - 6, alignItems: "center", justifyContent: "center", paddingHorizontal: 10 }}>
-          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: font.display, fontSize: 17 * fit.scale, color: palette.porcelain }}>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={1.2} style={{ fontFamily: font.display, fontSize: 17 * fit.scale, color: palette.porcelain }}>
             {label}
           </Text>
         </Slab>

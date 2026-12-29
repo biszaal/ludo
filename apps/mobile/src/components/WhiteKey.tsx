@@ -77,6 +77,7 @@ export function WhiteKey({ height, onPress, label, textSize = 19, disabled = fal
                   numberOfLines={1}
                   adjustsFontSizeToFit
                   minimumFontScale={0.7}
+                  maxFontSizeMultiplier={1.2}
                   style={{ fontFamily: font.display, fontSize: textSize, color: grey ? palette.mutedSteel : palette.feltCharcoal }}
                 >
                   {label}

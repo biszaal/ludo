@@ -42,6 +42,10 @@ ring, active-turn pulse — is **the current player's team color**. On neutral
 screens (Home) with no turn context, the primary CTA uses **Porcelain** fill with
 Felt Charcoal text. This makes "whose turn it is" the loudest signal in the app.
 
+One exception: in the windows that start a game, the chosen tile is blue
+(`Slab tone="chosen"`) with a Porcelain edge. There is no turn on screen there, and a
+row of dark picture tiles needs more than an outline to show which one is picked.
+
 ## 3. Typography
 
 - **Display / UI:** `Outfit` — geometric, warm, confident. Titles, player names,
@@ -69,7 +73,7 @@ Felt Charcoal text. This makes "whose turn it is" the loudest signal in the app.
 - **Dice:** A physical rounded square (Lifted Slate, soft depth) in a tray, pips
   in Porcelain. Tumbles on roll and settles with a spring; idle dice float gently.
 - **Inputs (room code / name):** Label above in Muted Steel, field in Raised Slate
-  with Hairline border, focus ring in Porcelain. Mono for the code field.
+  with Hairline border, focus ring in Porcelain. The room code has its own field, four boxes in Mono (`CodeField`).
 - **Empty / Loading:** Skeletal shimmer blocks matching panel dimensions — never a
   spinner. Empty lobby = a composed "waiting for players" seat layout, not bare text.
 

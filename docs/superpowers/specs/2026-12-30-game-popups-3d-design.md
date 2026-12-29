@@ -61,13 +61,14 @@ the sides, because the scrolling area clips them.
 
 ## How
 
-**Window** (`Sheet`). Two new optional inputs, both for centred windows only: `art`,
-drawn standing on the top edge, and `footer`, kept below the scrolling part. With `art`
-the card takes the raised look and a centred title. Without them nothing changes. The
-picture sits beside the card, not inside it, because the card cuts off what leaves it;
-on Android it needs a higher elevation than the card or it is drawn behind. The two
-scale in together. The scrolling part runs to the card's edges and pads itself, so
-shadows are never cut, and its last lines fade while there is more below.
+**Window** (`SetupSheet`). `Sheet` was split instead of given more inputs: the dimmed
+backdrop with its keyboard handling (`Overlay`) and the drawing at the app's root
+(`usePresented`) are now shared, and the raised window has its own file. The other
+windows run through the same code as before. The picture sits beside the card, not inside
+it, because the card cuts off what leaves it; on Android it needs a higher elevation than
+the card or it is drawn behind. The two scale in together. The scrolling part runs to the
+card's edges and pads itself, so shadows are never cut, and its lines fade at the top and
+bottom while there is more to see.
 
 **Tiles** (`PictureTile`). Built on Home's `Slab`, which gains a blue face for the
 chosen state. White text on the blue must reach 4.5 to 1 where it sits; the preview's
@@ -81,7 +82,8 @@ them at twice Home's size, about 55 KB more. The models join `scripts/home3d`.
 
 **Board tiles** (`SeatBoard`). `BoardSurface` and `PawnShape` on one canvas, in the
 player's board theme, one large pawn per playing seat. Seats come from `seatColors`, so
-two players sit across from each other as in the game.
+two players sit across from each other as in the game. The boards are the slowest part to
+draw, so they come just after the window, while it is still growing onto the screen.
 
 **Die and pawns.** The game's own `Dice`, lying still, in the skin the player owns, so it
 is 2D for someone who chose 2D.
@@ -130,6 +132,26 @@ are selected.
   server.
 - How long Quick match takes to open, before and after. A run on real phones only if it
   gets slower.
+
+## What the checks found (30 December)
+
+- Everything fits without scrolling on an iPhone SE, an iPhone 18 Pro, an iPad and an
+  Android phone, also with too few coins. With the house rules open or the keyboard up the
+  list scrolls and the main button, or the code boxes with Join, stay in view. With
+  the system's text set very large, the fuller windows scroll a little.
+- All seven languages fit.
+- Vs AI (Frenzy, three players) and Pass & play (Blitz, four) started what was tapped.
+  Quick match, Create a room and Join sent the right request to the pretend server and
+  opened the right screen. An entry the player can't afford opened Get coins.
+- Six other windows were compared before and after, pixel by pixel. No difference beyond
+  what two pictures of the same version show.
+- Opening Quick match, with the code built as players get it: the window is on its way in
+  about 15 ms, as before. The boards follow about 30 ms later. All drawing is done after
+  about 85 ms on an iPhone simulator and 60 to 125 ms on an Android emulator, against 50
+  before. Not run on a real phone.
+- Fixed on the way: the code field's own letters showed through on Android, Join stopped
+  short of the edge on iPad, PLAY's two lines overflowed at large text sizes (on Home too).
+- The pictures came to about 260 KB, not the 225 KB planned.
 
 ## Shipping
 
