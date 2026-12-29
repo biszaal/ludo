@@ -20,7 +20,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { PanResponder, View, useWindowDimensions } from "react-native";
+import { PanResponder, View } from "react-native";
 import {
   cancelAnimation,
   Easing,
@@ -56,8 +56,8 @@ const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, 
 
 export function SpinSheet({ onClose }: { onClose: () => void }) {
   const t = useT();
-  const { width, height } = useWindowDimensions();
   const layout = useSpinLayout();
+  const { width, height } = layout;
   // Someone who asked for less motion gets a short, plain turn onto the prize. A
   // phone that struggles still gets the show; the wheel itself draws less.
   const full = useEffectsTier() !== "still";
@@ -80,7 +80,7 @@ export function SpinSheet({ onClose }: { onClose: () => void }) {
   const [shown, setShown] = useState<{ wheel: string; segments: Segment[] } | null>(waitingWheel);
   // What the window said when the spin set off. The store moves on to the next
   // spin the moment the server answers; the window waits for the wheel.
-  const [held, setHeld] = useState<{ label: string; streak: Streak | null; coins: number | null; gems: number | null } | null>(null);
+  const [held, setHeld] = useState<{ label: string; match: boolean; streak: Streak | null; coins: number | null; gems: number | null } | null>(null);
   const [paid, setPaid] = useState(true);
   const [prize, setPrize] = useState<Prize | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -217,7 +217,7 @@ export function SpinSheet({ onClose }: { onClose: () => void }) {
     setWinner(null);
     setPaid(false);
     setShown({ wheel: next.wheel, segments: next.segments });
-    setHeld({ label: label(state), streak: streakFor(state, streakDay, bonusClaimable), coins, gems });
+    setHeld({ label: label(state), match: next.source === "match", streak: streakFor(state, streakDay, bonusClaimable), coins, gems });
     tapLight();
     setPhase("spinning");
     setOff(speed, flick !== null);
@@ -303,6 +303,8 @@ export function SpinSheet({ onClose }: { onClose: () => void }) {
   const segments = shown?.segments ?? next?.segments ?? null;
   const wheelName = shown?.wheel ?? next?.wheel ?? "silver";
   const during = phase === "idle" ? null : held;
+  // Once a match spin has paid, its "2 left today" is out of date.
+  const chip = !during ? label(state) : phase === "won" && during.match ? (next?.source === "match" ? label(state) : "") : during.label;
   const streak = during ? during.streak : streakFor(state, streakDay, bonusClaimable);
   const view = tileView(state, Date.now());
   // Shown whenever nothing is owed, the locked first-game state included.
@@ -314,7 +316,7 @@ export function SpinSheet({ onClose }: { onClose: () => void }) {
   if (error) note = <SpinNote small={error} />;
   else if (prize) {
     const won = prize.gems ? t("spin.wonGems", { n: formatExact(prize.gems) }) : t("spin.wonCoins", { n: formatExact(prize.coins ?? 0) });
-    note = <SpinNote bright big={won} small={next ? undefined : nextIn} />;
+    note = <SpinNote key="prize" bright huge={winner !== null && !!shown?.segments[winner]?.jackpot} big={won} small={next ? undefined : nextIn} />;
   } else if (phase === "idle") {
     note = next ? (
       <SpinNote small={t(weak ? "spin.harder" : "spin.flickHint")} />
@@ -330,7 +332,7 @@ export function SpinSheet({ onClose }: { onClose: () => void }) {
       <View pointerEvents="none" style={{ position: "absolute", left: (width - beamsSide) / 2, top: layout.wheelTop + (layout.wheel - beamsSide) / 2 }}>
         <WheelBeams size={layout.wheel} reach={BEAMS_REACH} power={beams} />
       </View>
-      <SpinTitle layout={layout} title={t("spin.title")} wheel={during?.label ?? label(state)} metal={rimMetal(wheelName)} />
+      <SpinTitle layout={layout} title={t("spin.title")} wheel={chip} metal={rimMetal(wheelName)} />
       {segments ? (
         <View
           {...responder.panHandlers}

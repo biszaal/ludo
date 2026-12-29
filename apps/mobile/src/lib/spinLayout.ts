@@ -9,6 +9,9 @@
 export const WHEEL_AIR = { top: 0.03, bottom: 0.05 } as const;
 
 export interface SpinLayout {
+  /** The whole window. */
+  width: number;
+  height: number;
   /** Room at each side. */
   side: number;
   barTop: number;
@@ -47,5 +50,5 @@ export function spinLayout(width: number, height: number, insetTop: number, inse
   const wheel = Math.floor(Math.min(free / (1 - WHEEL_AIR.top - WHEEL_AIR.bottom), width * 1.12, 640));
   const seen = wheel * (1 - WHEEL_AIR.top - WHEEL_AIR.bottom);
   const wheelTop = from + (free - seen) / 2 - wheel * WHEEL_AIR.top;
-  return { side, barTop, titleTop, wheel, wheelTop, lampsTop, noteTop, noteHeight, button, buttonTop, buttonSide: (width - Math.min(column - 40, 420)) / 2, tight };
+  return { width, height, side, barTop, titleTop, wheel, wheelTop, lampsTop, noteTop, noteHeight, button, buttonTop, buttonSide: (width - Math.min(column - 40, 420)) / 2, tight };
 }

@@ -1,4 +1,6 @@
 /** The spin window has to fit everything on every screen the game runs on. */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { spinLayout, WHEEL_AIR } from "../src/lib/spinLayout";
 import { HALF } from "../src/render/wheelView";
@@ -31,5 +33,13 @@ describe("the spin window", () => {
     expect(l.buttonTop).toBeGreaterThanOrEqual(l.noteTop + l.noteHeight);
     expect(l.buttonTop + l.button + 5).toBeLessThanOrEqual(height - bottom);
     expect(l.buttonSide).toBeGreaterThanOrEqual(0);
+  });
+
+  // With one set, an Android 17 emulator showed the Hindi, Nepali and Bengali
+  // hints without their last word (the roll line did the same: rollCue.test.ts).
+  it("sets no line height, so no language is cut", () => {
+    const source = readFileSync(join(__dirname, "../src/components/SpinWindow.tsx"), "utf8");
+    expect(source).toContain("minimumFontScale");
+    expect(source).not.toMatch(/lineHeight:/);
   });
 });

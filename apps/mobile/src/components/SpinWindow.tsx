@@ -8,8 +8,9 @@
  */
 
 import { useEffect, useId, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
-import { Pressable, Text, View, useWindowDimensions, type LayoutChangeEvent } from "react-native";
-import Animated, { Easing, FadeIn, FadeOut } from "react-native-reanimated";
+import { Pressable, Text, View, type LayoutChangeEvent } from "react-native";
+import Animated, { Easing, FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
+import { useSafeAreaFrame, useSafeAreaInsets } from "react-native-safe-area-context";
 import { Canvas, Circle, Fill, Group, LinearGradient, RadialGradient, RoundedRect, vec } from "@shopify/react-native-skia";
 import { CoinGlyph } from "./CoinsPill";
 import { GemGlyph } from "./GemGlyph";
@@ -18,7 +19,7 @@ import { useWalletPulse } from "./WalletPulse";
 import { formatCompact } from "../lib/format";
 import { STREAK_METALS, type RimMetal, type Streak } from "../lib/spin";
 import { spinLayout, type SpinLayout } from "../lib/spinLayout";
-import { useLayout } from "../lib/useLayout";
+import { useEffectsTier } from "../lib/useMotion";
 import { useSheetHost } from "../store/sheetHost";
 import { font } from "../theme";
 import { useT } from "../i18n";
@@ -31,8 +32,8 @@ export function SpinWindow({ onClose, children }: { onClose: () => void; childre
   const id = useId();
   const present = useSheetHost((s) => s.present);
   const dismiss = useSheetHost((s) => s.dismiss);
-  const { width, height } = useWindowDimensions();
   const stage = useSpinLayout();
+  const { width, height } = stage;
   const middle = { x: width / 2, y: stage.wheelTop + stage.wheel / 2 };
   const window = (
     <Animated.View
@@ -57,9 +58,12 @@ export function SpinWindow({ onClose, children }: { onClose: () => void; childre
   return null;
 }
 
+/** From the app's own frame, not useWindowDimensions: on Android that height
+ *  leaves out the system bars, which the insets then take off a second time. */
 export function useSpinLayout(): SpinLayout {
-  const { width, height, insets } = useLayout();
-  return useMemo(() => spinLayout(width, height, insets.top, insets.bottom), [width, height, insets.top, insets.bottom]);
+  const { width, height } = useSafeAreaFrame();
+  const { top, bottom } = useSafeAreaInsets();
+  return useMemo(() => spinLayout(width, height, top, bottom), [width, height, top, bottom]);
 }
 
 export type Balances = Partial<Record<"coin" | "gem", { x: number; y: number }>>;
@@ -232,22 +236,34 @@ export function GoldButton({ label, onPress, disabled = false, height }: { label
   );
 }
 
-/** One line in the middle, and a quieter one under it. */
-export function SpinNote({ big, small, bright = false }: { big?: string; small?: string; bright?: boolean }) {
+/** One line in the middle, and a quieter one under it. A `bright` one is a prize
+ *  and pops in; a `huge` one is the jackpot. */
+export function SpinNote({ big, small, bright = false, huge = false }: { big?: string; small?: string; bright?: boolean; huge?: boolean }) {
+  const pops = useEffectsTier() !== "still" && bright;
+  // Never from nothing: iOS draws text once at its first size and stretches it.
+  const scale = useSharedValue(pops ? 0.4 : 1);
+  useEffect(() => {
+    scale.value = pops ? withSpring(1, { mass: 1, stiffness: 320, damping: 14 }) : 1;
+  }, [pops, scale]);
+  const pop = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   return (
     <View style={{ alignItems: "center", gap: 2 }}>
       {big ? (
-        <Text
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.6}
-          style={{ fontFamily: font.display, fontSize: bright ? 27 : 19, color: bright ? "#FFE06A" : "#FFFFFF", textAlign: "center", ...(bright && { textShadowColor: "#8A4300", textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 0.01 }) }}
-        >
-          {big}
-        </Text>
+        <Animated.View style={pop}>
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.6}
+            style={{ fontFamily: font.display, fontSize: huge ? 33 : bright ? 27 : 19, color: bright ? "#FFE06A" : "#FFFFFF", textAlign: "center", ...(bright && { textShadowColor: "#8A4300", textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 0.01 }) }}
+          >
+            {big}
+          </Text>
+        </Animated.View>
       ) : null}
+      {/* No lineHeight on any of these: with one, Android drops the last word of a
+          Hindi, Nepali or Bengali line. */}
       {small ? (
-        <Text numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontFamily: font.medium, fontSize: 14, lineHeight: 18, color: LILAC, textAlign: "center" }}>
+        <Text numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontFamily: font.medium, fontSize: 14, color: LILAC, textAlign: "center" }}>
           {small}
         </Text>
       ) : null}
