@@ -1,20 +1,27 @@
 /**
  * The emoji strip that opens from the bottom-left action cluster. One tap
  * sends the reaction (its ID goes over the wire; see lib/emoji.ts) and closes
- * the strip; the backdrop closes it without sending. Sprites are our own
- * generated set — no unicode emoji.
+ * the strip; the backdrop closes it without sending. The pictures are our own 3D
+ * set at rest — they move once sent, in the bubble.
  */
 
-import { useEffect } from "react";
-import { warmReactionSounds } from "../lib/sound";
 import { Image, Pressable, View } from "react-native";
 import Animated, { Easing, FadeIn, FadeOut } from "react-native-reanimated";
 import { Surface3D } from "./Surface3D";
 import { EMOJIS } from "../lib/emoji";
-import { playSound } from "../lib/sound";
+import { playSound, warmReactionSound } from "../lib/sound";
 import { tapLight } from "../lib/haptics";
 import { radius, space } from "../theme";
 import { useT } from "../i18n";
+
+/** Six to a row on every phone. A hair under a sixth: a true sixth can round up
+ *  and push the last one onto the next line. */
+const BUTTON_WIDTH = "16.66%";
+const BUTTON_HEIGHT = 54;
+/** At most; it gives way to the button on a narrow phone. */
+const PICTURE = 52;
+/** On a tablet the strip stops growing here, above the button that opened it. */
+const STRIP_MAX_WIDTH = 448;
 
 interface ReactionBarProps {
   onSend: (value: string) => void;
@@ -23,13 +30,6 @@ interface ReactionBarProps {
 
 export function ReactionBar({ onSend, onClose }: ReactionBarProps) {
   const t = useT();
-  // Build the reaction voices now rather than at launch — they are ~2MB of
-  // native players that most sessions never touch. Mount is early enough that
-  // they are loaded well before anyone can tap one. See warmReactionSounds.
-  useEffect(() => {
-    warmReactionSounds();
-  }, []);
-
   return (
     <View style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, zIndex: 20 }}>
       <Pressable accessibilityLabel={t("react.close")} style={{ flex: 1 }} onPress={onClose} />
@@ -42,13 +42,15 @@ export function ReactionBar({ onSend, onClose }: ReactionBarProps) {
         <Surface3D
           rad={radius.lg}
           edge={3}
-          faceStyle={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", paddingHorizontal: space.sm, paddingVertical: space.xs }}
+          style={{ width: "100%", maxWidth: STRIP_MAX_WIDTH }}
+          faceStyle={{ flexDirection: "row", flexWrap: "wrap", paddingHorizontal: space.sm, paddingVertical: 6 }}
         >
           {EMOJIS.map((emoji) => (
             <Pressable
               key={emoji.id}
               accessibilityRole="button"
               accessibilityLabel={`React: ${emoji.label}`}
+              onPressIn={() => warmReactionSound(emoji.sound)}
               onPress={() => {
                 playSound("tap");
                 tapLight();
@@ -56,12 +58,14 @@ export function ReactionBar({ onSend, onClose }: ReactionBarProps) {
                 onClose();
               }}
               style={({ pressed }) => ({
-                paddingHorizontal: 7,
-                paddingVertical: 6,
-                transform: [{ scale: pressed ? 1.2 : 1 }],
+                width: BUTTON_WIDTH,
+                height: BUTTON_HEIGHT,
+                alignItems: "center",
+                justifyContent: "center",
+                transform: [{ scale: pressed ? 1.18 : 1 }],
               })}
             >
-              <Image source={emoji.source} style={{ width: 34, height: 34 }} />
+              <Image source={emoji.still} fadeDuration={0} style={{ width: "100%", maxWidth: PICTURE, aspectRatio: 1 }} />
             </Pressable>
           ))}
         </Surface3D>

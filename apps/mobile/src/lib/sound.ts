@@ -33,7 +33,17 @@
 
 import { Platform } from "react-native";
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from "expo-audio";
-import { effectiveVolume, freshSlot, latencyFromTrial, leadFromLatencies, pickSlot, rewindLandsBeforePlay, type Slot } from "./soundPool";
+import {
+  effectiveVolume,
+  freshSlot,
+  latencyFromTrial,
+  leadFromLatencies,
+  neverPlayed,
+  pickSlot,
+  rewindLandsBeforePlay,
+  touchVoice,
+  type Slot,
+} from "./soundPool";
 import { setMeasuredSoundLead } from "./soundSync";
 import { useSettings } from "../store/settingsStore";
 
@@ -183,7 +193,7 @@ function buildPool(name: SoundName): void {
   slots[name] = Array.from({ length: spec.pool }, freshSlot);
   pools[name] = Array.from({ length: spec.pool }, (_, i) => {
     const player = createAudioPlayer(spec.source, { updateInterval: STATUS_INTERVAL_MS });
-    // The master at creation time, not 1 — the deferred reaction voices are
+    // The master at creation time, not 1 — the reaction voices are
     // built long after the slider was last moved, and a pool born at full
     // volume would be the one set of sounds that ignored it.
     player.volume = effectiveVolume(spec.volume, useSettings.getState().soundVolume);
@@ -238,15 +248,12 @@ function countPlayers(): number {
 }
 
 /**
- * Reaction voices, held back from launch.
- *
- * These eight are ~255KB each — about 2MB of the app's 2.6MB audio budget — and
- * they are only ever needed if someone opens the reaction bar in an online
- * match. Creating them up front meant every cold start paid for eight native
- * players most sessions never use. They are built when the reaction bar first
- * appears (warmReactionSounds), which is comfortably before anyone can tap one.
+ * Reaction voices, held back from launch. Most sessions never send an emoji, and
+ * a player each for all eighteen would cost Android more than the rest of the
+ * game's sounds together. So a voice gets a player when it is first wanted, and
+ * only the last few used keep theirs (soundPool.MAX_VOICES).
  */
-const DEFERRED: ReadonlySet<SoundName> = new Set<SoundName>([
+const VOICES: ReadonlySet<SoundName> = new Set<SoundName>([
   "laugh",
   "crying",
   "angry",
@@ -255,17 +262,48 @@ const DEFERRED: ReadonlySet<SoundName> = new Set<SoundName>([
   "shock",
   "thumbs",
   "gg",
+  "worried",
+  "please",
+  "luckySix",
+  "fire",
+  "cool",
+  "sneaky",
+  "eyeroll",
+  "dizzy",
+  "sleepy",
+  "love",
 ]);
 
+/** Voices that have a player now, the one used longest ago first. */
+let voicesKept: SoundName[] = [];
+
+/** Give a voice its player, and take one back from the voice unused longest. */
+function keepVoice(name: SoundName): void {
+  const { kept, drop } = touchVoice(voicesKept, name);
+  buildPool(name);
+  voicesKept = kept;
+  if (!drop) return;
+  const dropped = pools[drop];
+  delete pools[drop];
+  delete slots[drop];
+  for (const player of dropped ?? []) {
+    try {
+      player.remove();
+    } catch {
+      // already removed or context torn down
+    }
+  }
+  if (SOUND_DEBUG) debugLog(`dropped ${drop} (${countPlayers()} players total)`);
+}
+
 /**
- * Build the reaction voices. Called when the reaction bar mounts, which is the
- * last moment that is still comfortably ahead of anyone tapping one — creating
- * a player at tap time would swallow the first reaction while it loads.
+ * Get a reaction's voice loading. Called as a finger lands on its emoji, so the
+ * file has the length of the tap to load before it is played.
  */
-export function warmReactionSounds(): void {
+export function warmReactionSound(name: SoundName): void {
   if (!ready) return;
   try {
-    for (const name of DEFERRED) buildPool(name);
+    keepVoice(name);
   } catch {
     // A reaction that cannot load is silent, not fatal.
   }
@@ -292,7 +330,7 @@ export async function initSound(): Promise<void> {
   }
   try {
     for (const name of Object.keys(SPECS) as SoundName[]) {
-      if (DEFERRED.has(name)) continue;
+      if (VOICES.has(name)) continue;
       buildPool(name);
     }
     music = createAudioPlayer(require("../../assets/audio/music/music.wav"), {
@@ -431,7 +469,14 @@ export function playSound(name: SoundName): void {
     }
     return;
   }
-  if (!pools[name] && DEFERRED.has(name)) buildPool(name);
+  if (VOICES.has(name)) {
+    try {
+      keepVoice(name);
+    } catch (err) {
+      if (SOUND_DEBUG) debugLog(`voice ${name} FAILED ${String(err)}`);
+      return;
+    }
+  }
   const pool = pools[name];
   const mine = slots[name];
   if (!pool || pool.length === 0 || !mine) {
@@ -442,6 +487,9 @@ export function playSound(name: SoundName): void {
   const now = Date.now();
   const index = pickSlot(mine);
   const player = pool[index]!;
+  // A voice is often played for the first time while its file is still loading.
+  // Started now it sounds as soon as it can; a seek has nothing to act on yet.
+  const firstVoice = VOICES.has(name) && neverPlayed(mine[index]!);
   mine[index]!.busyUntil = now + SPECS[name].ms;
   try {
     // Seek unconditionally. All three states a pooled player can be in want a
@@ -455,7 +503,9 @@ export function playSound(name: SoundName): void {
     // adds a JS round trip across a saturated main thread. On iOS the play runs
     // inline and the seek does not, so a fired-and-forgotten seek lands after
     // its own play and the sound is lost.
-    if (rewindLandsBeforePlay(Platform.OS)) {
+    if (firstVoice) {
+      player.play();
+    } else if (rewindLandsBeforePlay(Platform.OS)) {
       void player.seekTo(0).catch(() => {});
       player.play();
     } else {

@@ -116,6 +116,15 @@ describe("generated assets", () => {
     }
   });
 
+  it("holds every reaction voice back from launch, inside the limit on players", () => {
+    const sound = readFileSync(join(SRC, "lib/sound.ts"), "utf8");
+    const voices = sound.match(/const VOICES: [^=]+= new Set<SoundName>\(\[([^\]]+)\]/)![1]!;
+    const emoji = readFileSync(join(SRC, "lib/emoji.ts"), "utf8");
+    expect([...voices.matchAll(/"(\w+)"/g)].map((m) => m[1]).sort()).toEqual(
+      [...emoji.matchAll(/sound: "(\w+)"/g)].map((m) => m[1]).sort(),
+    );
+  });
+
   it("gives a six its own chime, short enough to end before the next tap", () => {
     const source = readFileSync(join(SRC, "lib/sound.ts"), "utf8");
     const spec = source.match(/\n  six: \{ source: require\("\.\.\/\.\.\/(assets\/audio\/sfx\/six\.wav)"\), .*ms: (\d+) \}/);
