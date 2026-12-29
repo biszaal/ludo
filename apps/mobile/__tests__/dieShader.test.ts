@@ -10,7 +10,7 @@ import { createRequire } from "node:module";
 import { beforeAll, describe, expect, it } from "vitest";
 import { cubeFaces, rotateVec, type Vec3 } from "../src/render/dieMath";
 import { FACE_ROUND, restPose } from "../src/render/dieRoll";
-import { DIE_REACH, DIE_SKSL, dieUniforms, SHEET_COLUMNS, SHEET_ROWS, sideTiles } from "../src/render/dieShader";
+import { DIE_PROGRAMS, DIE_REACH, DIE_SKSL, dieUniforms, SHEET_COLUMNS, SHEET_ROWS, sideTiles } from "../src/render/dieShader";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 let CK: any;
@@ -41,11 +41,11 @@ const SIDE = Math.ceil(HALF * DIE_REACH * 2);
 type Turn = [number, number, number];
 /** The empty eighth tile, painted black. */
 const BLACK = [7, 7, 7, 7, 7, 7];
-function draw(turn: Turn, top: number | null = 5, polish = 0, tiles = sideTiles(top)) {
+function draw(turn: Turn, top: number | null = 5, polish = 0, tiles = sideTiles(top), look = { effect, sheet, own: [] as number[] }) {
   const surface = CK.MakeSurface(SIDE, SIDE);
   const canvas = surface.getCanvas();
   const paint = new CK.Paint();
-  paint.setShader(effect.makeShaderWithChildren(dieUniforms(...turn, tiles, HALF, 1, TILE, polish), [sheet]));
+  paint.setShader(look.effect.makeShaderWithChildren(dieUniforms(...turn, tiles, HALF, 1, TILE, polish, look.own), [look.sheet]));
   canvas.translate(SIDE / 2, SIDE / 2);
   canvas.drawPaint(paint);
   const data = surface.makeImageSnapshot().readPixels(0, 0, {
@@ -165,4 +165,116 @@ describe("the die, drawn", () => {
       expect(sum((x, y) => x + y < -14)).toBeGreaterThan(sum((x, y) => x + y > 14) * 1.12);
     }
   });
+});
+
+/** A program with a sheet that is `body` all over but for the last tile, which
+ *  is `ink`: what a side looks like, and what a mark on it looks like. */
+function made(material: "glass" | "metal", body: number[], ink: number[], own: number[] = []) {
+  let problem = "";
+  const program = CK.RuntimeEffect.Make(DIE_PROGRAMS[material], (e: string) => (problem = e));
+  expect(problem).toBe("");
+  const surface = CK.MakeSurface(TILE * SHEET_COLUMNS, TILE * SHEET_ROWS);
+  const canvas = surface.getCanvas();
+  canvas.clear(CK.Color(...body));
+  const p = new CK.Paint();
+  p.setColor(CK.Color(...ink));
+  canvas.drawRect(CK.XYWHRect(3 * TILE, TILE, TILE, TILE), p);
+  const picture = surface.makeImageSnapshot().makeShaderOptions(CK.TileMode.Clamp, CK.TileMode.Clamp, CK.FilterMode.Linear, CK.MipmapMode.None);
+  return { effect: program, sheet: picture, own };
+}
+const PLAIN = [0, 0, 0, 0, 0, 0];
+
+/** Where a die in this position is, well inside its outline, and which of those
+ *  spots are on a flat side. Worked out once: walking is slow. */
+const inside = new Map<Turn, { x: number; y: number; flat: boolean }[]>();
+function spots(turn: Turn, at: ReturnType<typeof draw>, flat = false) {
+  let found = inside.get(turn);
+  if (!found) {
+    const grid = new Map<string, ReturnType<typeof walk>>();
+    for (let y = 0; y < SIDE; y += 3) for (let x = 0; x < SIDE; x += 3) grid.set(`${x},${y}`, walk(turn, x, y));
+    found = [];
+    for (let y = 3; y < SIDE - 3; y += 3) for (let x = 3; x < SIDE - 3; x += 3) {
+      const hit = grid.get(`${x},${y}`);
+      if (hit && [[3, 0], [-3, 0], [0, 3], [0, -3]].every(([i, j]) => grid.get(`${x + i!},${y + j!}`))) found.push({ x, y, flat: hit.flat });
+    }
+    inside.set(turn, found);
+  }
+  return found.filter((s) => !flat || s.flat).map((s) => at(s.x, s.y));
+}
+const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
+
+describe("a glass die", () => {
+  const ice = () => made("glass", [0, 0, 0, 0], [255, 255, 255, 1], [42, 134, 234, 210, 238, 255].map((v) => v / 255));
+
+  it("lets the table through everywhere, and has no holes", () => {
+    const look = ice();
+    for (const turn of TURNS) {
+      const alphas = spots(turn, draw(turn, null, 0.95, PLAIN, look)).map(([, , , a]) => a / 255);
+      expect(Math.min(...alphas)).toBeGreaterThan(0.25);
+      expect(mean(alphas)).toBeLessThan(0.86);
+    }
+  }, 60_000);
+
+  it("is ice on any table, never grey", () => {
+    // It once was one half-clear side shaded towards black, and on the shop's
+    // dark plate that is a grey block.
+    const look = ice();
+    for (const [name, under] of [["shop", [30, 33, 39]], ["wood", [74, 53, 32]]] as const) {
+      for (const turn of TURNS) {
+        const seen = spots(turn, draw(turn, null, 0.95, PLAIN, look)).map(([r, g, b, a]) => [r, g, b].map((v, i) => (v * a) / 255 + under[i]! * (1 - a / 255)));
+        const [r, , b] = [0, 1, 2].map((i) => mean(seen.map((c) => c[i]!)));
+        expect(b! - r!, `${name}, turned by ${turn.map((v) => v.toFixed(2)).join(", ")}`).toBeGreaterThan(45);
+      }
+    }
+  }, 60_000);
+
+  it("keeps its numbers white, in the light and in the shade", () => {
+    const look = ice();
+    for (const turn of TURNS) {
+      for (const [r, , b, a] of spots(turn, draw(turn, null, 0, BLACK, look), true)) {
+        expect(a).toBe(255);
+        expect(Math.min(r, b)).toBeGreaterThan(225);
+      }
+    }
+  }, 60_000);
+});
+
+describe("a gold die", () => {
+  const gold = () => made("metal", [255, 199, 31, 1], [74, 42, 0, 1]);
+
+  it("is gold on every side: never olive, never grey", () => {
+    const look = gold();
+    for (const turn of TURNS) {
+      for (const [r, g, b, a] of spots(turn, draw(turn, null, 0, PLAIN, look))) {
+        expect(a).toBe(255);
+        expect(r).toBeGreaterThanOrEqual(g); // more green than red is olive
+        expect(r - b).toBeGreaterThan(20);
+      }
+    }
+  }, 60_000);
+
+  // The solid die's shine is a small white dot: 1 to 3% of what you see.
+  it("shines in every position: a gleam across it, not a dot", () => {
+    const look = gold();
+    for (const turn of TURNS) {
+      const blues = spots(turn, draw(turn, null, 0.95, PLAIN, look)).map(([, , b]) => b).sort((x, y) => x - y);
+      const body = blues[Math.floor(blues.length / 2)]!;
+      expect(blues.filter((b) => b > body + 40).length / blues.length).toBeGreaterThan(0.05);
+    }
+  }, 60_000);
+
+  it("shines yellow: the brightest spot is still gold, not white", () => {
+    const look = gold();
+    for (const turn of TURNS) {
+      for (const [r, , b] of spots(turn, draw(turn, null, 0.95, PLAIN, look))) expect(r - b).toBeGreaterThan(60);
+    }
+  }, 60_000);
+
+  it("keeps its numbers dark under the shine", () => {
+    const look = gold();
+    for (const turn of TURNS) {
+      const reds = spots(turn, draw(turn, null, 0.95, BLACK, look), true).map(([r]) => r);
+      expect(Math.max(...reds)).toBeLessThan(120);
+    }
+  }, 60_000);
 });
