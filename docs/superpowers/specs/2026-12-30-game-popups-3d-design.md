@@ -1,7 +1,7 @@
 # The game pop-ups in 3D
 
-Quick match, Play with friends, Play vs AI, and Pass & play. Waiting for Bishal's
-approval. He picked the look on 2026-12-30 from Chrome previews: picture tiles (A),
+Quick match, Play with friends, Play vs AI, and Pass & play. Approved
+by Bishal on 2026-12-30. He picked the look the same day from Chrome previews: picture tiles (A),
 with the section's picture on top of the window (from B), and for Quick match the
 die between two pawns.
 
@@ -34,12 +34,10 @@ Nothing changes in what a button does, in prices, in rules, or in who can play. 
 control there today stays, including the Mode row that shows only while online Blitz
 is on, "need coins" opening Get coins, the ad for a free entry, and Manage friends.
 
-### Faults fixed on the way
+### A fault fixed on the way
 
-- In Quick match the chosen card loses part of its outline, and card shadows are cut
-  off at the sides, because the scrolling area clips them.
-- The tiles say "need coins" in English in every language, although the translation
-  exists.
+In Quick match the chosen card loses part of its outline, and card shadows are cut off at
+the sides, because the scrolling area clips them.
 
 ## Not in this step
 
@@ -48,8 +46,7 @@ is on, "need coins" opening Get coins, the ad for a free entry, and Manage frien
 - The search for opponents and the welcome screens, which show the same small table
   picture. They come with the waiting room.
 - Words in these windows that are English in every language: the house rules, the
-  room notes, "1 vs 1", "4 players", "Pot", "Free". An old gap that deserves its own
-  change.
+  room notes, "1 vs 1", "4 players", "Free". An old gap that deserves its own change.
 
 ## Approaches
 
@@ -96,7 +93,8 @@ pressed.
 
 **Sizes** (`lib/setupWindow.ts`, pure and tested). Full size when the window fits
 between the status bar and the bottom of the screen, slim when it doesn't, and only then
-scrolling. In the preview everything fits an iPhone SE (375 x 667) without scrolling,
+scrolling. The size is settled when the window opens: opening the house rules or the
+keyboard only scrolls, so nothing changes size under a finger. In the preview everything fits an iPhone SE (375 x 667) without scrolling,
 except with the house rules open. On narrower phones the code boxes shrink so Join keeps
 at least 84 points. On tablets the window keeps its column width and everything grows
 with the usual tablet scale.
