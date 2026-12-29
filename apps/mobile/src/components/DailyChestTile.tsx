@@ -17,11 +17,11 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { HomePiece } from "./HomePiece";
-import { rewardTile, Slab } from "./Slab";
+import { LOADING_BAR, rewardTile, Slab } from "./Slab";
 import { CoinGlyph } from "./CoinsPill";
 import { chestPicture } from "../lib/homeArt";
 import { useFullMotion } from "../lib/useMotion";
-import { font, palette } from "../theme";
+import { font } from "../theme";
 import { useT } from "../i18n";
 
 interface DailyChestTileProps {
@@ -61,7 +61,7 @@ export function DailyChestTile({ onPress, claimable, streakDay, nextBonus, heigh
               {t("home.dailyBonus")}
             </Text>
             {loading ? (
-              <View style={{ width: 52, height: 8, marginVertical: 3, borderRadius: 4, backgroundColor: palette.liftedSlate, opacity: 0.6 }} />
+              <View style={{ width: 52, height: 8, marginVertical: 3, borderRadius: 4, backgroundColor: LOADING_BAR }} />
             ) : claimable ? (
               <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
                 <CoinGlyph size={Math.round(12 * k)} />

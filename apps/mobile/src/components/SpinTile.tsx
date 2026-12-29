@@ -15,7 +15,7 @@ import { useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
 import { useFullMotion } from "../lib/useMotion";
-import { rewardTile, Slab, slabSink } from "./Slab";
+import { LOADING_BAR, rewardTile, Slab, slabSink } from "./Slab";
 import { MiniWheel } from "./SpinWheel";
 import { formatCountdown, tileTickMs, tileView, type SpinState } from "../lib/spin";
 import { useSpin } from "../store/spinStore";
@@ -96,8 +96,10 @@ export function SpinTile({ state, onPress, height }: SpinTileProps) {
           </Slab>
           {live ? <ReadyGlow rad={rad} sunk={pressed ? slabSink(edge) : 0} /> : null}
           <View pointerEvents="none" style={[wheelSpot(k, pressed ? 1 : edge), { width: size, height: size }]}>
-            {/* Waiting, the wheel keeps its colours and dims; grey is for a spin not earned yet. */}
-            <View style={{ opacity: view.kind === "countdown" ? 0.7 : 1 }}>
+            {/* Waiting, the wheel keeps its colours and dims; grey is for a spin not earned yet.
+                Never flattened away: at full opacity this view would vanish from the native
+                tree, and moving the wheel to a new parent blanked it. */}
+            <View collapsable={false} style={{ opacity: view.kind === "countdown" ? 0.7 : 1 }}>
               <MiniWheel size={size} wheel={wheel} muted={view.kind === "locked"} />
             </View>
             {view.kind === "locked" ? <Lock /> : null}
@@ -207,7 +209,7 @@ function ReadyGlow({ rad, sunk }: { rad: number; sunk: number }) {
 export function SpinTilePlaceholder({ height }: { height: number }) {
   const { k, edge, rad, face } = rewardTile(height);
   const size = Math.round(WHEEL * k);
-  const bar = { height: 8, borderRadius: 4, backgroundColor: palette.liftedSlate, opacity: 0.6 } as const;
+  const bar = { height: 8, borderRadius: 4, backgroundColor: LOADING_BAR } as const;
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ flex: 1, minWidth: 0 }}>
       <Slab rad={rad} edge={edge} faceStyle={[face, { gap: 6 }]}>

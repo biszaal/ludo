@@ -17,6 +17,9 @@ export const SLAB_EDGE = 6;
 
 const FACE = "linear-gradient(#2C333F, #1C2129)";
 const UNDER = "#0C0F14";
+
+/** The flat bar that holds a line's place on a raised piece while it loads. */
+export const LOADING_BAR = "#3D4654";
 const LIT = "rgba(255,255,255,0.17)";
 
 interface SlabProps {
