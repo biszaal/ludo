@@ -38,7 +38,9 @@ const vec = (v: Vec3) => `float3(${num(v.x)}, ${num(v.y)}, ${num(v.z)})`;
 const lightOn = (n: Vec3) =>
   0.4 + 0.2 * (0.5 - 0.5 * n.y) + 0.12 * Math.max(0, -n.z) + 0.56 * Math.max(0, n.x * KEY.x + n.y * KEY.y + n.z * KEY.z);
 
-export const DIE_SKSL = `
+/** Every material starts with this: the skin's sheet, where the die is, and how
+ *  to find the spot on it a pixel looks at. */
+const SHAPE = `
 uniform shader sheet;    // the skin's six sides and the swirl
 uniform float3 right;    // the screen's directions, as the cube sees them
 uniform float3 down;
@@ -146,7 +148,10 @@ float4 ink(float3 at, float3 axis) {
   return float4(sheet.eval(corner + clamp((uv * 0.5 + 0.5) * tile, 0.5, tile - 0.5)));
 }
 
-half4 main(float2 xy) {
+`;
+
+/** The spot this pixel shows (at), the way it faces (n) and the skin there. */
+const LOOK = `half4 main(float2 xy) {
   float2 p = xy / halfEdge;
   float d = outline(p);
   float cover = clamp(0.5 - d / grain, 0.0, 1.0);
@@ -171,7 +176,9 @@ half4 main(float2 xy) {
   float3 dx = (right - slide * dot(right, axis)) * grain * 0.25;
   float3 dy = (down - slide * dot(down, axis)) * grain * 0.25;
   float4 skin = 0.25 * (ink(at + dx + dy, axis) + ink(at + dx - dy, axis) + ink(at - dx + dy, axis) + ink(at - dx - dy, axis));
+`;
 
+export const DIE_SKSL = `${SHAPE}${LOOK}
   // The light: from above on the left, and none of it comes from below.
   float facing = max(0.0, -n.z);
   float low = smoothstep(0.55, 1.25, p.y * 0.5 + 0.5) * (1.0 - facing) * 1.4;
@@ -185,6 +192,89 @@ half4 main(float2 xy) {
 
   return half4((skin * float4(shade, 1.0) * (1.0 - glint) + glint) * cover);
 }`;
+
+/**
+ * Frosted glass. The body is not a colour laid over the table: it is light the
+ * die picks up, a little more of it the further the eye looks through, and what
+ * is on the far sides comes through soft. Nothing in here darkens towards black,
+ * which on a dark table is what turns clear glass into a grey block.
+ */
+export const GLASS_SKSL = `${SHAPE}
+uniform float3 deep;     // the glass where it is thick
+uniform float3 pale;     // and where it catches the light
+float between(float3 v) { return max(min(v.x, v.y), min(max(v.x, v.y), v.z)); }
+
+${LOOK}
+  float facing = max(0.0, -n.z);
+  float lit = clamp((0.45 + 0.25 * (0.5 - 0.5 * n.y) + 0.5 * max(0.0, dot(n, KEY))) / 1.05, 0.0, 1.0);
+
+  // Through the body: bent on the way in, and out at the far side.
+  float3 go = refract(ray, normalize(bend + 0.00001), 0.78);
+  go = mix(go, float3(0.0001), step(abs(go), float3(0.0001)));
+  float3 wall = (sign(go) - at) / go;
+  float deepness = clamp(min(min(wall.x, wall.y), wall.z), 0.0, 3.0);
+  float3 back = at + go * deepness;
+  float3 b = abs(back);
+  float3 far = b.x > b.y && b.x > b.z ? float3(1.0, 0.0, 0.0) : b.y > b.z ? float3(0.0, 1.0, 0.0) : float3(0.0, 0.0, 1.0);
+  // What is drawn there, blurred.
+  float seen = 0.0;
+  for (int i = 0; i < 20; i++) {
+    float turn = float(i) * 2.399963;                  // the golden angle: no rings
+    float2 off = 0.30 * sqrt((float(i) + 0.5) / 20.0) * float2(cos(turn), sin(turn));
+    seen += ink(clamp(back + far.yzx * off.x + far.zxy * off.y, -1.0, 1.0), far).a;
+  }
+  seen /= 20.0;
+  float seam = 1.0 - between(b);                       // the edges at the back
+  float behind = exp(-seam * seam * 70.0);
+  float2 out2 = float2(dot(back, right), dot(back, down));
+  float2 pool = out2 - float2(0.42, 0.62);             // light gathers low on the right
+  float caught = exp(-dot(pool, pool) * 1.5);
+
+  float3 glass = mix(deep, pale, clamp(0.10 + 0.28 * lit * facing + 0.45 * caught + 0.40 * behind + 0.40 * seen, 0.0, 1.0));
+  float body = clamp(0.30 + 0.12 * deepness + 0.06 * lit + 0.14 * caught + 0.26 * behind + 0.24 * seen, 0.0, 0.92);
+  float4 c = float4(glass * body, body);
+
+  // The mark on this side, cut in white: in the shade it goes icy, not grey.
+  float4 mark = float4(skin.rgb * mix(mix(pale, float3(1.0), 0.6), float3(1.0), lit), skin.a);
+  c = mark + c * (1.0 - mark.a);
+
+  // Light along the near edges, and the glint.
+  float round = smoothstep(0.05, 0.62, between(abs(bend)));
+  float spot = pow(max(0.0, dot(float3(-2.0 * n.z * n.xy, 1.0 - 2.0 * n.z * n.z), KEY)), 26.0);
+  float shine = clamp(round * (0.20 + 0.55 * lit) + 0.8 * spot + 0.35 * pow(1.0 - facing, 3.0), 0.0, 1.0) * polish;
+  c = float4(mix(pale, float3(1.0), 0.35 + 0.65 * spot) * shine, shine) + c * (1.0 - shine);
+  return half4(c * cover);
+}`;
+
+/**
+ * Gold: the same die in the same light, but its shade is warm and its shine is
+ * gold. Yellow shaded towards black goes olive and white glare on it goes grey,
+ * and gold does neither. The shine is a soft gleam that lies across each side,
+ * as it does on a very slightly domed one, and slides over it in a roll.
+ */
+export const METAL_SKSL = `${SHAPE}${LOOK}
+  float3 b = abs(bend);
+  float edge = smoothstep(0.05, 0.62, max(min(b.x, b.y), min(max(b.x, b.y), b.z)));
+  float facing = max(0.0, -n.z);
+  float low = smoothstep(0.55, 1.25, p.y * 0.5 + 0.5) * (1.0 - facing) * 1.4;
+  float lit = (0.46 + 0.2 * (0.5 - 0.5 * n.y) + 0.12 * facing + 0.56 * max(0.0, dot(n, KEY)) - 0.10 * low) / ${num(lightOn(TOP))};
+  float dark = 1.0 - min(1.0, lit);
+  float3 c = skin.rgb * (1.0 - dark * float3(0.36, 0.52, 0.90));
+
+  float3 dome = normalize(bend + 0.00001) + 0.30 * at * (1.0 - axis) * (1.0 - edge);
+  float3 m = normalize(float3(dot(dome, right), dot(dome, down), dot(dome, into)));
+  float3 r = float3(-2.0 * m.z * m.xy, 1.0 - 2.0 * m.z * m.z);
+  float across = dot(r, float3(0.8173, -0.5763, 0.0)) - 0.16;
+  float along = dot(r, float3(-0.4002, -0.5803, -0.7093));
+  float gleam = exp(-across * across * 30.0) * smoothstep(0.20, 0.85, along);
+  float bare = smoothstep(0.35, 0.80, skin.r);          // not on the cut marks
+  float shine = 0.85 * gleam * mix(0.10, 1.0, bare) + edge * (0.12 + 0.75 * smoothstep(0.75, 1.15, lit)) + 0.10 * pow(1.0 - facing, 3.0);
+  return half4(half3(mix(c, float3(1.0, 0.95, 0.60), clamp(shine, 0.0, 1.0) * polish)), 1.0) * cover;
+}`;
+
+/** What each kind of die is drawn with. */
+export const DIE_PROGRAMS = { solid: DIE_SKSL, glass: GLASS_SKSL, metal: METAL_SKSL } as const;
+export type DieMaterial = keyof typeof DIE_PROGRAMS;
 
 /** Which tile each side wears, in the program's order, for the number on top and
  *  the way round it lies (dieMath.sidesTurn). Null is a die nobody has rolled: a
@@ -205,11 +295,36 @@ export function dieUniforms(
   pixel: number,
   tile: number,
   polish: number,
+  /** What only this material has: GLASS_SKSL's two colours. */
+  own: number[] = [],
 ): number[] {
   "worklet";
-  const x = restPose(rotateVec({ x: 1, y: 0, z: 0 }, ax, ay, az));
-  const y = restPose(rotateVec({ x: 0, y: 1, z: 0 }, ax, ay, az));
-  const z = restPose(rotateVec({ x: 0, y: 0, z: 1 }, ax, ay, az));
+  return axesUniforms(
+    restPose(rotateVec({ x: 1, y: 0, z: 0 }, ax, ay, az)),
+    restPose(rotateVec({ x: 0, y: 1, z: 0 }, ax, ay, az)),
+    restPose(rotateVec({ x: 0, y: 0, z: 1 }, ax, ay, az)),
+    tiles,
+    halfEdge,
+    pixel,
+    tile,
+    polish,
+    own,
+  );
+}
+
+/** The same for a die in any position, given where its three axes point. */
+export function axesUniforms(
+  x: Vec3,
+  y: Vec3,
+  z: Vec3,
+  tiles: number[],
+  halfEdge: number,
+  pixel: number,
+  tile: number,
+  polish: number,
+  own: number[] = [],
+): number[] {
+  "worklet";
   // The outline is what is left of the eight corners without the nearest and
   // the furthest, so each arm is pointed at the eye first.
   const r = 1 - FACE_ROUND;
@@ -235,5 +350,6 @@ export function dieUniforms(
     pixel / halfEdge,
     tile,
     polish,
+    ...own,
   ];
 }

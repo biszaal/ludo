@@ -28,7 +28,7 @@ import {
 import { useFullMotion } from "../lib/useMotion";
 import { diceSettle } from "../lib/haptics";
 import { DICE_SETTLE_MS, DICE_TURNS_X, DICE_TURNS_Y, FLAT_SPIN_REV_PER_MS } from "../lib/moveTiming";
-import { diceRenderParams } from "../render/diceSkins";
+import { diceRenderParams, hexRGB, type DiceRenderParams } from "../render/diceSkins";
 import {
   cubeFaces,
   faceMatrix,
@@ -69,6 +69,48 @@ function mixColor(rgb: [number, number, number], amt: number) {
   const p = Math.abs(amt);
   const ch = (v: number) => Math.round((target - v) * p + v);
   return Skia.Color((((255 << 24) | (ch(rgb[0]) << 16) | (ch(rgb[1]) << 8) | ch(rgb[2])) >>> 0));
+}
+
+/** What light looks like inside a glass die: between its two lighter colours. */
+function iceOf(sp: DiceRenderParams): [number, number, number] {
+  const [a, b] = sp.gradient ? sp.gradient.colors.slice(0, 2).map(hexRGB) : [sp.faceRGB, sp.faceRGB];
+  return a!.map((v, i) => Math.round((v + b![i]!) / 2)) as [number, number, number];
+}
+
+/** How solid a clear body is laid down. A little fuller than its clarity says:
+ *  flat, it has no depth to pick up colour in. */
+const bodyAlpha = (sp: DiceRenderParams) => Math.min(1, (1 - sp.clarity) * 1.35);
+
+interface Polish {
+  colors: string[];
+  stops: number[];
+}
+
+/**
+ * The light on a glass face, corner to corner. Null for every other die, which
+ * has the plain white sweep it always had. Glass gets the ice it is made of:
+ * white at part strength over a dark table is grey.
+ */
+function polishOf(sp: DiceRenderParams): Polish | null {
+  if (sp.material !== "glass") return null;
+  const [r, g, b] = iceOf(sp);
+  return { colors: [0.72, 0.26, 0, 0].map((a) => `rgba(${r},${g},${b},${a})`), stops: [0, 0.3, 0.46, 1] };
+}
+
+function polishShader(polish: Polish, from: [number, number], to: [number, number]) {
+  return Skia.Shader.MakeLinearGradient(
+    { x: from[0], y: from[1] },
+    { x: to[0], y: to[1] },
+    polish.colors.map((cc) => Skia.Color(cc)),
+    polish.stops,
+    TileMode.Clamp,
+  );
+}
+
+/** The dark line round a number: its own colour darkened, except on glass,
+ *  where white darkened would be grey. */
+function keylineOf(sp: DiceRenderParams) {
+  return sp.material === "glass" && sp.edgeRGB ? mixColor(sp.edgeRGB, -0.3) : mixColor(sp.pipRGB, -0.45);
 }
 
 /** The throw: how long the die takes to leave the table at the start of a roll. */
@@ -157,6 +199,7 @@ export function FlatDie(dice: DiceProps) {
    */
   const kit = useMemo(() => {
     const mix = mixColor;
+    const polish = polishOf(sp);
 
     // Opaque black; the per-frame airborne fade rides on setAlphaf instead of
     // a fresh Skia.Color every frame.
@@ -210,8 +253,9 @@ export function FlatDie(dice: DiceProps) {
     // Built at full white; the sheen strength and the face's own lambert term
     // multiply in through setAlphaf, which is what the per-frame rebuild did
     // by baking them into the gradient's own colors.
-    const glossShader =
-      sp.sheen > 0
+    const glossShader = polish
+      ? polishShader(polish, [-1, -1], [1, 1])
+      : sp.sheen > 0
         ? Skia.Shader.MakeLinearGradient(
             { x: -1, y: -1 },
             { x: -0.7, y: 0.45 },
@@ -256,7 +300,7 @@ export function FlatDie(dice: DiceProps) {
     // one layer, and this lays the whole layer down translucent. Fading each
     // face instead would let the overlapping cores show through as darker seams.
     const bodyLayer = sp.clarity > 0 ? Skia.Paint() : null;
-    bodyLayer?.setAlphaf(1 - sp.clarity);
+    bodyLayer?.setAlphaf(bodyAlpha(sp));
 
     return {
       shadow,
@@ -284,7 +328,7 @@ export function FlatDie(dice: DiceProps) {
       faceShader,
       glossShader,
       pipPathFor,
-      numeralKeyColor: mix(sp.pipRGB, -0.45),
+      numeralKeyColor: keylineOf(sp),
       numeralInkColor: mix(sp.pipRGB, 0),
     };
   }, [sp]);
@@ -404,12 +448,14 @@ export function FlatDie(dice: DiceProps) {
         })()
       : null;
 
+    const polish = polishOf(sp);
     const sheen =
       sp.sheen > 0
         ? (() => {
             const gloss = Skia.Paint();
             gloss.setAntiAlias(true);
             gloss.setShader(
+              polish ? polishShader(polish, [x, y], [x + size, y + faceH]) :
               Skia.Shader.MakeLinearGradient(
                 { x, y },
                 { x: x + size * 0.15, y: y + faceH * 0.72 },
@@ -444,9 +490,30 @@ export function FlatDie(dice: DiceProps) {
           frame.setStyle(PaintStyle.Stroke);
           frame.setStrokeWidth(size * 0.045);
           frame.setColor(Skia.Color(sp.frame));
+          if (sp.material === "glass") frame.setAlphaf(0.72);
           return frame;
         })()
       : null;
+
+    // Light that has gone through the glass and gathers low on the right.
+    const caught =
+      sp.material === "glass"
+        ? (() => {
+            const paint = Skia.Paint();
+            paint.setAntiAlias(true);
+            const [r, g, b] = iceOf(sp);
+            paint.setShader(
+              Skia.Shader.MakeRadialGradient(
+                { x: x + size * 0.7, y: y + faceH * 0.78 },
+                size * 0.72,
+                [0.8, 0.4, 0].map((a) => Skia.Color(`rgba(${r},${g},${b},${a})`)),
+                [0, 0.45, 1],
+                TileMode.Clamp,
+              ),
+            );
+            return paint;
+          })()
+        : null;
 
     const ink = Skia.Paint();
     ink.setAntiAlias(true);
@@ -520,7 +587,7 @@ export function FlatDie(dice: DiceProps) {
 
     // The landed face's half of the clear body — see `kit.bodyLayer`.
     const bodyLayer = sp.clarity > 0 ? Skia.Paint() : null;
-    bodyLayer?.setAlphaf(1 - sp.clarity);
+    bodyLayer?.setAlphaf(bodyAlpha(sp));
 
     return {
       edge,
@@ -534,6 +601,8 @@ export function FlatDie(dice: DiceProps) {
       faceRRect,
       motif,
       sheen,
+      caught,
+      keyline: keylineOf(sp),
       framePaint,
       ink,
       swirlInk,
@@ -789,6 +858,7 @@ export function FlatDie(dice: DiceProps) {
 
       // Polished finish: a light sweep off the top-left of the face, then a lit
       // rim just inside the edge. Matte skins (sheen 0) skip it entirely.
+      if (landedKit.caught) canvas.drawRRect(faceRRect, landedKit.caught);
       if (landedKit.sheen) {
         canvas.save();
         canvas.clipRRect(faceRRect, ClipOp.Intersect, true);
@@ -833,10 +903,10 @@ export function FlatDie(dice: DiceProps) {
           pass(w, Skia.Color(sp.glow), 1, 0);
           stroke.setMaskFilter(null);
         }
-        pass(w * NUMERAL_KEYLINE, mix(sp.pipRGB, -0.45), 1, 0);
-        if (sp.sheen > 0) {
+        pass(w * NUMERAL_KEYLINE, landedKit.keyline, 1, 0);
+        if (sp.sheen > 0 && sp.material !== "glass") {
           pass(w * 1.22, mix(sp.pipRGB, -0.55), Math.min(1, sp.sheen * 1.3), nr * 0.055);
-          pass(w * 1.22, mix(sp.pipRGB, 0.6), Math.min(1, sp.sheen * 1.5), -nr * 0.055);
+          pass(w * 1.22, sp.material === "metal" ? mix(sp.faceRGB, 0) : mix(sp.pipRGB, 0.6), Math.min(1, sp.sheen * 1.5), -nr * 0.055);
         }
         pass(w, mix(sp.pipRGB, 0), 1, 0);
       } else {

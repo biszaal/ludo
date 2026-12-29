@@ -19,7 +19,7 @@
 
 import { memo, useMemo } from "react";
 import { PixelRatio } from "react-native";
-import { PaintStyle, Skia, TileMode, type SkRuntimeEffect } from "@shopify/react-native-skia";
+import { PaintStyle, Skia, TileMode } from "@shopify/react-native-skia";
 import {
   cancelAnimation,
   Easing,
@@ -42,12 +42,12 @@ import { diceRenderParams } from "../render/diceSkins";
 import { rotateScaleAbout, sidesTurn, tumbleFaceValue } from "../render/dieMath";
 import { dieSheet } from "../render/dieFaces";
 import { DIE_EDGE, DIE_OVERHANG, HIT_AT, knockAt, landingTurn, throwLift, waitLift } from "../render/dieRoll";
-import { DIE_REACH, DIE_SKSL, dieUniforms, sideTiles } from "../render/dieShader";
+import { diePolish, dieProgram, materialUniforms } from "../render/dieProgram";
+import { DIE_REACH, dieUniforms, sideTiles } from "../render/dieShader";
 import { useSettings } from "../store/settingsStore";
 import { DieBox, useDieRoll, type DiceProps, type DieMotion } from "./DieShell";
 import { FlatDie } from "./FlatDie";
 
-let program: SkRuntimeEffect | null = null;
 /** Sharpest a side of the die is ever drawn, in pixels. Four of them across
  *  still fit the smallest picture every phone's graphics chip can take. */
 const TILE_MAX = 512;
@@ -151,18 +151,17 @@ export function SolidDie(dice: DiceProps) {
     ring.setStyle(PaintStyle.Stroke);
     ring.setColor(Skia.Color("#FFFFFF"));
 
-    program ??= Skia.RuntimeEffect.Make(DIE_SKSL);
     const tile = Math.min(TILE_MAX, Math.ceil(edge / pixel));
     const sheet = dieSheet(sp, tile);
     return {
       shadow,
       ring,
       die: Skia.Paint(),
-      program,
+      program: dieProgram(sp.material),
       sheet: sheet ? [sheet] : null,
       tile,
-      /** A polished die glints a little harder than a matte one. */
-      polish: sp.sheen > 0 || sp.clarity > 0 ? 0.95 : 0.8,
+      polish: diePolish(sp),
+      own: materialUniforms(sp),
     };
   }, [sp, edge, pixel]);
 
@@ -236,7 +235,7 @@ export function SolidDie(dice: DiceProps) {
       const half = (edge / 2) * (1 + GROW * lift); // comes towards the eye
       canvas.translate(c, middle);
       // The one thing made per frame: the program with this frame's position.
-      kit.die.setShader(kit.program.makeShaderWithChildren(dieUniforms(ax, ay, az, tiles, half, pixel, kit.tile, kit.polish), kit.sheet));
+      kit.die.setShader(kit.program.makeShaderWithChildren(dieUniforms(ax, ay, az, tiles, half, pixel, kit.tile, kit.polish, kit.own), kit.sheet));
       canvas.drawCircle(0, 0, half * DIE_REACH, kit.die);
       canvas.restore();
     }

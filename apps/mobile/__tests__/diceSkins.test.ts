@@ -15,7 +15,7 @@ import { DEFAULT_DICE_SKIN, DEFAULT_DIE, DICE_SKINS, diceRenderParams, resolveDi
 
 const HEX = /^#[0-9A-Fa-f]{6}$/;
 const ALLOWED_KEYS = ["id", "label", "price", "currency", "face",
-  "faceTop", "pip", "edge", "frame", "overlay", "sheen", "motif", "clarity"];
+  "faceTop", "pip", "edge", "frame", "overlay", "sheen", "motif", "clarity", "metal"];
 
 /** Independent of the implementation's own hexRGB — just parses a literal. */
 function rgbOf(hex: string): [number, number, number] {
@@ -148,6 +148,19 @@ describe("dice skin registry", () => {
     expect(g.frame).toBeDefined();
   });
 
+  it("sells Pure Gold: yellow, polished, and still the die its owners bought", () => {
+    // Asked for 2026-12-29: "more yellow (goldish) and shineier", "rename it to
+    // pure gold". The id stays, or everyone who owns it would lose it.
+    const g = DICE_SKINS.sovereign;
+    expect(g.id).toBe("sovereign");
+    expect(g.label).toBe("Pure Gold");
+    expect(g.metal).toBe(true);
+    const [r, y, b] = rgbOf(g.face!.type === "linear" ? g.face!.colors[1]! : g.face!.color);
+    expect(r).toBeGreaterThan(240);
+    expect(y / r).toBeGreaterThan(0.72); // under this it is orange
+    expect(b / r).toBeLessThan(0.25); // over this it is beige
+  });
+
   it("gives every non-classic skin its own face/pip treatment (no accidental duplicates)", () => {
     const nonClassic = Object.values(DICE_SKINS).filter((s) => s.id !== "classic");
     const signatures = new Set(nonClassic.map((s) => JSON.stringify([s.face, s.pip])));
@@ -225,6 +238,13 @@ describe("diceRenderParams", () => {
     expect(p.frame).toBe(king.frame);
     expect(p.overlay).toBe(king.overlay);
     expect(p.edgeRGB).toEqual(rgbOf(king.edge!));
+  });
+
+  it("says what the 3D die is made of", () => {
+    expect(diceRenderParams(DICE_SKINS.glacier).material).toBe("glass");
+    expect(diceRenderParams(DICE_SKINS.sovereign).material).toBe("metal");
+    expect(diceRenderParams(DICE_SKINS.bullion).material).toBe("solid");
+    expect(diceRenderParams(undefined).material).toBe("solid");
   });
 
   it("carries clarity through, and leaves every other skin opaque", () => {

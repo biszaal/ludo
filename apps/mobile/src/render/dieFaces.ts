@@ -46,9 +46,6 @@ const SHAPE_R = 0.24;
 
 /** Where a prestige skin's frame runs: inside the rounded edge, not over it. */
 const FRAME_AT = 0.874;
-/** A clear body is laid down a little fuller than when it is flat, or the
- *  light has nothing to sit on. */
-const CLEAR_SHARE = 0.8;
 
 const side = () => Skia.XYWHRect(-1, -1, 2, 2);
 
@@ -110,6 +107,8 @@ function drawFinish(canvas: SkCanvas, sp: DiceRenderParams) {
     appendMotif(path, sp.motif.kind, 0, 0, r);
     canvas.drawPath(path.detach(), p);
   }
+  // Glass gets its light from the program, where it moves, and has no frame.
+  if (sp.material === "glass") return;
   if (sp.sheen > 0) {
     const a = sp.sheen;
     canvas.drawRect(
@@ -152,10 +151,14 @@ function drawMarks(canvas: SkCanvas, sp: DiceRenderParams, value: number | null)
       canvas.restore();
     };
     if (glow) pass(w, glow, 1, 0, 0.12);
-    pass(w * NUMERAL_KEYLINE, shade(ink, -0.45));
-    if (sp.sheen > 0) {
+    // White darkened is grey, and a grey line on glass looks like dirt.
+    const line2 = sp.material === "glass" && sp.edgeRGB ? shade(rgbHex(sp.edgeRGB), -0.35) : shade(ink, -0.45);
+    pass(w * NUMERAL_KEYLINE, line2, sp.material === "glass" ? 0.7 : 1);
+    if (sp.sheen > 0 && sp.material !== "glass") {
       pass(w * 1.22, shade(ink, -0.55), Math.min(1, sp.sheen * 1.3), NUMERAL_FACE_R * 0.055);
-      pass(w * 1.22, shade(ink, 0.6), Math.min(1, sp.sheen * 1.5), -NUMERAL_FACE_R * 0.055);
+      // Cut into gold, the lit side of the cut is gold.
+      const lip = sp.material === "metal" ? rgbHex(sp.faceRGB) : shade(ink, 0.6);
+      pass(w * 1.22, lip, Math.min(1, sp.sheen * 1.5), -NUMERAL_FACE_R * 0.055);
     }
     pass(w, ink);
     return;
@@ -202,15 +205,15 @@ function drawSheet(sp: DiceRenderParams, tile: number): SkShader | null {
   const canvas = surface.getCanvas();
   const body = sp.gradient ? linear([-1, -1], [1, 1], sp.gradient.colors, sp.gradient.stops) : fill(rgbHex(sp.faceRGB));
   body.setAntiAlias(false);
-  body.setAlphaf(1 - sp.clarity * CLEAR_SHARE);
   // Shaped marks and numbers shrink to stay clear of a frame.
-  const shrink = sp.frame && sp.pipShape !== "dot" ? FRAME_AT - 0.07 : 1;
+  const shrink = sp.frame && sp.material !== "glass" && sp.pipShape !== "dot" ? FRAME_AT - 0.07 : 1;
   [1, 2, 3, 4, 5, 6, null].forEach((value, i) => {
     canvas.save();
     canvas.translate(((i % SHEET_COLUMNS) + 0.5) * tile, (Math.floor(i / SHEET_COLUMNS) + 0.5) * tile);
     canvas.scale(tile / 2, tile / 2);
     canvas.clipRect(side(), ClipOp.Intersect, false);
-    canvas.drawRect(side(), body);
+    // The program makes the body of a glass die; its sheet is only the marks.
+    if (sp.material !== "glass") canvas.drawRect(side(), body);
     drawFinish(canvas, sp);
     canvas.scale(shrink, shrink);
     drawMarks(canvas, sp, value);

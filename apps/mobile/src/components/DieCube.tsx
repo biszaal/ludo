@@ -23,6 +23,7 @@
  */
 
 import { useMemo } from "react";
+import { PixelRatio } from "react-native";
 import {
   BlurStyle,
   Canvas,
@@ -37,6 +38,9 @@ import {
 } from "@shopify/react-native-skia";
 import { diceRenderParams, type DiceSkin } from "../render/diceSkins";
 import { cubeFaces, faceMatrix, lambert, rotateVec, type Vec3 } from "../render/dieMath";
+import { dieSheet } from "../render/dieFaces";
+import { diePolish, dieProgram, materialUniforms } from "../render/dieProgram";
+import { axesUniforms, DIE_REACH, sideTiles } from "../render/dieShader";
 import { appendNumeral, NUMERAL_FACE_R, NUMERAL_KEYLINE, NUMERAL_STROKE, type Numeral } from "../render/dieNumerals";
 import { appendMotif, motifStyle } from "../render/faceMotifs";
 import { appendPip } from "../render/pipShapes";
@@ -46,6 +50,10 @@ import { shade } from "../theme";
  *  camera face stops being the one you look at first. */
 const AX = 0.42;
 const AY = 0.52;
+
+/** The neighbours are drawn as three tiles over a wider core; this is the size
+ *  at which a solid cube looks as big as they do. */
+const SOLID_FIT = 1.15;
 
 /** Value shown toward the camera; the other two follow from a standard die
  *  (opposite faces sum to 7), so a cube always reads 1 / 2 / 3. */
@@ -94,6 +102,28 @@ function dieCubePicture(skin: DiceSkin, size: number): SkPicture {
   shadow.setColor(Skia.Color("rgba(0,0,0,0.30)"));
   canvas.drawOval(Skia.XYWHRect(cx - H * 0.95, cy + H * 1.01, H * 1.9, H * 0.48), shadow);
 
+  // Glass is more than colours on six sides, so the shop shows the die that will
+  // be rolled, turned to stand like its neighbours.
+  if (sp.material === "glass") {
+    const pixel = 1 / PixelRatio.get();
+    const tile = Math.ceil((H * 2) / pixel);
+    const program = dieProgram(sp.material);
+    const sheet = dieSheet(sp, tile);
+    if (program && sheet) {
+      const [x, y, z] = [{ x: 1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: 1 }].map((v) => rotateVec(v, AX, AY, 0));
+      const die = Skia.Paint();
+      die.setShader(
+        program.makeShaderWithChildren(
+          axesUniforms(x!, y!, z!, sideTiles(FRONT), H * SOLID_FIT, pixel, tile, diePolish(sp), materialUniforms(sp)),
+          [sheet],
+        ),
+      );
+      canvas.translate(cx, cy);
+      canvas.drawCircle(0, 0, H * DIE_REACH, die);
+      return rec.finishRecordingAsPicture();
+    }
+  }
+
   const visible = cubeFaces(FRONT)
     .map((face) => ({
       face,
@@ -110,15 +140,6 @@ function dieCubePicture(skin: DiceSkin, size: number): SkPicture {
   const topFace = sp.topFaceRGB || sp.topGradient
     ? visible.reduce((a, b) => (b.n.y < a.n.y ? b : a)).face
     : null;
-
-  // A clear body (DiceSkin.clarity): cores and faces go down opaque into one
-  // layer, laid down translucent, so the overlapping cores never show through
-  // as darker seams. The finish and the marks go on top at full strength.
-  const glass = sp.clarity > 0 ? Skia.Paint() : null;
-  if (glass) {
-    glass.setAlphaf(1 - sp.clarity);
-    canvas.saveLayer(glass);
-  }
 
   // Pass 1 — oversized dark cores behind the faces, so the wedges left by the
   // rounded face corners read as the die's own edges instead of as a gap
@@ -152,7 +173,7 @@ function dieCubePicture(skin: DiceSkin, size: number): SkPicture {
   const faceRect = Skia.RRectXY(Skia.XYWHRect(-1, -1, 2, 2), 0.48, 0.48);
 
   // Everything drawn over a face's fill: ornament, finish, frame and marks,
-  // in face-local units. Its own pass for a clear body (see `glass`).
+  // in face-local units.
   const finishFace = (face: (typeof visible)[number]["face"], n: Vec3) => {
     // Ornament behind the numeral, clipped to the face. `scale` is a fraction
     // of the die's WIDTH, and a face spans 2 local units, hence the doubling.
@@ -308,18 +329,8 @@ function dieCubePicture(skin: DiceSkin, size: number): SkPicture {
       facePaint.setColor(Skia.Color(shade(flat, -0.46 + 0.62 * lambert(n))));
     }
     canvas.drawRRect(faceRect, facePaint);
-    if (!glass) finishFace(face, n);
+    finishFace(face, n);
     canvas.restore();
-  }
-
-  if (glass) {
-    canvas.restore();
-    for (const { face, n, u, v } of visible) {
-      canvas.save();
-      canvas.concat(Skia.Matrix(faceMatrix(u, v, n, H, cx, cy)));
-      finishFace(face, n);
-      canvas.restore();
-    }
   }
 
   return rec.finishRecordingAsPicture();
