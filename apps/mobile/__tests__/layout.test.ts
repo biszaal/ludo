@@ -20,7 +20,9 @@ import {
   HOME_GUEST_STRIP,
   HOME_NATURAL,
   layoutTier,
+  PHONE_STRIP_BOTTOM,
   railedBoardSize,
+  reactionStripBottom,
   stackedBoardSize,
   TABLET_MIN_SHORT_SIDE,
   uiScale,
@@ -242,5 +244,24 @@ describe("frenzyDieSize", () => {
 
   it("stays big enough to read and to tap on the narrowest", () => {
     expect(frenzyDieSize(320, 48, DIE_SHAPE["3d"].width)).toBe(36);
+  });
+});
+
+describe("reactionStripBottom", () => {
+  // iPad 13": the turn message, its second line and the buttons, at the
+  // tablet text size. Below them is only the home bar's own 20pt.
+  const footer = 119;
+
+  it("sits above the turn message on a tablet, home bar included", () => {
+    expect(reactionStripBottom("tablet", footer, 20)).toBe(20 + footer + space.sm);
+  });
+
+  it("follows a taller message, in a language that wraps", () => {
+    expect(reactionStripBottom("tablet", footer + 24, 20)).toBe(reactionStripBottom("tablet", footer, 20) + 24);
+  });
+
+  it("keeps its place on phones, and in landscape where the message is elsewhere", () => {
+    expect(reactionStripBottom("phone", footer, 34)).toBe(PHONE_STRIP_BOTTOM);
+    expect(reactionStripBottom("tablet", 0, 20)).toBe(PHONE_STRIP_BOTTOM);
   });
 });

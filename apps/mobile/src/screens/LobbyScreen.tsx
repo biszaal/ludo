@@ -31,12 +31,14 @@ import { CoinGlyph } from "../components/CoinsPill";
 import { copyCode, inviteRoomOnWhatsApp, shareInvite } from "../lib/invite";
 import { formatCompact } from "../lib/format";
 import { potFor } from "../lib/economy";
+import { useLayout } from "../lib/useLayout";
 import { font, palette, radius, space, teamColor } from "../theme";
 import { colorLabel, useT } from "../i18n";
 
 
 export function LobbyScreen() {
   const t = useT();
+  const { isTablet, maxWidth } = useLayout();
   const roomCode = useOnlineStore((s) => s.roomCode);
   const gameId = useOnlineStore((s) => s.gameId);
   const lobby = useOnlineStore((s) => s.lobby);
@@ -129,13 +131,26 @@ export function LobbyScreen() {
       <TableBackground />
       {/* Code, seat list and the start block do not fit a landscape phone.
           flexGrow leaves the space-between layout untouched wherever it fits
-          and scrolls rather than clipping where it doesn't. */}
+          and scrolls rather than clipping where it doesn't.
+          A tablet has far more room than this needs, so there it keeps to the
+          app's column and stays together: the auto margins under the header and
+          the start block put the spare height around it, not through it. */}
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={{ flexGrow: 1, paddingHorizontal: space.xl, paddingTop: space.sm, justifyContent: "space-between" }}
+        contentContainerStyle={{
+          flexGrow: 1,
+          width: "100%",
+          maxWidth,
+          alignSelf: "center",
+          paddingHorizontal: space.xl,
+          paddingTop: space.sm,
+          // The start block's own margin is spoken for on a tablet.
+          paddingBottom: isTablet ? space.lg : 0,
+          justifyContent: "space-between",
+        }}
         showsVerticalScrollIndicator={false}
       >
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: isTablet ? "auto" : 0 }}>
           <Text style={{ fontFamily: font.display, fontSize: 22, color: palette.porcelain }}>{t("lobby.title")}</Text>
           <Button label={t("lobby.leave")} onPress={confirmLeave} variant="ghost" />
         </View>
@@ -210,7 +225,7 @@ export function LobbyScreen() {
         </View>
 
         {/* Players */}
-        <View style={{ flexGrow: 1, justifyContent: "center", gap: space.sm }}>
+        <View style={[{ gap: space.sm }, isTablet ? { marginVertical: space.xxl } : { flexGrow: 1, justifyContent: "center" }]}>
           <Text style={{ fontFamily: font.medium, fontSize: 13, color: palette.mutedSteel }}>
             PLAYERS ({lobby.length}/4)
           </Text>
@@ -261,7 +276,7 @@ export function LobbyScreen() {
         </View>
 
         {/* Start / wait */}
-        <View style={{ gap: space.sm, marginBottom: space.lg }}>
+        <View style={{ gap: space.sm, marginBottom: isTablet ? "auto" : space.lg }}>
           <ConnectionStrip showErrors={false} />
           {error ? <Text style={{ fontFamily: font.regular, fontSize: 13, color: teamColor.red, textAlign: "center" }}>{error}</Text> : null}
           {isHost ? (

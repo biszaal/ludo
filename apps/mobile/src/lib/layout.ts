@@ -76,6 +76,17 @@ export function gameColumnWidth(shape: GameShape, tier: LayoutTier, width: numbe
   return contentMaxWidth(tier) ?? width;
 }
 
+/** How far up the screen the emoji strip opens on a phone: over the buttons
+ *  and the second line of the turn message. */
+export const PHONE_STRIP_BOTTOM = 108;
+
+/** On a tablet there is room to clear the whole message, so the strip opens on
+ *  top of it. `footer` is the measured height of the message and the buttons;
+ *  0 means they are not below the board (landscape, where they are in the rail). */
+export function reactionStripBottom(tier: LayoutTier, footer: number, insetBottom: number): number {
+  return tier === "tablet" && footer > 0 ? insetBottom + footer + space.sm : PHONE_STRIP_BOTTOM;
+}
+
 /** Portrait: the board is capped by the column's width and by the slice of
  *  window height left once the chip rows, message and buttons take theirs.
  *  Unchanged from the portrait-only build — same numbers, same board. */

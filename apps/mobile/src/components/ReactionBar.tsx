@@ -24,11 +24,16 @@ const PICTURE = 52;
 const STRIP_MAX_WIDTH = 448;
 
 interface ReactionBarProps {
+  /** The game's own column: the strip lines up with its left edge, not the
+   *  screen's, which on a tablet is far from the board. */
+  columnWidth: number;
+  /** Distance from the bottom of the screen; see layout.ts. */
+  bottom: number;
   onSend: (value: string) => void;
   onClose: () => void;
 }
 
-export function ReactionBar({ onSend, onClose }: ReactionBarProps) {
+export function ReactionBar({ columnWidth, bottom, onSend, onClose }: ReactionBarProps) {
   const t = useT();
   return (
     <View style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, zIndex: 20 }}>
@@ -36,8 +41,9 @@ export function ReactionBar({ onSend, onClose }: ReactionBarProps) {
       <Animated.View
         entering={FadeIn.duration(140).easing(Easing.out(Easing.cubic))}
         exiting={FadeOut.duration(120)}
-        // Just above the bottom-left cluster (44px buttons + status block).
-        style={{ position: "absolute", bottom: 108, left: space.xl, right: space.xl }}
+        // A tap beside the strip still reaches the backdrop and closes it.
+        pointerEvents="box-none"
+        style={{ position: "absolute", bottom, width: "100%", maxWidth: columnWidth, alignSelf: "center", paddingHorizontal: space.xl }}
       >
         <Surface3D
           rad={radius.lg}
