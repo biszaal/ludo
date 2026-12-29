@@ -1,6 +1,7 @@
 /**
  * The writing on the reward wheel, as one picture laid over its face: each
- * wedge's amount, its coin or gem, and the "Very rare" tag. Drawn once per wheel
+ * wedge's amount with its coin or gem, or the picture of a special prize, and the
+ * "Very rare" tag. Drawn once per wheel
  * into ordinary memory; the live face bends and lights it with everything else.
  */
 
@@ -18,7 +19,7 @@ import {
   type SkPaint,
   type SkShader,
 } from "@shopify/react-native-skia";
-import type { Segment } from "../lib/spin";
+import type { Segment, WedgeItem } from "../lib/spin";
 import { DIGIT_HEIGHT, DIGITS } from "./wheelDigits";
 import { wedgeLabels, type WedgeLabel } from "./wheelPaint";
 
@@ -160,11 +161,14 @@ export interface WheelLabels {
 
 let last: { key: string; made: WheelLabels | null } | null = null;
 
+/** The special prizes' pictures (scripts/prize3d), once the phone has read them. */
+export type PrizePictures = Partial<Record<WedgeItem, SkImage>>;
+
 /** The picture for these prizes, `pixels` across at most. Null only if the
- *  phone has no memory for it. */
-export function wheelLabels(segments: readonly Segment[], veryRare: string, pixels: number): WheelLabels | null {
+ *  phone has no memory for it. A special prize without its picture is left blank. */
+export function wheelLabels(segments: readonly Segment[], veryRare: string, pixels: number, prizes: PrizePictures = {}): WheelLabels | null {
   const side = Math.min(MAX_SIDE, Math.ceil(pixels));
-  const key = JSON.stringify([segments, veryRare, side]);
+  const key = JSON.stringify([segments, veryRare, side, Object.keys(prizes)]);
   if (last?.key === key) return last.made;
   const surface = Skia.Surface.Make(side, side);
   let made: WheelLabels | null = null;
@@ -174,11 +178,16 @@ export function wheelLabels(segments: readonly Segment[], veryRare: string, pixe
     canvas.translate(unit, unit);
     canvas.scale(unit, unit);
     wedgeLabels(segments).forEach((l) => {
-      amount(canvas, l, -l.textR);
+      if (l.text) amount(canvas, l, -l.textR);
       canvas.save();
       canvas.translate(0, -l.iconR);
       canvas.scale(l.iconSize, l.iconSize);
-      (l.icon === "gem" ? drawGem : drawCoin)(canvas);
+      if (l.icon === "gem") drawGem(canvas);
+      else if (l.icon === "coin") drawCoin(canvas);
+      else {
+        const image = prizes[l.icon];
+        if (image) canvas.drawImageRectOptions(image, Skia.XYWHRect(0, 0, image.width(), image.height()), Skia.XYWHRect(-1, -1, 2, 2), FilterMode.Linear, MipmapMode.Linear, fill("#FFFFFF"));
+      }
       canvas.restore();
       if (l.tag) tag(canvas, l.tag, veryRare, unit);
       canvas.rotate(360 / segments.length, 0, 0);

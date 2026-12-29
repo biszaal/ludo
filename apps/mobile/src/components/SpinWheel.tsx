@@ -33,10 +33,10 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 import { Canvas, FilterMode, MipmapMode, Picture, Skia, useImage, type SkRuntimeEffect } from "@shopify/react-native-skia";
-import { rimMetal, type RimMetal, type Segment } from "../lib/spin";
+import { rimMetal, type RimMetal, type Segment, type WedgeItem } from "../lib/spin";
 import { useEffectsTier } from "../lib/useMotion";
 import { bulbLevel, finishAt, liftAt, pegPush } from "../lib/wheelMotion";
-import { wheelLabels } from "../render/wheelLabels";
+import { wheelLabels, type PrizePictures } from "../render/wheelLabels";
 import { METAL, topWedge, wedgePaint } from "../render/wheelPaint";
 import { WHEEL_SKSL, wheelUniforms } from "../render/wheelShader";
 import { BEHIND, BULB_R, BULB_Z, BULBS, FACE_BOX, FACE_R, HALF, LIGHTS, PIVOT, POINTER_BOX, project, projectPolar, TILT } from "../render/wheelView";
@@ -64,8 +64,26 @@ const MINI: Record<Metal | "muted", ImageSourcePropType> = {
   gold: require("../../assets/images/wheel/mini-gold.webp"),
   muted: require("../../assets/images/wheel/mini-muted.webp"),
 };
+export const PRIZE_PICTURE: Record<WedgeItem, number> = {
+  box: require("../../assets/images/wheel/prize-box.webp"),
+  avatar: require("../../assets/images/wheel/prize-avatar.webp"),
+  dice: require("../../assets/images/wheel/prize-dice.webp"),
+};
 const SHADE: ImageSourcePropType = require("../../assets/images/wheel/shade.webp");
 const RAYS: ImageSourcePropType = require("../../assets/images/wheel/rays.webp");
+
+/** The pictures this wheel needs, all at once: null until every one is read. */
+function usePrizePictures(segments: readonly Segment[]): PrizePictures | null {
+  const on = (item: WedgeItem) => segments.some((s) => "item" in s && s.item === item);
+  const [needsBox, needsAvatar, needsDice] = [on("box"), on("avatar"), on("dice")];
+  const box = useImage(needsBox ? PRIZE_PICTURE.box : null);
+  const avatar = useImage(needsAvatar ? PRIZE_PICTURE.avatar : null);
+  const dice = useImage(needsDice ? PRIZE_PICTURE.dice : null);
+  return useMemo(() => {
+    if ((needsBox && !box) || (needsAvatar && !avatar) || (needsDice && !dice)) return null;
+    return { ...(needsBox && box && { box }), ...(needsAvatar && avatar && { avatar }), ...(needsDice && dice && { dice }) };
+  }, [needsBox, needsAvatar, needsDice, box, avatar, dice]);
+}
 
 let program: SkRuntimeEffect | null | undefined;
 const wheelProgram = () => (program ??= Skia.RuntimeEffect.Make(WHEEL_SKSL));
@@ -201,13 +219,14 @@ export function SpinWheel({ segments, wheel, rotation, landingFrom, size, winner
   const stage = size / shrink;
   const box = { left: FACE_BOX.x * size, top: FACE_BOX.y * size, width: FACE_BOX.width * stage, height: FACE_BOX.height * stage };
   // Built once: the picture below is recorded afresh every frame of a spin.
+  const pictures = usePrizePictures(segments);
   const kit = useMemo(() => {
-    const labels = wheelLabels(segments, veryRare, ((2 * FACE_R) / (2 * HALF)) * stage * dpr);
+    const labels = wheelLabels(segments, veryRare, ((2 * FACE_R) / (2 * HALF)) * stage * dpr, pictures ?? {});
     const effect = wheelProgram();
     return effect && labels
       ? { effect, labels: [labels.shader], side: labels.side, paint: Skia.Paint(), count, gold: topWedge(segments), metal: METAL[metal], colors: wedgePaint(segments) }
       : null;
-  }, [segments, veryRare, stage, dpr, count, metal]);
+  }, [segments, veryRare, stage, dpr, count, metal, pictures]);
   const face = useDerivedValue(() => {
     const rec = Skia.PictureRecorder();
     const canvas = rec.beginRecording(Skia.XYWHRect(0, 0, box.width, box.height));

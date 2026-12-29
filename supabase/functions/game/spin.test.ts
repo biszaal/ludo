@@ -109,3 +109,19 @@ Deno.test("a database error is logged for the function logs", async () => {
   }
   assertEquals(logged.map((l) => l[0]), ["[spinState]", "[spinClaim]"]);
 });
+
+// 0106: only an app that says it can draw the new prizes is given them.
+Deno.test("an app that can draw the new prizes gets them, an older one never does", async () => {
+  const f = fake({
+    spin_status: () => ({ data: { enabled: true } }),
+    spin_status_items: () => ({ data: { enabled: true, next: { segments: [{ item: "box", w: 1 }] } } }),
+    spin_claim: () => ({ data: { ok: true, prize: { coins: 25 } } }),
+    spin_claim_items: () => ({ data: { ok: true, prize: { item: "avatar.kito" } } }),
+  });
+  assertEquals((await body(await opSpinState(f.admin, ME))).next, undefined);
+  assertEquals((await body(await opSpinState(f.admin, ME, true))).next.segments[0].item, "box");
+  assertEquals((await body(await opSpinClaim(f.admin, ME, "daily", REQ))).prize, { coins: 25 });
+  assertEquals((await body(await opSpinClaim(f.admin, ME, "daily", REQ, true))).prize, { item: "avatar.kito" });
+  assertEquals(f.calls("spin_claim_items")[0].args, { p_user: ME, p_source: "daily", p_request_id: REQ });
+  assertEquals(f.calls("spin_status_items")[0].args, { p_user: ME });
+});

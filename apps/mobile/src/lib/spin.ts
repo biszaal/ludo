@@ -11,8 +11,24 @@
 
 export type SpinSource = "first" | "daily" | "match";
 
-/** One wedge; `w` is its weight. `jackpot` (0093) arrives only while jackpots are switched on. */
-export type Segment = { coins: number; w: number; jackpot?: boolean } | { gems: number; w: number; jackpot?: boolean };
+/** A wedge that is not an amount (0106): a mystery box, an avatar, a dice design. */
+export type WedgeItem = "box" | "avatar" | "dice";
+
+/** One wedge; `w` is its weight. `jackpot` (0093) arrives only while jackpots are
+ *  switched on, `item` only while the new prizes are. */
+export type Segment =
+  | { coins: number; w: number; jackpot?: boolean }
+  | { gems: number; w: number; jackpot?: boolean }
+  | { item: WedgeItem; w: number; jackpot?: boolean };
+
+/** What a spin paid: coins, gems, or `item`, the sku of an avatar or dice design
+ *  the player now owns. `box`: the coins or gems came out of a mystery box. */
+export interface Prize {
+  coins?: number;
+  gems?: number;
+  item?: string;
+  box?: boolean;
+}
 
 /** spin_status, as the server sends it. Only `enabled` is present when off. */
 export interface SpinState {

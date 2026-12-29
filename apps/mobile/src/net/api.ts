@@ -16,7 +16,7 @@ import { APP_VERSION } from "../lib/appVersion";
 import type { SearchPhase } from "../lib/quickSearch";
 import { GameReleasedError, OnlineAccount } from "../lib/onlineAccount";
 import type { ReferralsResponse } from "../lib/referrals";
-import type { Segment, SpinSource, SpinState } from "../lib/spin";
+import type { Prize, Segment, SpinSource, SpinState } from "../lib/spin";
 
 export interface GameRow {
   id: string;
@@ -632,10 +632,11 @@ export async function claimDailyBonus(): Promise<DailyBonusResult> {
   return await callGame<DailyBonusResult>("dailyBonus");
 }
 
-/** Reward spin (0086): what this player is owed, and the wheel the next spin uses. */
+/** Reward spin (0086): what this player is owed, and the wheel the next spin uses.
+ *  `items` tells the server this app can draw the prizes of 0106. */
 export async function getSpinState(): Promise<SpinState> {
   await ensureSignedIn();
-  return await callGame<SpinState>("spinState");
+  return await callGame<SpinState>("spinState", { items: true });
 }
 
 export type SpinClaim =
@@ -645,7 +646,7 @@ export type SpinClaim =
       wheel: string;
       segments: Segment[];
       segment: number;
-      prize: { coins?: number; gems?: number };
+      prize: Prize;
       balance: number;
       gems: number;
       status: SpinState;
@@ -655,7 +656,7 @@ export type SpinClaim =
 /** Take a spin. The server picks and pays; a retry with the same id never pays twice. */
 export async function claimSpin(source: SpinSource, requestId: string): Promise<SpinClaim> {
   await ensureSignedIn();
-  return await callGame<SpinClaim>("spinClaim", { source, requestId });
+  return await callGame<SpinClaim>("spinClaim", { source, requestId, items: true });
 }
 
 /** Last-resort grant for a player sitting at zero, once a day. */

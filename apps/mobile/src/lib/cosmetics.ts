@@ -32,6 +32,16 @@ export function cosmeticItems(category: CosmeticCategory): CosmeticItem[] {
   }
 }
 
+/** The avatar or dice design a sku names. Null for one this build cannot draw:
+ *  the server's catalog can be ahead of an app that has not updated. */
+export function wearable(sku: string): { category: "avatar" | "dice"; item: CosmeticItem } | null {
+  for (const category of ["avatar", "dice"] as const) {
+    const item = cosmeticItems(category).find((it) => it.sku === sku);
+    if (item) return { category, item };
+  }
+  return null;
+}
+
 /**
  * The subset the shop may actually offer: everything the server's catalog
  * lists, plus anything already owned.
