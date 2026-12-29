@@ -162,26 +162,30 @@ declare global {
   var __ludoSoundReset: (() => void) | undefined;
 }
 
-function releaseAll(): void {
-  for (const name of Object.keys(pools) as SoundName[]) delete slots[name];
-  // `remove()`, not `release()`. There is no `release` on an AudioPlayer — the
-  // old call threw on every dev reload and was swallowed by the catch, so the
-  // previous generation's players lived on and its music loop played UNDER the
-  // new one, which is the exact thing this function exists to prevent.
-  for (const pool of Object.values(pools)) {
-    for (const p of pool) {
-      try {
-        p.remove();
-      } catch {
-        // already removed or context torn down
-      }
-    }
+/**
+ * Give a player back to the phone. Both calls are needed, in this order:
+ * `remove()` only takes it off expo-audio's own list, and on Android the player
+ * and its audio track then live until the garbage collector gets to them.
+ * Android gives an app 40 tracks. On a Galaxy A21, dropped voices used them up
+ * within a few minutes of emojis, and every sound in the game went silent.
+ */
+function freePlayer(player: AudioPlayer): void {
+  try {
+    player.remove();
+  } catch {
+    // already removed or context torn down
   }
   try {
-    music?.remove();
+    player.release();
   } catch {
-    // ignore
+    // already released
   }
+}
+
+function releaseAll(): void {
+  for (const name of Object.keys(pools) as SoundName[]) delete slots[name];
+  for (const pool of Object.values(pools)) pool.forEach(freePlayer);
+  if (music) freePlayer(music);
   music = null;
 }
 
@@ -286,13 +290,7 @@ function keepVoice(name: SoundName): void {
   const dropped = pools[drop];
   delete pools[drop];
   delete slots[drop];
-  for (const player of dropped ?? []) {
-    try {
-      player.remove();
-    } catch {
-      // already removed or context torn down
-    }
-  }
+  dropped?.forEach(freePlayer);
   if (SOUND_DEBUG) debugLog(`dropped ${drop} (${countPlayers()} players total)`);
 }
 
@@ -423,11 +421,7 @@ async function calibrateLead(): Promise<void> {
   } catch (err) {
     if (SOUND_DEBUG) debugLog(`calibration FAILED ${String(err)}`);
   } finally {
-    try {
-      player?.remove();
-    } catch {
-      // already gone
-    }
+    if (player) freePlayer(player);
     calibrating = false;
   }
 }
