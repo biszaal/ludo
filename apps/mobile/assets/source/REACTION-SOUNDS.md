@@ -1,27 +1,38 @@
-# Reaction sound provenance
+# Reaction sounds: where each one comes from
 
-Every reaction-emoji voice is recorded audio, normalized into the app's format
-by `scripts/process-reaction-sfx.mjs` (mono, 44.1 kHz, 16-bit PCM, RMS matched
-to −16 dB with peaks limited to −1 dBFS, so no reaction is louder than another).
+`scripts/mix-reaction-sounds.mjs` cuts, layers and levels the recordings below
+into `assets/audio/reactions/*.mp3`. It reads them from
+`assets/source/raw-reactions/`, which is gitignored: fetch a recording from its
+page and save it there as `<Freesound id>.mp3`.
 
-Sources live in `assets/source/raw-reactions/<name>.<ext>` and are gitignored — refetch
-them from the URLs below and re-run the script to rebuild any asset.
+Only CC0 / public-domain recordings are used, so the app owes no credit. Each
+page's licence was checked on 29 December 2026. Anything under a share-alike or
+attribution licence must not be added here without checking it against the store
+listing.
 
-Only CC0 / public-domain sources are used, so the app carries no attribution
-obligation. Anything under a share-alike or attribution licence must not be
-added here without checking it against the store listing.
+## Mixed from recordings
 
-| Sound | Emoji | Licence | Author | Source |
-|---|---|---|---|---|
-| `laugh.wav` | 😂 Laughing | — | — | Supplied directly as a finished asset; no raw source. Never regenerate. |
-| `gg.wav` | 🤝 Good game | CC0 | Sandermotions | https://commons.wikimedia.org/wiki/File:277021_sandermotions_applause-2.wav |
-| `crying.wav` | 😭 Crying | _pending_ | | |
-| `tease.wav` | 😜 Teasing | _pending_ | | |
-| `angry.wav` | 😡 Angry | _pending_ | | |
-| `shock.wav` | 😮 Shocked | _pending_ | | |
-| `cheer.wav` | 🎉 Celebrating | _pending_ | | |
-| `thumbs.wav` | 👍 Thumbs up | _pending_ | | |
+| Sound | Emoji | Recordings (all CC0) |
+|---|---|---|
+| `please` | Please | [Chihuahua Puppy Whine](https://freesound.org/s/350593/) by AustinXYZ |
+| `luckySix` | Lucky six | [Tada Fanfare A](https://freesound.org/s/397355/) by plasterbrain, over the game's own dice and hop |
+| `fire` | On fire | [Fire Trap](https://freesound.org/s/739487/) by qubodup, [MaleVoiceWoohoo](https://freesound.org/s/557125/) by melisandepope |
+| `cool` | Cool | [Single Finger Snap](https://freesound.org/s/332604/) by vckhaze, [OH YEAH LOW 4](https://freesound.org/s/345086/) by metrostock99 |
+| `eyeroll` | Oh, come on | [Woman Exasperated Sigh, Breathe Out](https://freesound.org/s/663651/) by monsterthing |
+| `dizzy` | Dizzy | [classic dizzy take slide whistle](https://freesound.org/s/403002/) by martian |
+| `gg` | Good game | [Success Fanfare Trumpets](https://freesound.org/s/456966/) by FunWithSound, [Group Applause](https://freesound.org/s/480686/) by craigsmith |
 
-Rows marked _pending_ still hold the old placeholder audio: `crying`, `tease`,
-`angry`, `shock` and `cheer` are the retired synthesized voices, and `thumbs` is
-a copy of `pop.wav`. They play correctly but do not yet sound like a human.
+## Made for this game
+
+`worried`, `sneaky`, `sleepy`, `love`, `thumbs` and `cheer` are voices generated
+for Ludo, not recordings of anybody. The mix script reads them as
+`worried.wav`, `sneaky.wav`, `sleepy.wav`, `love.wav`, `thumbs.wav` and
+`voice.wav` (`cheer` is one line of that take). They cannot be fetched again:
+keep a copy.
+
+## Source not on record
+
+`laugh.wav`, `crying.wav`, `tease.wav`, `angry.wav` and `shock.wav` came in as finished files
+by August 2026, with no note of where they are from or under what licence.
+`laugh.wav` is also what every other reaction is levelled to, so replacing it
+means running the mix script again.

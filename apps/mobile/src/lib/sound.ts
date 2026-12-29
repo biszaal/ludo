@@ -33,13 +33,24 @@
 
 import { Platform } from "react-native";
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from "expo-audio";
-import { effectiveVolume, freshSlot, latencyFromTrial, leadFromLatencies, pickSlot, rewindLandsBeforePlay, type Slot } from "./soundPool";
+import {
+  effectiveVolume,
+  freshSlot,
+  latencyFromTrial,
+  leadFromLatencies,
+  neverPlayed,
+  pickSlot,
+  rewindLandsBeforePlay,
+  touchVoice,
+  type Slot,
+} from "./soundPool";
 import { setMeasuredSoundLead } from "./soundSync";
 import { useSettings } from "../store/settingsStore";
 
 export type SoundName =
   | "hop" | "dice" | "capture" | "finish" | "win" | "tap" | "turn" | "ding" | "pop" | "msg" | "safe" | "six"
-  | "laugh" | "crying" | "angry" | "tease" | "cheer" | "shock" | "thumbs" | "gg";
+  | "laugh" | "crying" | "angry" | "tease" | "cheer" | "shock" | "thumbs" | "gg"
+  | "worried" | "please" | "luckySix" | "fire" | "cool" | "sneaky" | "eyeroll" | "dizzy" | "sleepy" | "love";
 
 /**
  * `ms` is the clip's real length, measured from the file. The pool uses it to
@@ -68,18 +79,29 @@ const SPECS: Record<SoundName, { source: number; pool: number; volume: number; m
   msg: { source: require("../../assets/audio/sfx/msg.wav"), pool: 1, volume: 0.45, ms: 280 },
   safe: { source: require("../../assets/audio/sfx/safe.wav"), pool: 1, volume: 0.45, ms: 400 },
   six: { source: require("../../assets/audio/sfx/six.wav"), pool: 1, volume: 0.45, ms: 300 },
-  // Reaction-emoji voices — one per sprite, so a reaction never borrows a UI
-  // sound. These are recorded audio normalized by scripts/process-reaction-sfx.mjs
-  // (sources in assets/source/raw-reactions/), not synthesis: a synthesized voice next
-  // to the recorded laugh reads as obviously fake.
+  // Reaction-emoji voices — one per emoji, so a reaction never borrows a UI
+  // sound. Where each comes from is in assets/source/REACTION-SOUNDS.md; the MP3s
+  // are mixed by scripts/mix-reaction-sounds.mjs, level with laugh.wav. MP3 here
+  // and WAV above: these are long, nothing on the board is timed to them, and as
+  // WAV they were a megabyte and a half more for every phone to download.
   laugh: { source: require("../../assets/audio/reactions/laugh.wav"), pool: 1, volume: 0.5, ms: 1360 },
   crying: { source: require("../../assets/audio/reactions/crying.wav"), pool: 1, volume: 0.5, ms: 1360 },
   angry: { source: require("../../assets/audio/reactions/angry.wav"), pool: 1, volume: 0.5, ms: 1360 },
-  tease: { source: require("../../assets/audio/reactions/tease.wav"), pool: 1, volume: 0.5, ms: 1360 },
-  cheer: { source: require("../../assets/audio/reactions/cheer.wav"), pool: 1, volume: 0.5, ms: 1360 },
   shock: { source: require("../../assets/audio/reactions/shock.wav"), pool: 1, volume: 0.5, ms: 1360 },
-  thumbs: { source: require("../../assets/audio/reactions/thumbs.wav"), pool: 1, volume: 0.5, ms: 140 },
-  gg: { source: require("../../assets/audio/reactions/gg.wav"), pool: 1, volume: 0.5, ms: 1000 },
+  tease: { source: require("../../assets/audio/reactions/tease.wav"), pool: 1, volume: 0.5, ms: 1360 },
+  cheer: { source: require("../../assets/audio/reactions/cheer.mp3"), pool: 1, volume: 0.5, ms: 1550 },
+  thumbs: { source: require("../../assets/audio/reactions/thumbs.mp3"), pool: 1, volume: 0.5, ms: 820 },
+  gg: { source: require("../../assets/audio/reactions/gg.mp3"), pool: 1, volume: 0.5, ms: 1620 },
+  worried: { source: require("../../assets/audio/reactions/worried.mp3"), pool: 1, volume: 0.5, ms: 1540 },
+  please: { source: require("../../assets/audio/reactions/please.mp3"), pool: 1, volume: 0.5, ms: 1327 },
+  luckySix: { source: require("../../assets/audio/reactions/luckySix.mp3"), pool: 1, volume: 0.5, ms: 1940 },
+  fire: { source: require("../../assets/audio/reactions/fire.mp3"), pool: 1, volume: 0.5, ms: 1300 },
+  cool: { source: require("../../assets/audio/reactions/cool.mp3"), pool: 1, volume: 0.5, ms: 1550 },
+  sneaky: { source: require("../../assets/audio/reactions/sneaky.mp3"), pool: 1, volume: 0.5, ms: 1450 },
+  eyeroll: { source: require("../../assets/audio/reactions/eyeroll.mp3"), pool: 1, volume: 0.5, ms: 1123 },
+  dizzy: { source: require("../../assets/audio/reactions/dizzy.mp3"), pool: 1, volume: 0.5, ms: 1080 },
+  sleepy: { source: require("../../assets/audio/reactions/sleepy.mp3"), pool: 1, volume: 0.5, ms: 1622 },
+  love: { source: require("../../assets/audio/reactions/love.mp3"), pool: 1, volume: 0.5, ms: 1555 },
 };
 
 /**
@@ -140,26 +162,30 @@ declare global {
   var __ludoSoundReset: (() => void) | undefined;
 }
 
-function releaseAll(): void {
-  for (const name of Object.keys(pools) as SoundName[]) delete slots[name];
-  // `remove()`, not `release()`. There is no `release` on an AudioPlayer — the
-  // old call threw on every dev reload and was swallowed by the catch, so the
-  // previous generation's players lived on and its music loop played UNDER the
-  // new one, which is the exact thing this function exists to prevent.
-  for (const pool of Object.values(pools)) {
-    for (const p of pool) {
-      try {
-        p.remove();
-      } catch {
-        // already removed or context torn down
-      }
-    }
+/**
+ * Give a player back to the phone. Both calls are needed, in this order:
+ * `remove()` only takes it off expo-audio's own list, and on Android the player
+ * and its audio track then live until the garbage collector gets to them.
+ * Android gives an app 40 tracks. On a Galaxy A21, dropped voices used them up
+ * within a few minutes of emojis, and every sound in the game went silent.
+ */
+function freePlayer(player: AudioPlayer): void {
+  try {
+    player.remove();
+  } catch {
+    // already removed or context torn down
   }
   try {
-    music?.remove();
+    player.release();
   } catch {
-    // ignore
+    // already released
   }
+}
+
+function releaseAll(): void {
+  for (const name of Object.keys(pools) as SoundName[]) delete slots[name];
+  for (const pool of Object.values(pools)) pool.forEach(freePlayer);
+  if (music) freePlayer(music);
   music = null;
 }
 
@@ -171,7 +197,7 @@ function buildPool(name: SoundName): void {
   slots[name] = Array.from({ length: spec.pool }, freshSlot);
   pools[name] = Array.from({ length: spec.pool }, (_, i) => {
     const player = createAudioPlayer(spec.source, { updateInterval: STATUS_INTERVAL_MS });
-    // The master at creation time, not 1 — the deferred reaction voices are
+    // The master at creation time, not 1 — the reaction voices are
     // built long after the slider was last moved, and a pool born at full
     // volume would be the one set of sounds that ignored it.
     player.volume = effectiveVolume(spec.volume, useSettings.getState().soundVolume);
@@ -226,15 +252,12 @@ function countPlayers(): number {
 }
 
 /**
- * Reaction voices, held back from launch.
- *
- * These eight are ~255KB each — about 2MB of the app's 2.6MB audio budget — and
- * they are only ever needed if someone opens the reaction bar in an online
- * match. Creating them up front meant every cold start paid for eight native
- * players most sessions never use. They are built when the reaction bar first
- * appears (warmReactionSounds), which is comfortably before anyone can tap one.
+ * Reaction voices, held back from launch. Most sessions never send an emoji, and
+ * a player each for all eighteen would cost Android more than the rest of the
+ * game's sounds together. So a voice gets a player when it is first wanted, and
+ * only the last few used keep theirs (soundPool.MAX_VOICES).
  */
-const DEFERRED: ReadonlySet<SoundName> = new Set<SoundName>([
+const VOICES: ReadonlySet<SoundName> = new Set<SoundName>([
   "laugh",
   "crying",
   "angry",
@@ -243,17 +266,42 @@ const DEFERRED: ReadonlySet<SoundName> = new Set<SoundName>([
   "shock",
   "thumbs",
   "gg",
+  "worried",
+  "please",
+  "luckySix",
+  "fire",
+  "cool",
+  "sneaky",
+  "eyeroll",
+  "dizzy",
+  "sleepy",
+  "love",
 ]);
 
+/** Voices that have a player now, the one used longest ago first. */
+let voicesKept: SoundName[] = [];
+
+/** Give a voice its player, and take one back from the voice unused longest. */
+function keepVoice(name: SoundName): void {
+  const { kept, drop } = touchVoice(voicesKept, name);
+  buildPool(name);
+  voicesKept = kept;
+  if (!drop) return;
+  const dropped = pools[drop];
+  delete pools[drop];
+  delete slots[drop];
+  dropped?.forEach(freePlayer);
+  if (SOUND_DEBUG) debugLog(`dropped ${drop} (${countPlayers()} players total)`);
+}
+
 /**
- * Build the reaction voices. Called when the reaction bar mounts, which is the
- * last moment that is still comfortably ahead of anyone tapping one — creating
- * a player at tap time would swallow the first reaction while it loads.
+ * Get a reaction's voice loading. Called as a finger lands on its emoji, so the
+ * file has the length of the tap to load before it is played.
  */
-export function warmReactionSounds(): void {
+export function warmReactionSound(name: SoundName): void {
   if (!ready) return;
   try {
-    for (const name of DEFERRED) buildPool(name);
+    keepVoice(name);
   } catch {
     // A reaction that cannot load is silent, not fatal.
   }
@@ -280,7 +328,7 @@ export async function initSound(): Promise<void> {
   }
   try {
     for (const name of Object.keys(SPECS) as SoundName[]) {
-      if (DEFERRED.has(name)) continue;
+      if (VOICES.has(name)) continue;
       buildPool(name);
     }
     music = createAudioPlayer(require("../../assets/audio/music/music.wav"), {
@@ -373,11 +421,7 @@ async function calibrateLead(): Promise<void> {
   } catch (err) {
     if (SOUND_DEBUG) debugLog(`calibration FAILED ${String(err)}`);
   } finally {
-    try {
-      player?.remove();
-    } catch {
-      // already gone
-    }
+    if (player) freePlayer(player);
     calibrating = false;
   }
 }
@@ -419,7 +463,14 @@ export function playSound(name: SoundName): void {
     }
     return;
   }
-  if (!pools[name] && DEFERRED.has(name)) buildPool(name);
+  if (VOICES.has(name)) {
+    try {
+      keepVoice(name);
+    } catch (err) {
+      if (SOUND_DEBUG) debugLog(`voice ${name} FAILED ${String(err)}`);
+      return;
+    }
+  }
   const pool = pools[name];
   const mine = slots[name];
   if (!pool || pool.length === 0 || !mine) {
@@ -430,6 +481,9 @@ export function playSound(name: SoundName): void {
   const now = Date.now();
   const index = pickSlot(mine);
   const player = pool[index]!;
+  // A voice is often played for the first time while its file is still loading.
+  // Started now it sounds as soon as it can; a seek has nothing to act on yet.
+  const firstVoice = VOICES.has(name) && neverPlayed(mine[index]!);
   mine[index]!.busyUntil = now + SPECS[name].ms;
   try {
     // Seek unconditionally. All three states a pooled player can be in want a
@@ -443,7 +497,9 @@ export function playSound(name: SoundName): void {
     // adds a JS round trip across a saturated main thread. On iOS the play runs
     // inline and the seek does not, so a fired-and-forgotten seek lands after
     // its own play and the sound is lost.
-    if (rewindLandsBeforePlay(Platform.OS)) {
+    if (firstVoice) {
+      player.play();
+    } else if (rewindLandsBeforePlay(Platform.OS)) {
       void player.seekTo(0).catch(() => {});
       player.play();
     } else {

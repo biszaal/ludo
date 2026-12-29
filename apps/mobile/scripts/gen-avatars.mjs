@@ -4,7 +4,7 @@
  * What the characters LOOK like lives in scripts/avatar-art.mjs, which draws
  * each one as an SVG string. This file is the engine underneath: it parses that
  * SVG into flattened polylines and fills/strokes them with the same pure-Node
- * rasterizer and hand-rolled PNG encoder as gen-app-icon.mjs / gen-emoji.mjs.
+ * rasterizer and hand-rolled PNG encoder as gen-app-icon.mjs.
  * The app only knows the ids and the image files; src/render/avatars.ts holds
  * the id list and the require() map. Nothing regenerates at build time — if you
  * change art, re-run this and commit the PNGs.

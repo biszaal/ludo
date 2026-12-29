@@ -21,12 +21,15 @@ import { describe, expect, it } from "vitest";
 import {
   DISPLAY_LATENCY_MS,
   MAX_SOUND_LEAD_MS,
+  MAX_VOICES,
   effectiveVolume,
   freshSlot,
   latencyFromTrial,
   leadFromLatencies,
+  neverPlayed,
   pickSlot,
   rewindLandsBeforePlay,
+  touchVoice,
   type Slot,
 } from "../src/lib/soundPool";
 
@@ -229,5 +232,44 @@ describe("leadFromLatencies", () => {
   it("never leads by less than nothing, nor by more than a sane ceiling", () => {
     expect(leadFromLatencies([5])).toBe(0);
     expect(leadFromLatencies([900])).toBe(MAX_SOUND_LEAD_MS);
+  });
+});
+
+describe("touchVoice", () => {
+  const names = Array.from({ length: 18 }, (_, i) => `v${i}`);
+  const touchAll = (list: readonly string[], start: string[] = []) =>
+    list.reduce((kept, name) => touchVoice(kept, name).kept, start);
+
+  it("never keeps more than eight players, however many emojis are sent", () => {
+    let kept: string[] = [];
+    for (const name of [...names, ...names]) {
+      kept = touchVoice(kept, name).kept;
+      expect(kept.length).toBeLessThanOrEqual(MAX_VOICES);
+      expect(kept.at(-1)).toBe(name);
+    }
+    expect(MAX_VOICES).toBe(8);
+  });
+
+  it("drops nothing while there is room, or for a voice that is already there", () => {
+    const eight = names.slice(0, 8);
+    expect(touchVoice(eight.slice(0, 7), "v7")).toEqual({ kept: eight, drop: null });
+    expect(touchVoice(eight, "v0")).toEqual({ kept: [...eight.slice(1), "v0"], drop: null });
+  });
+
+  it("drops the one unused for longest, which is never one of the last seven sent", () => {
+    // v0 was sent again, so v1 is now the oldest.
+    const kept = touchAll(["v0"], touchAll(names.slice(0, 8)));
+    const next = touchVoice(kept, "v8");
+    expect(next.drop).toBe("v1");
+    expect(next.kept).toEqual(["v2", "v3", "v4", "v5", "v6", "v7", "v0", "v8"]);
+  });
+});
+
+describe("neverPlayed", () => {
+  it("is true only until the player's first play", () => {
+    const s = freshSlot();
+    expect(neverPlayed(s)).toBe(true);
+    s.busyUntil = NOW;
+    expect(neverPlayed(s)).toBe(false);
   });
 });

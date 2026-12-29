@@ -12,13 +12,14 @@
  */
 
 import { memo, useEffect, useRef, useState } from "react";
-import { Image, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import Animated, { Easing, FadeIn, FadeOut, LinearTransition, ZoomIn } from "react-native-reanimated";
 import { bubbleHoldMs } from "../lib/chatLayout";
 import { displayPhrase } from "../lib/chatPhrases";
 import { resolveEmoji } from "../lib/emoji";
 import { useFullMotion } from "../lib/useMotion";
 import { font, palette, radius, space } from "../theme";
+import { EmojiMotion } from "./EmojiMotion";
 
 const MAX_BUBBLES = 2;
 /**
@@ -31,6 +32,14 @@ const BUBBLE_MAX_WIDTH = 204;
 /** Clear of the avatar's frame, over the name, for a chip that bubbles down. */
 const BELOW_AVATAR = 66;
 const TAIL = 12;
+/** Big enough to read a face's expression from across the table. */
+const EMOJI_SIZE = 76;
+/**
+ * Past full size by a tenth, then still, in under half a second. The mass is
+ * spelled out because Reanimated 4 assumes 4, at which this same spring swelled
+ * to half as big again and wobbled for as long as the bubble was up.
+ */
+const POP_IN = ZoomIn.springify().mass(1).damping(18).stiffness(220);
 
 interface ChatBubbleProps {
   /** The sender's latest event. A new `seq` is a new bubble. */
@@ -120,10 +129,10 @@ function Bubble({ value, kind, seq, newest, holdMs, align, above, onDone }: Bubb
     return () => clearTimeout(timer);
   }, [seq, holdMs, onDone]);
 
-  const sprite = kind === "reaction" ? resolveEmoji(value) : null;
+  const emoji = kind === "reaction" ? resolveEmoji(value) : null;
   return (
     <Animated.View
-      entering={full ? ZoomIn.springify().damping(14).stiffness(220) : FadeIn.duration(140)}
+      entering={full ? POP_IN : FadeIn.duration(140)}
       exiting={FadeOut.duration(260)}
       layout={full ? LinearTransition.duration(260).easing(Easing.out(Easing.cubic)) : undefined}
       style={{
@@ -153,8 +162,9 @@ function Bubble({ value, kind, seq, newest, holdMs, align, above, onDone }: Bubb
         style={{
           backgroundColor: "#FFFFFF",
           borderRadius: radius.md,
-          paddingHorizontal: kind === "reaction" ? space.sm : space.md,
-          paddingVertical: kind === "reaction" ? space.xs : space.sm,
+          // The pictures carry their own margin, for what flies off them.
+          paddingHorizontal: emoji ? space.xs : kind === "reaction" ? space.sm : space.md,
+          paddingVertical: emoji ? 2 : kind === "reaction" ? space.xs : space.sm,
           opacity: newest ? 1 : 0.86,
           elevation: 8,
         }}
@@ -163,8 +173,8 @@ function Bubble({ value, kind, seq, newest, holdMs, align, above, onDone }: Bubb
           <Text numberOfLines={5} style={{ fontFamily: font.medium, fontSize: 15, lineHeight: 20, color: palette.feltCharcoal }}>
             {displayPhrase(value)}
           </Text>
-        ) : sprite ? (
-          <Image source={sprite.source} accessibilityLabel={sprite.label} style={{ width: 40, height: 40 }} />
+        ) : emoji ? (
+          <EmojiMotion emoji={emoji} size={EMOJI_SIZE} />
         ) : (
           <Text style={{ fontSize: 32 }}>{value}</Text>
         )}

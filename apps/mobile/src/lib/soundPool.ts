@@ -73,6 +73,29 @@ export function pickSlot(slots: readonly Slot[]): number {
   return best;
 }
 
+/** True for a player that has not been started yet: it is still at 0, so it needs
+ *  no rewind, and it can be started before its file has finished loading. */
+export function neverPlayed(slot: Slot): boolean {
+  return slot.busyUntil === 0;
+}
+
+/**
+ * How many reaction voices may have a native player at once. Eight is what the
+ * app held when there were eight emojis, and every player past that is one more
+ * contender for Android's main thread (see the top of this file).
+ */
+export const MAX_VOICES = 8;
+
+/**
+ * Mark a voice as the newest one in use. `kept` is oldest first; `drop` is the
+ * voice to let go of to stay inside MAX_VOICES, or null. The one dropped is the
+ * one unused for longest, so it has long finished sounding.
+ */
+export function touchVoice<T>(kept: readonly T[], name: T): { kept: T[]; drop: T | null } {
+  const next = [...kept.filter((k) => k !== name), name];
+  return next.length > MAX_VOICES ? { kept: next.slice(1), drop: next[0]! } : { kept: next, drop: null };
+}
+
 /**
  * Whether a rewind that is fired and forgotten is guaranteed to have run by the
  * time the `play()` issued straight after it does.

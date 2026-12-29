@@ -11,13 +11,13 @@ import { describe, expect, it, vi } from "vitest";
 // plain Node would try to run the picture as code.
 vi.hoisted(async () => {
   const { default: Module } = await import("node:module");
-  (Module as unknown as { _extensions: Record<string, (m: { exports: unknown }) => void> })._extensions[".png"] = (m) => {
+  (Module as unknown as { _extensions: Record<string, (m: { exports: unknown }) => void> })._extensions[".webp"] = (m) => {
     m.exports = 1;
   };
 });
 
 import { displayPhrase } from "../src/lib/chatPhrases";
-import { resolveEmoji } from "../src/lib/emoji";
+import { EMOJIS, resolveEmoji } from "../src/lib/emoji";
 
 const BUILT_IN = ["__proto__", "constructor", "toString", "valueOf", "hasOwnProperty"];
 
@@ -34,5 +34,10 @@ describe("text from other players", () => {
     expect(displayPhrase("Nice move!")).toBe("Nice move!");
     expect(resolveEmoji("laugh")?.id).toBe("laugh");
     expect(resolveEmoji("😂")?.id).toBe("laugh");
+    expect(resolveEmoji("🔥")?.id).toBe("fire");
+  });
+
+  it("finds every emoji by the name it is sent under", () => {
+    for (const emoji of EMOJIS) expect(resolveEmoji(emoji.id)).toBe(emoji);
   });
 });
