@@ -42,6 +42,8 @@ const AVATAR_RATIO = 132 / 224;
  *  so it fills more of the box than the number says. Either stays well over a
  *  comfortable tap in the shortest one. */
 const DIE_RATIO = { "3d": 90 / 224, "2d": 104 / 224 };
+/** How far under the 2D die its shadow falls, as a share of its size. */
+const FLAT_SHADOW = 0.19;
 
 export function CosmeticPreview({
   category,
@@ -105,7 +107,7 @@ function DicePreview({ skinId, boardTheme, size }: { skinId: string; boardTheme:
   };
 
   return (
-    <View style={{ alignItems: "center", gap: Math.round(size * overhang) + space.sm }}>
+    <View style={{ alignItems: "center", gap: Math.round(size * Math.max(overhang, FLAT_SHADOW)) + space.sm }}>
       <Dice
         value={value}
         spinSeq={seq}
