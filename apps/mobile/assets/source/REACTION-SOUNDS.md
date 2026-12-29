@@ -20,7 +20,6 @@ listing.
 | `cool` | Cool | [Single Finger Snap](https://freesound.org/s/332604/) by vckhaze, [OH YEAH LOW 4](https://freesound.org/s/345086/) by metrostock99 |
 | `eyeroll` | Oh, come on | [Woman Exasperated Sigh, Breathe Out](https://freesound.org/s/663651/) by monsterthing |
 | `dizzy` | Dizzy | [classic dizzy take slide whistle](https://freesound.org/s/403002/) by martian |
-| `tease` | Teasing | [BLBLBL Sound](https://freesound.org/s/843436/) by qubodup |
 | `gg` | Good game | [Success Fanfare Trumpets](https://freesound.org/s/456966/) by FunWithSound, [Group Applause](https://freesound.org/s/480686/) by craigsmith |
 
 ## Made for this game
@@ -33,7 +32,7 @@ keep a copy.
 
 ## Source not on record
 
-`laugh.wav`, `crying.wav`, `angry.wav` and `shock.wav` came in as finished files
+`laugh.wav`, `crying.wav`, `tease.wav`, `angry.wav` and `shock.wav` came in as finished files
 by August 2026, with no note of where they are from or under what licence.
 `laugh.wav` is also what every other reaction is levelled to, so replacing it
 means running the mix script again.

@@ -34,6 +34,12 @@ const BELOW_AVATAR = 66;
 const TAIL = 12;
 /** Big enough to read a face's expression from across the table. */
 const EMOJI_SIZE = 76;
+/**
+ * Past full size by a tenth, then still, in under half a second. The mass is
+ * spelled out because Reanimated 4 assumes 4, at which this same spring swelled
+ * to half as big again and wobbled for as long as the bubble was up.
+ */
+const POP_IN = ZoomIn.springify().mass(1).damping(18).stiffness(220);
 
 interface ChatBubbleProps {
   /** The sender's latest event. A new `seq` is a new bubble. */
@@ -126,7 +132,7 @@ function Bubble({ value, kind, seq, newest, holdMs, align, above, onDone }: Bubb
   const emoji = kind === "reaction" ? resolveEmoji(value) : null;
   return (
     <Animated.View
-      entering={full ? ZoomIn.springify().damping(14).stiffness(220) : FadeIn.duration(140)}
+      entering={full ? POP_IN : FadeIn.duration(140)}
       exiting={FadeOut.duration(260)}
       layout={full ? LinearTransition.duration(260).easing(Easing.out(Easing.cubic)) : undefined}
       style={{

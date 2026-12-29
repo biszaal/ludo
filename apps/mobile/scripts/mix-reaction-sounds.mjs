@@ -42,7 +42,6 @@ const MIXES = {
   sleepy: [["sleepy.wav"]],
   love: [["love.wav"]],
   thumbs: [["thumbs.wav"]],
-  tease: [["843436.mp3", 0.04, 1.3, { hp: 70 }]],
   cheer: [["voice.wav", 12.55, 14.4, { tempo: 1.2 }]],
   gg: [["456966.mp3", 0, 1.62, { out: 0.45 }], ["480686.mp3", 0.2, 1.75, { db: -9, out: 0.5 }]],
 };

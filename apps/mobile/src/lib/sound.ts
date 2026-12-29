@@ -88,7 +88,7 @@ const SPECS: Record<SoundName, { source: number; pool: number; volume: number; m
   crying: { source: require("../../assets/audio/reactions/crying.wav"), pool: 1, volume: 0.5, ms: 1360 },
   angry: { source: require("../../assets/audio/reactions/angry.wav"), pool: 1, volume: 0.5, ms: 1360 },
   shock: { source: require("../../assets/audio/reactions/shock.wav"), pool: 1, volume: 0.5, ms: 1360 },
-  tease: { source: require("../../assets/audio/reactions/tease.mp3"), pool: 1, volume: 0.5, ms: 1260 },
+  tease: { source: require("../../assets/audio/reactions/tease.wav"), pool: 1, volume: 0.5, ms: 1360 },
   cheer: { source: require("../../assets/audio/reactions/cheer.mp3"), pool: 1, volume: 0.5, ms: 1550 },
   thumbs: { source: require("../../assets/audio/reactions/thumbs.mp3"), pool: 1, volume: 0.5, ms: 820 },
   gg: { source: require("../../assets/audio/reactions/gg.mp3"), pool: 1, volume: 0.5, ms: 1620 },

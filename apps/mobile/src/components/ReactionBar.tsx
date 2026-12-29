@@ -65,7 +65,13 @@ export function ReactionBar({ onSend, onClose }: ReactionBarProps) {
                 transform: [{ scale: pressed ? 1.18 : 1 }],
               })}
             >
-              <Image source={emoji.still} fadeDuration={0} style={{ width: "100%", maxWidth: PICTURE, aspectRatio: 1 }} />
+              {/* Both sides set: a picture left without a height takes its file's, 192. */}
+              <Image
+                source={emoji.still}
+                fadeDuration={0}
+                resizeMode="contain"
+                style={{ width: "100%", height: "100%", maxWidth: PICTURE }}
+              />
             </Pressable>
           ))}
         </Surface3D>

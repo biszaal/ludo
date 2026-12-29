@@ -16,6 +16,8 @@ makes the plain "pop" click.
   stay first, in the same order, so nobody has to look for them again.
 - **The bubble** beside a player shows the emoji moving, at 76 points instead of
   40. It loops until the bubble goes, after 2.6 seconds as today.
+  The bubble pops in a tenth past full size and settles in half a second; today it
+  swells to half as big again and wobbles for two seconds.
 - **Phones on reduced motion** (weak phones, or the setting) see the still picture
   at the same size. The sound plays as usual.
 
@@ -23,7 +25,7 @@ makes the plain "pop" click.
 |---|---|---|
 | `laugh` | Laughing | as today |
 | `cry` | Crying | as today |
-| `tease` | Teasing | new: tongue wiggle |
+| `tease` | Teasing | as today (a new one was tried and dropped) |
 | `angry` | Angry | as today |
 | `shock` | Shocked | as today |
 | `cheer` | Celebrating | new: "yaaay!" |
@@ -63,7 +65,7 @@ makes the plain "pop" click.
   On reduced motion the sheet is not loaded at all.
 - **Strip** (`ReactionBar`): 6 per row, 52-point pictures. Each button is at least
   48 points wide on a 360-point phone.
-- **Sounds** (`lib/sound.ts`): the 14 new files are MP3, the same files Bishal
+- **Sounds** (`lib/sound.ts`): the 13 new files are MP3, the same files Bishal
   listened to. That is about 0.3 MB; as WAV they would be 1.7 MB.
 - **Sound players**: opening the strip builds a native player for each of the 8
   voices today. With 18, a cheap Android phone would hold 10 more, and that is the
