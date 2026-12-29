@@ -285,34 +285,8 @@ export function sideTiles(top: number | null, turn = 0): number[] {
   return [f.right, f.bottom, f.back, f.left, f.top, f.front].map((v) => v - 1);
 }
 
-/** What the program needs to draw the die turned by (ax, ay, az) from rest. */
-export function dieUniforms(
-  ax: number,
-  ay: number,
-  az: number,
-  tiles: number[],
-  halfEdge: number,
-  pixel: number,
-  tile: number,
-  polish: number,
-  /** What only this material has: GLASS_SKSL's two colours. */
-  own: number[] = [],
-): number[] {
-  "worklet";
-  return axesUniforms(
-    restPose(rotateVec({ x: 1, y: 0, z: 0 }, ax, ay, az)),
-    restPose(rotateVec({ x: 0, y: 1, z: 0 }, ax, ay, az)),
-    restPose(rotateVec({ x: 0, y: 0, z: 1 }, ax, ay, az)),
-    tiles,
-    halfEdge,
-    pixel,
-    tile,
-    polish,
-    own,
-  );
-}
-
-/** The same for a die in any position, given where its three axes point. */
+/** What the program needs to draw the die, given where its three axes point.
+ *  Above dieUniforms, which uses it: a worklet cannot use one written below it. */
 export function axesUniforms(
   x: Vec3,
   y: Vec3,
@@ -352,4 +326,31 @@ export function axesUniforms(
     polish,
     ...own,
   ];
+}
+
+/** The same for the die turned by (ax, ay, az) from rest. */
+export function dieUniforms(
+  ax: number,
+  ay: number,
+  az: number,
+  tiles: number[],
+  halfEdge: number,
+  pixel: number,
+  tile: number,
+  polish: number,
+  /** What only this material has: GLASS_SKSL's two colours. */
+  own: number[] = [],
+): number[] {
+  "worklet";
+  return axesUniforms(
+    restPose(rotateVec({ x: 1, y: 0, z: 0 }, ax, ay, az)),
+    restPose(rotateVec({ x: 0, y: 1, z: 0 }, ax, ay, az)),
+    restPose(rotateVec({ x: 0, y: 0, z: 1 }, ax, ay, az)),
+    tiles,
+    halfEdge,
+    pixel,
+    tile,
+    polish,
+    own,
+  );
 }
