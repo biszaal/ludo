@@ -202,7 +202,11 @@ export function useDieRoll(
       if (landing.current) return;
       landing.current = true;
       clearCap();
-      const from = spin.value;
+      // Only a die that is turning is asked where it has got to. startRoll has
+      // just put this one back to 0, and until the UI thread has run that, a read
+      // gives the last roll's phase: every roll after one that had waited for its
+      // number took nearly twice as long to land.
+      const from = airborne ? spin.value : 0;
       const ms = diceLandingMs(from);
       // Null when the roll gave up waiting: it lands on no number at all.
       if (latestValue.current !== null) landed.current?.(latestValue.current, ms);
