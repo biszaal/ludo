@@ -1,0 +1,189 @@
+/**
+ * The window that starts a game: Quick match, Play with friends, Vs AI, Pass & play.
+ * A raised card with its picture standing on the top edge, the title under it, the
+ * choices in a part that scrolls when it must, and the one key that starts the game
+ * below that, always in reach.
+ *
+ * The picture sits beside the card and not in it, so the card can clip its scrolling
+ * part without cutting the picture. The two arrive as one piece.
+ */
+
+import { useRef, useState, type ReactNode, type RefObject } from "react";
+import { Pressable, ScrollView, Text, View, type ScrollViewInstance, type ViewStyle } from "react-native";
+import Animated, { Easing, ZoomIn, ZoomOut } from "react-native-reanimated";
+import { useSafeAreaFrame } from "react-native-safe-area-context";
+import { CloseGlyph, Overlay, usePresented } from "./Sheet";
+import { SetupArt } from "./SetupArt";
+import { Slab } from "./Slab";
+import { useLayout } from "../lib/useLayout";
+import { ART, ART_AIR, CARD_EDGE, CARD_MARGIN, CARD_PAD, LINE, WINDOW_AIR, artInside, type SetupFit, type SetupWindow } from "../lib/setupWindow";
+import { resolveBoardTheme } from "../render/boardThemes";
+import { resolveDiceSkin } from "../render/diceSkins";
+import { useProfile } from "../store/profileStore";
+import { useSettings } from "../store/settingsStore";
+import { font, palette } from "../theme";
+import { useT } from "../i18n";
+
+const RAD = 30;
+/** Room inside the scrolling part for the last piece's shadow. */
+const TAIL = 6;
+
+interface SetupSheetProps {
+  window: SetupWindow;
+  fit: SetupFit;
+  title: string;
+  onClose: () => void;
+  /** Kept below the scrolling part. */
+  footer?: ReactNode;
+  /** The window has a text field. */
+  keyboardAvoiding?: boolean;
+  scrollRef?: RefObject<ScrollViewInstance | null>;
+  children: ReactNode;
+}
+
+export function SetupSheet({ window, fit, title, onClose, footer, keyboardAvoiding = false, scrollRef, children }: SetupSheetProps) {
+  const t = useT();
+  const { insets, maxWidth } = useLayout();
+  const { height } = useSafeAreaFrame();
+  const theme = resolveBoardTheme(useSettings((s) => s.boardThemeId));
+  const diceSkin = resolveDiceSkin(useProfile((s) => s.diceSkinId));
+  /** There is more to scroll to, above and below what shows. */
+  const [above, setAbove] = useState(false);
+  const [below, setBelow] = useState(false);
+  const at = useRef({ y: 0, seen: 0, all: 0 });
+  const look = (next: Partial<typeof at.current>) => {
+    const { y, seen, all } = Object.assign(at.current, next);
+    setAbove(y > 2);
+    setBelow(seen > 0 && all - seen - y > TAIL + 2);
+  };
+  const { scale, art } = fit;
+  const inside = artInside(window, art, scale);
+
+  usePresented(
+    <Overlay
+      onClose={onClose}
+      keyboardAvoiding={keyboardAvoiding}
+      spare={insets.bottom}
+      anchor={{
+        position: "absolute",
+        left: 0,
+        right: 0,
+        top: insets.top,
+        bottom: 0,
+        alignItems: "center",
+        justifyContent: "center",
+        paddingHorizontal: CARD_MARGIN,
+      }}
+    >
+      <Animated.View
+        // From 1% and not from nothing, for the reason in Sheet.tsx.
+        entering={ZoomIn.duration(180).easing(Easing.out(Easing.cubic)).withInitialValues({ transform: [{ scale: 0.01 }] })}
+        exiting={ZoomOut.duration(140)}
+        pointerEvents="box-none"
+        style={{
+          width: "100%",
+          maxWidth,
+          maxHeight: height - insets.top - insets.bottom - WINDOW_AIR,
+          marginTop: WINDOW_AIR / 2,
+          marginBottom: insets.bottom + WINDOW_AIR / 2,
+          flexShrink: 1,
+          alignItems: "center",
+        }}
+      >
+        {/* Higher than the card's elevation, or Android draws it behind. It takes its own
+            presses, so tapping the picture doesn't close the window as the backdrop does. */}
+        <View
+          collapsable={false}
+          onStartShouldSetResponder={() => true}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={{ zIndex: 2, elevation: 20, height: ART[window].h * art * scale, marginBottom: -inside }}
+        >
+          <SetupArt window={window} scale={art * scale} theme={theme} diceSkin={diceSkin} />
+        </View>
+
+        <View
+          style={{
+            width: "100%",
+            flexShrink: 1,
+            borderRadius: RAD,
+            backgroundColor: "#090C11",
+            paddingBottom: CARD_EDGE,
+            shadowColor: "#000",
+            shadowOpacity: 0.5,
+            shadowRadius: 22,
+            shadowOffset: { width: 0, height: 16 },
+            elevation: 12,
+          }}
+        >
+          <View
+            style={{
+              flexShrink: 1,
+              borderRadius: RAD,
+              backgroundImage: "linear-gradient(#2A3242, #191E27)",
+              borderTopWidth: 2,
+              borderTopColor: "rgba(255,255,255,0.16)",
+              paddingTop: inside + ART_AIR - 2,
+              paddingHorizontal: CARD_PAD,
+              paddingBottom: fit.padBottom,
+              gap: fit.gap,
+            }}
+          >
+            <View style={{ minHeight: LINE.title * scale, justifyContent: "center", paddingHorizontal: 34 }}>
+              {/* No line height: with one, Android drops the last word of a Hindi, Nepali or Bengali title. */}
+              <Text
+                accessibilityRole="header"
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.7}
+                maxFontSizeMultiplier={1.2}
+                style={{ fontFamily: font.display, fontSize: 22.5 * scale, color: palette.porcelain, textAlign: "center" }}
+              >
+                {title}
+              </Text>
+            </View>
+            {/* Runs to the card's sides and pads itself, so no tile's shadow or edge is cut. */}
+            <View style={{ flexShrink: 1, marginHorizontal: -CARD_PAD, marginBottom: -TAIL }}>
+              <ScrollView
+                ref={scrollRef}
+                style={{ flexShrink: 1 }}
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+                scrollEventThrottle={32}
+                onScroll={(e) => look({ y: e.nativeEvent.contentOffset.y })}
+                onLayout={(e) => look({ seen: e.nativeEvent.layout.height })}
+                onContentSizeChange={(_, all) => look({ all })}
+                contentContainerStyle={{ gap: fit.gap, paddingHorizontal: CARD_PAD, paddingBottom: TAIL }}
+              >
+                {children}
+              </ScrollView>
+              {above ? <Fade style={{ top: 0, height: 18, backgroundImage: "linear-gradient(#262D3C, rgba(38,45,60,0))" }} /> : null}
+              {below ? <Fade style={{ bottom: 0, height: 34, backgroundImage: "linear-gradient(rgba(27,32,42,0), #1B202A)" }} /> : null}
+            </View>
+            {footer}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t("common.close")}
+              onPress={onClose}
+              hitSlop={4}
+              style={{ position: "absolute", right: 14, top: 12 }}
+            >
+              {({ pressed }) => (
+                <Slab rad={19} edge={3} tone="tile" pressed={pressed} faceStyle={{ width: 38, height: 38, alignItems: "center", justifyContent: "center" }}>
+                  <CloseGlyph size={14} color="#C3CBD8" />
+                </Slab>
+              )}
+            </Pressable>
+          </View>
+        </View>
+      </Animated.View>
+    </Overlay>,
+    onClose,
+  );
+  return null;
+}
+
+/** Lines leaving the scrolling part fade into the card. */
+function Fade({ style }: { style: ViewStyle }) {
+  return <View pointerEvents="none" style={[{ position: "absolute", left: 0, right: 0 }, style]} />;
+}

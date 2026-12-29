@@ -3,8 +3,8 @@
  * with friends, Vs AI, Pass & play. Pure, so it is tested in Node
  * (__tests__/setupWindow.test.ts).
  *
- * Each window should show all of itself. Full size where that fits, slimmer tiles
- * where it doesn't, then a smaller picture on top, and only then does it scroll.
+ * Each window should show all of itself. Full size where that fits, a smaller picture
+ * on top or slimmer tiles where it doesn't, then both, and only then does it scroll.
  * Settled when the window opens: the keyboard and the house rules are not asked
  * about, because a tile that changes size under a finger is worse than scrolling.
  */
@@ -17,7 +17,9 @@ export type SetupWindow = "quick" | "room" | "ai" | "pass";
 export const CARD_MARGIN = 18;
 export const CARD_PAD = 16;
 /** Kept clear above the picture and below the card, together. */
-const BREATH = 16;
+export const WINDOW_AIR = 8;
+/** The card's under-edge. */
+export const CARD_EDGE = 8;
 
 /** The picture on top: its size, and how much of it stands above the card. */
 export const ART: Record<SetupWindow, { w: number; h: number; up: number }> = {
@@ -52,7 +54,7 @@ const FULL: Sizes = {
 const SLIM: Sizes = {
   gap: 6,
   under: 4,
-  tile: { modeWide: 52, modeTall: 86, table: 104, stake: 90, roomStake: 72, who: 88 },
+  tile: { modeWide: 52, modeTall: 86, table: 100, stake: 86, roomStake: 72, who: 88 },
   code: 56,
   key: 62,
   plain: 54,
@@ -60,7 +62,7 @@ const SLIM: Sizes = {
 };
 
 /** Fixed lines, in points before the tablet scale. */
-export const LINE = { title: 28, label: 18, note: 17, rules: 44, ad: 64, link: 32 } as const;
+export const LINE = { title: 28, label: 18, note: 17, rules: 44, ad: 71, link: 32 } as const;
 
 export interface SetupInput {
   window: SetupWindow;
@@ -126,9 +128,9 @@ function heightOf({ window, modes, broke, scale }: SetupInput, s: Sizes, art: nu
 
 export function setupFit(input: SetupInput): SetupFit {
   const { width, height, top, bottom, scale } = input;
-  const room = height - top - bottom - BREATH;
-  const inner = Math.min(width, contentMaxWidth(layoutTier(width, height)) ?? width) - 2 * (CARD_MARGIN + CARD_PAD);
-  const tries = [[FULL, 1], [SLIM, 1], [SLIM, 0.8], [SLIM, 0.6]] as const;
+  const room = height - top - bottom - WINDOW_AIR - CARD_EDGE;
+  const inner = Math.min(width - 2 * CARD_MARGIN, contentMaxWidth(layoutTier(width, height)) ?? width) - 2 * CARD_PAD;
+  const tries = [[FULL, 1], [FULL, 0.8], [SLIM, 1], [SLIM, 0.8], [SLIM, 0.6]] as const;
   let last!: SetupFit;
   for (const [sizes, art] of tries) {
     const s = scaled(sizes, scale);

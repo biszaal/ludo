@@ -1,32 +1,34 @@
 /**
  * Pre-game setup for online quick match, as a popup off the Home hub: pick
- * the table (1v1 / 4-player), pick the stake tier, then one PLAY. Structure
- * follows the arcade pre-game modal convention; every surface is the app's
- * own (Surface3D trays, drawn glyphs, TableSeats preview).
+ * the mode, the table (1v1 / 4-player) and the stake tier, then one PLAY.
  *
  * Watching an ad covers the ENTRY FEE only — a seat at the table, never an
  * edge in play. Stake tiers are validated server-side; this list is display.
  */
 
 import { useState } from "react";
-import { Pressable, Text, View } from "react-native";
-import { Sheet } from "./Sheet";
+import { Pressable, Text } from "react-native";
 import { ModePicker } from "./ModePicker";
-import { onlineModes, type OnlineMode } from "../lib/standings";
-import { SectionLabel } from "./SectionLabel";
-import { Surface3D } from "./Surface3D";
-import { TableSeats } from "./TableSeats";
-import { CoinGlyph } from "./CoinsPill";
+import { CoinPile, PictureTile } from "./PictureTile";
 import { PlayCta } from "./PlayCta";
+import { SeatBoard } from "./SeatBoard";
+import { Choice, Note, TileRow } from "./SetupParts";
+import { SetupSheet } from "./SetupSheet";
+import { Slab } from "./Slab";
 import { formatCompact } from "../lib/format";
 import { canAfford, potFor } from "../lib/economy";
-import { seatColors } from "@ludo/engine";
+import { stakePicture } from "../lib/homeArt";
+import { tileWidth } from "../lib/setupWindow";
+import { onlineModes, type OnlineMode } from "../lib/standings";
+import { useSetupFit } from "../lib/useSetupFit";
 import { watchForReward } from "../lib/ads/rewarded";
 import { useAdsReady } from "../lib/ads/useAdsReady";
+import { resolveBoardTheme } from "../render/boardThemes";
 import { useWallet } from "../store/walletStore";
 import { useConfig } from "../store/configStore";
 import { useOnlineStore } from "../store/onlineStore";
-import { font, palette, radius, space, teamColor } from "../theme";
+import { useSettings } from "../store/settingsStore";
+import { font, palette } from "../theme";
 import { useT } from "../i18n";
 
 interface QuickSetupSheetProps {
@@ -37,6 +39,8 @@ interface QuickSetupSheetProps {
   initialSize?: 2 | 4;
 }
 
+const TABLES = [[2, "1 vs 1"], [4, "4 players"]] as const;
+
 export function QuickSetupSheet({ onClose, onNeedCoins, initialSize = 2 }: QuickSetupSheetProps) {
   const t = useT();
   const balance = useWallet((s) => s.balance);
@@ -46,6 +50,7 @@ export function QuickSetupSheet({ onClose, onNeedCoins, initialSize = 2 }: Quick
   const quickMatch = useOnlineStore((s) => s.quickMatch);
   const connecting = useOnlineStore((s) => s.status === "connecting");
   const error = useOnlineStore((s) => s.error);
+  const theme = resolveBoardTheme(useSettings((s) => s.boardThemeId));
 
   const modes = onlineModes(useConfig((s) => s.config.modes.blitzOnline));
   const [mode, setMode] = useState<OnlineMode>("classic");
@@ -58,6 +63,7 @@ export function QuickSetupSheet({ onClose, onNeedCoins, initialSize = 2 }: Quick
   const broke = !canAfford(balance, lowest);
   const canWatchIn = broke && freeEntryOn && adsAvailable;
   const stakeAffordable = canAfford(balance, stake);
+  const fit = useSetupFit("quick", modes.length, broke);
 
   const watchForEntry = async () => {
     if (busy) return;
@@ -75,31 +81,76 @@ export function QuickSetupSheet({ onClose, onNeedCoins, initialSize = 2 }: Quick
   };
 
   return (
-    <Sheet onClose={onClose} title={t("home.quickMatch")} variant="popup">
-      <ModePicker options={modes} value={mode} onChange={setMode} />
-
-      <SectionLabel>{t("stats.table")}</SectionLabel>
-      <View style={{ flexDirection: "row", gap: space.sm }}>
-        <TableTile size={2} title="1 vs 1" selected={size === 2} onPress={() => setSize(2)} />
-        <TableTile size={4} title="4 players" selected={size === 4} onPress={() => setSize(4)} />
-      </View>
-
-      <SectionLabel>{t("home.entry")}</SectionLabel>
-      <View style={{ flexDirection: "row", gap: space.sm }}>
-        {tiers.map((t) => (
-          <StakeTile
-            key={t}
-            stake={t}
-            pot={potFor(t, size)}
-            selected={stake === t}
-            affordable={canAfford(balance, t)}
+    <SetupSheet
+      window="quick"
+      fit={fit}
+      title={t("home.quickMatch")}
+      onClose={onClose}
+      footer={
+        <>
+          {error ? <Note fit={fit} problem center>{error}</Note> : null}
+          <PlayCta
+            stake={stake}
+            busy={connecting}
+            height={fit.key}
             onPress={() => {
-              if (canAfford(balance, t)) setStake(t);
-              else onNeedCoins();
+              if (!stakeAffordable) {
+                onNeedCoins();
+                return;
+              }
+              void quickMatch(size, stake, mode);
             }}
           />
-        ))}
-      </View>
+        </>
+      }
+    >
+      <ModePicker fit={fit} options={modes} value={mode} onChange={setMode} />
+
+      <Choice fit={fit} label={t("stats.table")}>
+        <TileRow fit={fit}>
+          {TABLES.map(([seats, name]) => (
+            <PictureTile
+              key={seats}
+              picture={(box) => <SeatBoard size={Math.min(box.width, box.height)} seats={seats} theme={theme} />}
+              label={name}
+              width={tileWidth(fit.inner, TABLES.length, fit.gap)}
+              height={fit.tile.table}
+              scale={fit.scale}
+              selected={size === seats}
+              onPress={() => setSize(seats)}
+            />
+          ))}
+        </TileRow>
+      </Choice>
+
+      <Choice fit={fit} label={t("home.entry")}>
+        <TileRow fit={fit}>
+          {tiers.map((tier, i) => {
+            const affordable = canAfford(balance, tier);
+            const pot = potFor(tier, size);
+            return (
+              <PictureTile
+                key={tier}
+                picture={(box) => <CoinPile name={stakePicture(i, tiers.length)} box={box} />}
+                label={formatCompact(tier)}
+                mono
+                detail={affordable ? t("coins.pot", { pot: formatCompact(pot) }) : t("coins.needCoins")}
+                width={tileWidth(fit.inner, tiers.length, fit.gap)}
+                height={fit.tile.stake}
+                scale={fit.scale}
+                selected={stake === tier && affordable}
+                dimmed={!affordable}
+                accessibilityRole={affordable ? "radio" : "button"}
+                accessibilityLabel={affordable ? `Entry ${tier} coins, winner takes ${pot}` : `Entry ${tier} coins, not enough coins`}
+                onPress={() => {
+                  if (affordable) setStake(tier);
+                  else onNeedCoins();
+                }}
+              />
+            );
+          })}
+        </TileRow>
+      </Choice>
 
       {broke ? (
         <Pressable
@@ -107,125 +158,20 @@ export function QuickSetupSheet({ onClose, onNeedCoins, initialSize = 2 }: Quick
           accessibilityLabel={t("coins.watchAdForEntry")}
           disabled={!canWatchIn || busy}
           onPress={() => void watchForEntry()}
-          style={{
-            paddingHorizontal: space.lg,
-            paddingVertical: space.md,
-            borderRadius: radius.md,
-            backgroundColor: palette.liftedSlate,
-            borderWidth: 1,
-            borderColor: palette.hairline,
-            opacity: canWatchIn && !busy ? 1 : 0.5,
-            gap: 2,
-          }}
+          style={{ opacity: canWatchIn && !busy ? 1 : 0.55 }}
         >
-          <Text style={{ fontFamily: font.semibold, fontSize: 15, color: palette.porcelain }}>
-            {canWatchIn ? t("coins.watchAdToPlayFree") : t("coins.needToEnter", { coins: lowest })}
-          </Text>
-          <Text style={{ fontFamily: font.regular, fontSize: 13, color: palette.mutedSteel }}>
-            {note ?? (busy ? t("common.loading") : t("coins.coversEntry"))}
-          </Text>
+          {({ pressed }) => (
+            <Slab rad={16} edge={5} tone="tile" pressed={pressed} faceStyle={{ paddingHorizontal: 14, paddingVertical: fit.slim ? 6 : 10, gap: 1 }}>
+              <Text style={{ fontFamily: font.semibold, fontSize: 15 * fit.scale, color: palette.porcelain }}>
+                {canWatchIn ? t("coins.watchAdToPlayFree") : t("coins.needToEnter", { coins: lowest })}
+              </Text>
+              <Text style={{ fontFamily: font.medium, fontSize: 12.5 * fit.scale, color: palette.mutedSteel }}>
+                {note ?? (busy ? t("common.loading") : t("coins.coversEntry"))}
+              </Text>
+            </Slab>
+          )}
         </Pressable>
       ) : null}
-
-      {error ? (
-        <Text style={{ fontFamily: font.regular, fontSize: 13, color: teamColor.red, textAlign: "center" }}>{error}</Text>
-      ) : null}
-
-      <PlayCta
-        stake={stake}
-        busy={connecting}
-        onPress={() => {
-          if (!stakeAffordable) {
-            onNeedCoins();
-            return;
-          }
-          void quickMatch(size, stake, mode);
-        }}
-      />
-    </Sheet>
-  );
-}
-
-/** Selectable table-size tile: seats preview + diagonal/clockwise seat dots. */
-function TableTile({ size, title, selected, onPress }: { size: 2 | 4; title: string; selected: boolean; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ selected }} onPress={onPress} style={{ flex: 1 }}>
-      {({ pressed }) => (
-        <Surface3D
-          pressed={pressed}
-          faceColor={selected ? palette.liftedSlate : palette.raisedSlate}
-          faceStyle={{
-            alignItems: "center",
-            paddingVertical: space.md,
-            gap: space.sm,
-            borderWidth: selected ? 1.5 : 0,
-            borderColor: palette.porcelain,
-            borderRadius: radius.md,
-          }}
-        >
-          <TableSeats size={size} boardSize={64} />
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-            <Text style={{ fontFamily: font.semibold, fontSize: 14, color: palette.porcelain }}>{title}</Text>
-            <View style={{ flexDirection: "row", gap: 4 }}>
-              {seatColors(size).map((c) => (
-                <View key={c} style={{ width: 8, height: 8, borderRadius: radius.pill, backgroundColor: teamColor[c] }} />
-              ))}
-            </View>
-          </View>
-        </Surface3D>
-      )}
-    </Pressable>
-  );
-}
-
-/** A stake tier: entry big, pot beneath. Unaffordable renders dimmed. */
-function StakeTile({
-  stake,
-  pot,
-  selected,
-  affordable,
-  onPress,
-}: {
-  stake: number;
-  pot: number;
-  selected: boolean;
-  affordable: boolean;
-  onPress: () => void;
-}) {
-  const t = useT();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={
-        affordable ? `Entry ${stake} coins, winner takes ${pot}` : `Entry ${stake} coins — not enough coins`
-      }
-      accessibilityState={{ selected }}
-      onPress={onPress}
-      style={{ flex: 1 }}
-    >
-      {({ pressed }) => (
-        <Surface3D
-          pressed={pressed}
-          faceColor={selected ? palette.liftedSlate : palette.raisedSlate}
-          style={{ opacity: affordable ? 1 : 0.45 }}
-          faceStyle={{
-            alignItems: "center",
-            paddingVertical: space.md,
-            gap: 3,
-            borderWidth: selected ? 1.5 : 0,
-            borderColor: palette.porcelain,
-            borderRadius: radius.md,
-          }}
-        >
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-            <CoinGlyph size={13} />
-            <Text style={{ fontFamily: font.mono, fontSize: 15, color: palette.porcelain }}>{formatCompact(stake)}</Text>
-          </View>
-          <Text style={{ fontFamily: font.regular, fontSize: 11, color: palette.mutedSteel }}>
-            {affordable ? t("coins.pot", { pot: formatCompact(pot) }) : t("coins.needCoins")}
-          </Text>
-        </Surface3D>
-      )}
-    </Pressable>
+    </SetupSheet>
   );
 }

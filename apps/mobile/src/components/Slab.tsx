@@ -1,7 +1,8 @@
 /**
  * Home's raised piece: thicker than Surface3D, with light falling down its face.
- * Tiles, chips and the bottom bar are made of it. Pressing sinks the face into the
- * table without changing the piece's height, so nothing around it moves.
+ * Tiles, chips and the bottom bar are made of it, and so are the choices in the
+ * windows that start a game. Pressing sinks the face into the table without changing
+ * the piece's height, so nothing around it moves.
  *
  * Unlike Surface3D the face does not cut off what leaves it, because the chest and
  * the wheel stand taller than their tile.
@@ -15,8 +16,13 @@ import { depth, font, palette, radius } from "../theme";
 /** The under-edge of a full-size piece, in points. */
 export const SLAB_EDGE = 6;
 
-const FACE = "linear-gradient(#2C333F, #1C2129)";
-const UNDER = "#0C0F14";
+/** Face and under-edge: a piece on the table, a choice on a window, and the chosen one. */
+const TONES = {
+  table: ["linear-gradient(#2C333F, #1C2129)", "#0C0F14"],
+  tile: ["linear-gradient(#3C4658, #28303D)", "#0D1117"],
+  chosen: ["linear-gradient(#4E6CE0, #2F49B0)", "#1A2963"],
+} as const;
+export type SlabTone = keyof typeof TONES;
 
 /** The flat bar that holds a line's place on a raised piece while it loads. */
 export const LOADING_BAR = "#3D4654";
@@ -26,6 +32,7 @@ interface SlabProps {
   children: ReactNode;
   rad?: number;
   edge?: number;
+  tone?: SlabTone;
   /** From a wrapping Pressable: sink the piece while held. */
   pressed?: boolean;
   /** Outer styles (margins, flex). */
@@ -37,13 +44,14 @@ interface SlabProps {
 /** How far a held piece goes down. */
 export const slabSink = (edge = SLAB_EDGE) => edge - 1;
 
-export function Slab({ children, rad = radius.lg, edge = SLAB_EDGE, pressed = false, style, faceStyle }: SlabProps) {
+export function Slab({ children, rad = radius.lg, edge = SLAB_EDGE, tone = "table", pressed = false, style, faceStyle }: SlabProps) {
+  const [face, under] = TONES[tone];
   return (
     <View
       style={[
         {
           borderRadius: rad,
-          backgroundColor: UNDER,
+          backgroundColor: under,
           paddingBottom: pressed ? 1 : edge,
           marginTop: pressed ? slabSink(edge) : 0,
         },
@@ -51,7 +59,7 @@ export function Slab({ children, rad = radius.lg, edge = SLAB_EDGE, pressed = fa
         style,
       ]}
     >
-      <View style={[{ borderRadius: rad, backgroundImage: FACE, borderTopWidth: 1.5, borderTopColor: LIT }, faceStyle]}>{children}</View>
+      <View style={[{ borderRadius: rad, backgroundImage: face, borderTopWidth: 1.5, borderTopColor: LIT }, faceStyle]}>{children}</View>
     </View>
   );
 }

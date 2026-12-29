@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { contentMaxWidth } from "../src/lib/layout";
 import { codeRow, setupFit, tileWidth, type SetupInput, type SetupWindow } from "../src/lib/setupWindow";
 
 /** Window size, the status bar and the bottom bar, and the tablet scale. */
@@ -42,8 +43,8 @@ describe("setupFit", () => {
     expect(fit("iPhone SE (3rd gen)", "quick").slim).toBe(true);
   });
 
-  it("makes room for the ad row by going slim, not by scrolling", () => {
-    expect(fit("iPhone 15 Pro", "quick", { broke: true }).slim).toBe(true);
+  it("makes room for the ad row with a smaller picture, not by scrolling", () => {
+    expect(fit("iPhone 15 Pro", "quick", { broke: true })).toMatchObject({ slim: false, art: 0.8 });
     expect(fit("iPhone 15 Pro", "room", { broke: true })).toEqual(fit("iPhone 15 Pro", "room"));
   });
 
@@ -57,6 +58,11 @@ describe("setupFit", () => {
 });
 
 describe("widths", () => {
+  it("is the card's width less its padding: the screen less its margins, or the tablet column", () => {
+    expect(fit("iPhone 15 Pro", "room").inner).toBe(393 - 2 * 18 - 2 * 16);
+    expect(fit("iPad 10.9", "room").inner).toBe(contentMaxWidth("tablet")! - 2 * 16);
+  });
+
   it("keeps the code row inside the narrowest phone, with a Join you can hit", () => {
     for (const s of ALL) {
       const { inner, scale } = { inner: fit(s, "room").inner, scale: SCREENS[s].scale };

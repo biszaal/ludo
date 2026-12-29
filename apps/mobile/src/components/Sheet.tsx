@@ -19,10 +19,13 @@
  * store/sheetHost and drawn by the one SheetHost at the app root, above the
  * screens and the dock. Call sites are unchanged: mount a Sheet and it lands on
  * the screen, wherever it was declared.
+ *
+ * The windows that start a game are the raised kind, with a picture on top
+ * (SetupSheet). They share the backdrop, the keyboard handling and the host.
  */
 
 import { useEffect, useId, useLayoutEffect, type ReactNode } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View, type ViewStyle } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import Animated, {
   Easing,
@@ -69,9 +72,6 @@ export function Sheet({
 }: SheetProps) {
   const t = useT();
   const { isTablet, maxWidth, height, insets } = useLayout();
-  const id = useId();
-  const present = useSheetHost((s) => s.present);
-  const dismiss = useSheetHost((s) => s.dismiss);
   const popup = variant === "popup";
   // Never let the card grow past the top inset; beyond that it scrolls. A popup
   // is centred, so it has to clear BOTH insets rather than just the top one.
@@ -174,7 +174,49 @@ export function Sheet({
       }
     : { position: "absolute" as const, left: 0, right: 0, bottom: 0, alignItems: "center" as const };
 
-  const overlay = (
+  usePresented(
+    <Overlay onClose={onClose} anchor={anchor} keyboardAvoiding={keyboardAvoiding}>
+      {card}
+    </Overlay>,
+    onClose,
+  );
+  return null;
+}
+
+/** Draws `overlay` at the app root for as long as the calling component is mounted. */
+export function usePresented(overlay: ReactNode, onClose: () => void) {
+  const id = useId();
+  const present = useSheetHost((s) => s.present);
+  const dismiss = useSheetHost((s) => s.dismiss);
+
+  // Republished on every render — the card is a snapshot of this render's
+  // props, so a live sheet (buying…, an error, a changed balance) only stays
+  // current if the host gets the new one. Before paint, so the sheet never
+  // shows a frame of stale content.
+  useLayoutEffect(() => {
+    present(id, overlay, onClose);
+  });
+
+  // Unmounting the Sheet takes the card down — and because the HOST stays
+  // mounted, removing it from that list is a real unmount, so the slide-out
+  // still plays.
+  useEffect(() => () => dismiss(id), [id, dismiss]);
+}
+
+interface OverlayProps {
+  onClose: () => void;
+  /** Where the card sits. */
+  anchor: ViewStyle;
+  keyboardAvoiding: boolean;
+  /** Space the anchor already keeps at the bottom, which the keyboard may cover. */
+  spare?: number;
+  children: ReactNode;
+}
+
+/** The dimmed screen behind a card, and the card's place on it. */
+export function Overlay({ onClose, anchor, keyboardAvoiding, spare = 0, children }: OverlayProps) {
+  const t = useT();
+  return (
     <View onAccessibilityEscape={onClose} style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }}>
       <Animated.View
         entering={FadeIn.duration(160)}
@@ -200,31 +242,16 @@ export function Sheet({
           so padding is the correct behavior on Android too, and the card tracks
           the keyboard's animation instead of jumping after it. */}
       {keyboardAvoiding ? (
-        <KeyboardAvoidingView behavior="padding" style={anchor} pointerEvents="box-none">
-          {card}
+        <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={-spare} style={anchor} pointerEvents="box-none">
+          {children}
         </KeyboardAvoidingView>
       ) : (
         <View style={anchor} pointerEvents="box-none">
-          {card}
+          {children}
         </View>
       )}
     </View>
   );
-
-  // Republished on every render — the card is a snapshot of this render's
-  // props, so a live sheet (buying…, an error, a changed balance) only stays
-  // current if the host gets the new one. Before paint, so the sheet never
-  // shows a frame of stale content.
-  useLayoutEffect(() => {
-    present(id, overlay, onClose);
-  });
-
-  // Unmounting the Sheet takes the card down — and because the HOST stays
-  // mounted, removing it from that list is a real unmount, so the slide-out
-  // still plays.
-  useEffect(() => () => dismiss(id), [id, dismiss]);
-
-  return null;
 }
 
 /** Drawn × — sheet closes must not use text glyphs. */

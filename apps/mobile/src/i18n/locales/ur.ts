@@ -314,6 +314,8 @@ export const ur: Strings = {
   "mode.classicHint": "جیتنے کے لیے چاروں گوٹیاں درمیان میں پہنچائیں",
   "mode.blitzHint": "جس کی پہلی گوٹی درمیان میں پہنچے، وہی جیتے",
   "mode.frenzyHint": "کوئی باری نہیں — سب ایک ساتھ پانسہ پھینکتے ہیں",
+  "mode.classicShort": "چاروں گوٹیاں درمیان میں",
+  "mode.blitzShort": "پہلی گوٹی جیتے",
   "frenzy.recharging": "ری چارج ہو رہا ہے…",
   "frenzy.watching": "دوڑ دیکھ رہے ہیں",
 
