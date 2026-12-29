@@ -88,8 +88,24 @@ version, on both stores (checked 29 Dec 2026). There are 22 boards, 30 dice and
 | `- 5 board themes and 14 dice designs to unlock` | `- Board themes and dice designs to unlock` |
 | `- 15 avatars for your profile` | `- A collection of 3D avatars for your profile` |
 
-**Screenshots are out of date.** The live ones show the flat avatars, emojis and
-die, a "Five boards" headline, and a Premium row the shop no longer has.
+**Screenshots change with 1.3.7.** The live ones show the flat avatars, emojis and
+die, a "Five boards" headline, and a Premium row the shop no longer has. The new
+set was approved on 29 Dec 2026 (kept outside the repo) and is not uploaded yet.
+It shows 1.3.7, so upload it with that version, in this order:
+
+| # | Headline | Line below |
+| --- | --- | --- |
+| 1 | The Ludo you grew up with | 2 to 4 players, classic rules |
+| 2 | Send a code, play your friends | A private room for up to four |
+| 3 | No internet? Play anyway | Vs AI, or pass and play on one device |
+| 4 | Laugh, cry or gloat | 18 moving emojis, all with sound |
+| 5 | Be the king. Or the frog. | 3D avatars for every mood |
+| 6 | Roll in gold, ice or jade | Dice change the look, never the roll |
+| 7 | Same rules, new board | Boards to unlock as you play |
+| 8 | Short on time? Play Blitz | First pawn home wins |
+
+Sizes: iPhone 1320 × 2868, iPad 2064 × 2752, Play phone 1440 × 2560, Play tablet
+1600 × 2560, and the Play feature graphic 1024 × 500.
 
 **Note for App Review, 1.3.7** (App Review Information → Notes). The tracking
 prompt used to open at launch, and a reviewer who does not see it there may
