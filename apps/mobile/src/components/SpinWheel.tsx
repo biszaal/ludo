@@ -34,7 +34,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { Canvas, FilterMode, MipmapMode, Picture, Skia, useImage, type SkRuntimeEffect } from "@shopify/react-native-skia";
 import { rimMetal, type RimMetal, type Segment } from "../lib/spin";
-import { useEffectsTier } from "../lib/useMotion";
+import { SLOW_FILL, useEffectsTier } from "../lib/useMotion";
 import { bulbLevel, finishAt, liftAt, pegPush } from "../lib/wheelMotion";
 import { wheelLabels } from "../render/wheelLabels";
 import { METAL, topWedge, wedgePaint } from "../render/wheelPaint";
@@ -70,7 +70,8 @@ const RAYS: ImageSourcePropType = require("../../assets/images/wheel/rays.webp")
 let program: SkRuntimeEffect | null | undefined;
 const wheelProgram = () => (program ??= Skia.RuntimeEffect.Make(WHEEL_SKSL));
 
-/** On a phone that struggles the face is drawn this much smaller and stretched. */
+/** On a phone that struggles, or is slow to fill it, the face is drawn this much
+ *  smaller and stretched. */
 const LIGHT_SHRINK = 1.4;
 /** How much closer the wheel comes for the slow finish. */
 const CLOSER = 0.064;
@@ -197,7 +198,7 @@ export function SpinWheel({ segments, wheel, rotation, landingFrom, size, winner
   );
 
   // --- The face ----------------------------------------------------------------
-  const shrink = tier === "light" ? LIGHT_SHRINK : 1;
+  const shrink = tier === "light" || (tier === "full" && SLOW_FILL) ? LIGHT_SHRINK : 1;
   const stage = size / shrink;
   const box = { left: FACE_BOX.x * size, top: FACE_BOX.y * size, width: FACE_BOX.width * stage, height: FACE_BOX.height * stage };
   // Built once: the picture below is recorded afresh every frame of a spin.
