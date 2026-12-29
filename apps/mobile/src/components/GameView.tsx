@@ -51,6 +51,7 @@ import {
   gameColumnWidth,
   gameShape,
   railedBoardSize,
+  reactionStripBottom,
   stackedBoardSize,
 } from "../lib/layout";
 import type { ChatEvent } from "../store/onlineStore";
@@ -263,6 +264,8 @@ export function GameView({
     else setOwnPaused(value);
   }, []);
   const [reactionsOpen, setReactionsOpen] = useState(false);
+  // Height of the message and buttons under the board: the strip opens above it.
+  const footerHeight = useRef(0);
   const [chatOpen, setChatOpen] = useState(false);
   // Landscape flips the game screen into its railed form — board flanked by two
   // chip columns, die and buttons in a side rail. See layout.ts for why.
@@ -1030,8 +1033,14 @@ export function GameView({
               </Animated.View>
             </View>
 
-            {messageBlock}
-            {actionCluster}
+            <View
+              onLayout={(e) => {
+                footerHeight.current = e.nativeEvent.layout.height;
+              }}
+            >
+              {messageBlock}
+              {actionCluster}
+            </View>
           </>
         )}
       </ContentColumn>
@@ -1145,7 +1154,12 @@ export function GameView({
       )}
 
       {reactionsOpen && chat && !finished && !removed && (
-        <ReactionBar onSend={chat.onSendReaction} onClose={() => setReactionsOpen(false)} />
+        <ReactionBar
+          columnWidth={colWidth}
+          bottom={reactionStripBottom(tier, railed ? 0 : footerHeight.current, insets.bottom)}
+          onSend={chat.onSendReaction}
+          onClose={() => setReactionsOpen(false)}
+        />
       )}
 
       {chatShown && chat && (
