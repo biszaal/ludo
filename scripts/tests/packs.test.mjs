@@ -29,8 +29,8 @@ beforeEach(async () => {
 });
 
 test('the Starter Pack ships switched off, with what was agreed in it', async () => {
-  assert.deepEqual(await one("select gems, coins, skus, once, active, test_users from iap_packs where product_id = 'pack.starter'"),
-    { gems: 100, coins: 5000, skus: ['dice.prism', 'avatar.pixie'], once: true, active: false, test_users: [] });
+  assert.deepEqual(await one("select gems, coins, skus, once, repeat_gems, active, test_users from iap_packs where product_id = 'pack.starter'"),
+    { gems: 100, coins: 5000, skus: ['dice.prism', 'avatar.pixie'], once: true, repeat_gems: 60, active: false, test_users: [] });
   assert.deepEqual(await packs(), []);
 });
 
@@ -59,21 +59,48 @@ test('an item the player already has comes back as its shop price', async () => 
   assert.deepEqual(await buy(), { delivered: true, gems: 250, coins: 5000 });
   assert.deepEqual(await wallet(), { balance: 5100, gems: 251, purchased_balance: 5000 });
   assert.deepEqual(await owned(), [{ sku: 'avatar.pixie', source: 'iap' }, { sku: 'dice.prism', source: 'gems' }]);
+  assert.deepEqual(await rows('select event_type, payload from iap_review_events'),
+    [{ event_type: 'PACK_ITEM_ALREADY_OWNED', payload: { user: A, product: 'pack.starter', skus: ['dice.prism'] } }]);
 });
 
 test('an owned item priced in coins comes back in coins', async () => {
-  await db.exec("insert into iap_packs(product_id, skus) values ('pack.test', '{avatar.maharaja}')");
+  await db.exec("insert into iap_packs(product_id, skus, once) values ('pack.test', '{avatar.maharaja}', false)");
   await give('avatar.maharaja');
   assert.deepEqual(await buy({ product: 'pack.test' }), { delivered: true, gems: 0, coins: 60000 });
 });
 
-test('paying twice for a one-time pack is worth the same again, and is noted for review', async () => {
+test('a second payment for a one-time pack gives what the money buys, not another pack', async () => {
   await buy();
-  assert.deepEqual(await buy({ txn: 'tx-2' }), { delivered: true, gems: 400, coins: 5000 });
-  assert.deepEqual(await wallet(), { balance: 10100, gems: 501, purchased_balance: 10000 });
-  const seen = await rows('select event_id, event_type, payload from iap_review_events');
-  assert.deepEqual(seen, [{ event_id: 'pack:appstore:tx-2', event_type: 'PACK_ITEM_ALREADY_OWNED',
-    payload: { user: A, product: 'pack.starter', skus: ['dice.prism', 'avatar.pixie'] } }]);
+  for (const txn of ['tx-2', 'tx-3']) assert.deepEqual(await buy({ txn }), { delivered: true, gems: 60, coins: 0 });
+  // The store repeating itself changes nothing here either.
+  assert.deepEqual(await buy({ txn: 'tx-2' }), { delivered: true, gems: 60, coins: 0 });
+  assert.deepEqual(await wallet(), { balance: 5100, gems: 221, purchased_balance: 5000 });
+  assert.deepEqual(await rows('select event_id, event_type, payload from iap_review_events order by 1'), ['tx-2', 'tx-3'].map((txn) => (
+    { event_id: `pack:appstore:${txn}`, event_type: 'PACK_PAID_TWICE', payload: { user: A, product: 'pack.starter', skus: [] } })));
+});
+
+test('losing the designs does not make a one-time pack new again', async () => {
+  await buy();
+  await db.query('delete from entitlements where user_id = $1', [A]);
+  assert.deepEqual(await buy({ txn: 'tx-2' }), { delivered: true, gems: 60, coins: 0 });
+  assert.deepEqual(await owned(), []);
+});
+
+test('somebody else buying it, or a test payment, does not use up a player\'s own pack', async () => {
+  await buy({ user: B, txn: 'tx-b' });
+  await db.query("insert into iap_purchases(user_id, product_id, gems, provider, provider_txn_id, status) values ($1, 'pack.starter', 100, 'appstore', 'tx-0', 'sandbox')", [A]);
+  assert.deepEqual(await buy(), { delivered: true, gems: 100, coins: 5000 });
+});
+
+test('a pack that is not one-time gives the same every time', async () => {
+  await db.exec("insert into iap_packs(product_id, coins, once) values ('coins.test', 5000, false)");
+  await buy({ product: 'coins.test' });
+  assert.deepEqual(await buy({ product: 'coins.test', txn: 'tx-2' }), { delivered: true, gems: 0, coins: 5000 });
+  assert.equal((await rows('select 1 from iap_review_events')).length, 0);
+});
+
+test('a one-time pack must say what a second payment gives', async () => {
+  await assert.rejects(db.exec("insert into iap_packs(product_id, coins) values ('pack.x', 10)"), /check constraint/);
 });
 
 test('if any part fails, nothing is given', async () => {
@@ -89,7 +116,7 @@ test('if any part fails, nothing is given', async () => {
 test('a payment cannot move to another player or product, or reuse a gem payment', async () => {
   await buy();
   await assert.rejects(buy({ user: B }), /ownership conflict/);
-  await db.exec("insert into iap_packs(product_id, coins) values ('coins.test', 10)");
+  await db.exec("insert into iap_packs(product_id, coins, once) values ('coins.test', 10, false)");
   await assert.rejects(buy({ product: 'coins.test' }), /ownership conflict/);
   await db.query("select fulfill_iap($1, 'gems.small', 'play', 'tx-9', 60, false)", [A]);
   await assert.rejects(buy({ store: 'appstore', txn: 'tx-9' }), /ledger conflict/);
@@ -187,5 +214,5 @@ test('players cannot give themselves a pack or read the lists', async () => {
 });
 
 test('a pack cannot be empty', async () => {
-  await assert.rejects(db.exec("insert into iap_packs(product_id) values ('pack.empty')"), /check constraint/);
+  await assert.rejects(db.exec("insert into iap_packs(product_id, once) values ('pack.empty', false)"), /check constraint/);
 });

@@ -8,8 +8,9 @@
 --   * fulfill_pack: rc-webhook calls it once the store has taken the money. The
 --     designs, gems, coins and receipt are one transaction: all of it or none,
 --     and once per payment. A design the player already has is paid back at its
---     shop price, which also covers somebody who manages to pay twice for a
---     one-time pack.
+--     shop price. A one-time pack is given once per player: the app does not
+--     offer it again, but a modified app can still buy it, so a second payment
+--     gives repeat_gems, what the same money buys in the gem shop.
 --   * my_packs: the packs on offer to the caller, with their worth at today's
 --     shop prices. Nothing for a player who has bought it or has one of its
 --     designs. The app asks again right before the payment sheet opens.
@@ -30,15 +31,18 @@
 -- a store can still sell the product.
 
 create table if not exists public.iap_packs (
-  product_id text primary key check (product_id ~ '^[a-z0-9_.]{3,60}$'),
-  gems       int not null default 0 check (gems between 0 and 10000),
-  coins      int not null default 0 check (coins between 0 and 1000000),
-  skus       text[] not null default '{}' check (array_position(skus, null) is null),
-  once       boolean not null default true,
-  active     boolean not null default false,
-  test_users uuid[] not null default '{}',
-  created_at timestamptz not null default now(),
-  check (gems > 0 or coins > 0 or cardinality(skus) > 0)
+  product_id  text primary key check (product_id ~ '^[a-z0-9_.]{3,60}$'),
+  gems        int not null default 0 check (gems between 0 and 10000),
+  coins       int not null default 0 check (coins between 0 and 1000000),
+  skus        text[] not null default '{}' check (array_position(skus, null) is null),
+  once        boolean not null default true,
+  repeat_gems int not null default 0 check (repeat_gems between 0 and 10000),
+  active      boolean not null default false,
+  test_users  uuid[] not null default '{}',
+  created_at  timestamptz not null default now(),
+  check (gems > 0 or coins > 0 or cardinality(skus) > 0),
+  -- Money was taken: a second payment is never worth nothing.
+  check (not once or repeat_gems > 0)
 );
 comment on table public.iap_packs is '0107: store products that give several things at once. Server only: the app reads my_packs().';
 
@@ -58,8 +62,8 @@ alter table public.pack_offers enable row level security;
 revoke all on public.iap_packs, public.pack_offers from public, anon, authenticated;
 grant select, insert, update, delete on public.iap_packs, public.pack_offers to service_role;
 
-insert into public.iap_packs (product_id, gems, coins, skus)
-  values ('pack.starter', 100, 5000, '{dice.prism,avatar.pixie}')
+insert into public.iap_packs (product_id, gems, coins, skus, repeat_gems)
+  values ('pack.starter', 100, 5000, '{dice.prism,avatar.pixie}', 60)
   on conflict (product_id) do nothing;
 
 -- What a pack would cost in the shop, in gems, rounded down so that it never
@@ -144,6 +148,7 @@ declare
   v_gems  int;
   v_coins int;
   v_held  text[] := '{}';
+  v_again boolean;
 begin
   if p_user is null or p_provider is null or p_provider not in ('appstore', 'play')
      or coalesce(length(p_txn), 0) not between 1 and 512 then
@@ -151,8 +156,6 @@ begin
   end if;
   select * into pack from iap_packs where product_id = p_product;
   if not found then raise exception 'Unknown pack %', p_product; end if;
-  v_gems := pack.gems;
-  v_coins := pack.coins;
 
   -- The lock and the ledger key fulfill_iap (0078) uses: one payment is settled
   -- once, whichever of the two is asked.
@@ -173,6 +176,19 @@ begin
     raise exception 'Purchase ledger conflict';
   end if;
 
+  -- One at a time per player and pack, so that two payments arriving together
+  -- cannot both be the first.
+  perform pg_advisory_xact_lock(hashtextextended('pack:' || p_user || ':' || p_product, 0));
+  v_again := pack.once and exists (select 1 from iap_purchases
+    where user_id = p_user and product_id = p_product and fulfillment_verified);
+  if v_again then
+    pack.gems := pack.repeat_gems;
+    pack.coins := 0;
+    pack.skus := '{}';
+  end if;
+
+  v_gems := pack.gems;
+  v_coins := pack.coins;
   foreach v_sku in array pack.skus loop
     insert into entitlements (user_id, sku, source) values (p_user, v_sku, 'iap')
       on conflict (user_id, sku) do nothing;
@@ -200,9 +216,10 @@ begin
      where id = receipt.id;
   end if;
 
-  if cardinality(v_held) > 0 then
+  if v_again or cardinality(v_held) > 0 then
     insert into iap_review_events (event_id, event_type, payload)
-      values ('pack:' || p_provider || ':' || p_txn, 'PACK_ITEM_ALREADY_OWNED',
+      values ('pack:' || p_provider || ':' || p_txn,
+              case when v_again then 'PACK_PAID_TWICE' else 'PACK_ITEM_ALREADY_OWNED' end,
               jsonb_build_object('user', p_user, 'product', p_product, 'skus', v_held))
       on conflict (event_id) do nothing;
   end if;

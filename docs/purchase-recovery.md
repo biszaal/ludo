@@ -53,8 +53,11 @@ answers 400 and RevenueCat keeps retrying.
   offer, and its sandbox payments are delivered, so list only our own accounts
   and empty the list afterwards.
 - PACK_ITEM_ALREADY_OWNED in iap_review_events: a buyer already had one of the
-  designs and was paid back its shop price. For a one-time pack it usually means
-  they paid twice. Nothing is owed, but offer a refund if they ask.
+  designs and was paid back its shop price. Nothing is owed.
+- PACK_PAID_TWICE: a player paid again for a one-time pack and got repeat_gems
+  instead of another pack. The app never offers it twice, so look at the
+  account: one of these can be two phones at once, several mean a modified app.
+  Point an honest player to the store's refund page.
 - Refunds are recorded, not taken back, as for gems. By hand: delete the
   entitlements with source 'iap' for that pack's designs. If the player is
   wearing one, change it first, because a worn avatar is granted again when the
