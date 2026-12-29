@@ -185,7 +185,9 @@ function ReadyGlow({ rad, sunk }: { rad: number; sunk: number }) {
   const fullMotion = useFullMotion();
   const pulse = useSharedValue(0);
   useEffect(() => {
-    pulse.value = fullMotion ? withRepeat(withTiming(1, { duration: 1400 }), -1, true) : 1;
+    // From the dim end each time: a ring already at full would breathe from full to full.
+    pulse.value = fullMotion ? 0 : 1;
+    if (fullMotion) pulse.value = withRepeat(withTiming(1, { duration: 1400 }), -1, true);
     return () => cancelAnimation(pulse);
   }, [pulse, fullMotion]);
   const style = useAnimatedStyle(() => ({ opacity: 0.25 + pulse.value * 0.6 }));
