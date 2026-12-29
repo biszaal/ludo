@@ -24,7 +24,8 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useFullMotion } from "../lib/useMotion";
-import { DIE_RING, DIE_RING_STILL } from "../render/dieRoll";
+import { DIE_SHAPE } from "../render/dieRoll";
+import { useSettings } from "../store/settingsStore";
 import { palette } from "../theme";
 
 /** One pulse, edge to fade, in ms. Slow enough to read as "here", not alarm. */
@@ -34,6 +35,7 @@ const PULSE_REACH = 0.45;
 
 export function RollCue({ active, size, children }: { active: boolean; size: number; children: ReactNode }) {
   const fullMotion = useFullMotion();
+  const shape = DIE_SHAPE[useSettings((s) => s.diceStyle)];
   const pulse = useSharedValue(0);
 
   useEffect(() => {
@@ -63,10 +65,10 @@ export function RollCue({ active, size, children }: { active: boolean; size: num
         // the eye catches it moving out rather than only at the die's edge,
         // where it blends into a white die.
         { opacity: 0.95 * (1 - pulse.value * pulse.value), transform: [{ scale: 1 + PULSE_REACH * pulse.value }] }
-      : { opacity: 0.85, transform: [{ scale: DIE_RING_STILL }] },
+      : { opacity: 0.85, transform: [{ scale: shape.ringStill }] },
   );
 
-  const across = Math.round(size * DIE_RING);
+  const across = Math.round(size * shape.ring);
   return (
     <View style={{ width: size, height: size }}>
       {active ? (
@@ -79,7 +81,7 @@ export function RollCue({ active, size, children }: { active: boolean; size: num
               top: (size - across) / 2,
               width: across,
               height: across,
-              borderRadius: across / 2,
+              borderRadius: across * shape.ringCorner,
               borderWidth: Math.max(2, Math.round(size * 0.05)),
               borderColor: palette.porcelain,
             },

@@ -120,10 +120,10 @@ describe("the die, drawn", () => {
   });
 
   it("wears the same sides as the rest of the game's dice", () => {
-    for (let value = 1; value <= 6; value++) {
+    for (let value = 1; value <= 6; value++) for (const turn of [0, 1, 2, 3]) {
       const order = [[1, 0, 0], [0, 1, 0], [0, 0, 1], [-1, 0, 0], [0, -1, 0], [0, 0, -1]];
-      const faces = cubeFaces(value);
-      expect(sideTiles(value)).toEqual(order.map(([x, y, z]) => faces.find((f) => f.n.x === x && f.n.y === y && f.n.z === z)!.value - 1));
+      const faces = cubeFaces(value, turn);
+      expect(sideTiles(value, turn)).toEqual(order.map(([x, y, z]) => faces.find((f) => f.n.x === x && f.n.y === y && f.n.z === z)!.value - 1));
     }
   });
 

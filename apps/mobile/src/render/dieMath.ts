@@ -32,24 +32,47 @@ interface FaceAssignment {
 }
 
 /**
- * Values for all six faces of a standard die (opposite faces sum to 7) with
- * the rolled value facing the camera. The four side values are the remaining
- * pips; sorted ascending they pair off (first+last, middle two) to sum 7.
+ * The four sides round each number (1 to 6), anticlockwise as you look down on
+ * it. All six rows are the same die: opposite sides add up to 7, and 1, 2 and 3
+ * run anticlockwise round the corner they share, as on most dice sold.
  */
-export function faceValues(front: number): FaceAssignment {
+const AROUND = [
+  [5, 4, 2, 3],
+  [6, 3, 1, 4],
+  [6, 5, 1, 2],
+  [6, 2, 1, 5],
+  [6, 4, 1, 3],
+  [5, 3, 2, 4],
+];
+
+/**
+ * Values for all six faces of the die with the rolled one facing the camera.
+ *
+ * That leaves four ways for it to lie, `turn` 0 to 3, a quarter turn apart. Two
+ * sides show beside the rolled one, and which two is what the turn decides. The
+ * marks on the rolled face stay upright in all four.
+ */
+export function faceValues(front: number, turn = 0): FaceAssignment {
   "worklet";
-  const back = 7 - front;
-  const rest: number[] = [];
-  for (let v = 1; v <= 6; v++) {
-    if (v !== front && v !== back) rest.push(v);
-  }
-  return { front, back, right: rest[0]!, left: rest[3]!, top: rest[1]!, bottom: rest[2]! };
+  const ring = AROUND[front - 1]!;
+  const side = (i: number) => ring[(turn + i) % 4]!;
+  return { front, back: 7 - front, left: side(0), bottom: side(1), right: side(2), top: side(3) };
+}
+
+/**
+ * Which way round a roll lies, from its number in the game: the same answer if
+ * the die is drawn again. Each roll steps on by 0.392 of the way round, a step
+ * picked so that a player sees all four within any seven of their own rolls,
+ * whether that is every roll of the game or every fourth.
+ */
+export function sidesTurn(roll: number): number {
+  return Math.imul(roll, 0x645a1cad) >>> 30;
 }
 
 /** The cube's six faces, pip values arranged so `frontValue` faces the camera. */
-export function cubeFaces(frontValue: number): DieFace[] {
+export function cubeFaces(frontValue: number, turn = 0): DieFace[] {
   "worklet";
-  const f = faceValues(frontValue);
+  const f = faceValues(frontValue, turn);
   return [
     { n: { x: 0, y: 0, z: -1 }, u: { x: 1, y: 0, z: 0 }, v: { x: 0, y: 1, z: 0 }, value: f.front },
     { n: { x: 0, y: 0, z: 1 }, u: { x: -1, y: 0, z: 0 }, v: { x: 0, y: 1, z: 0 }, value: f.back },

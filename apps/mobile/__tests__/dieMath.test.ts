@@ -13,6 +13,7 @@ import {
   lambert,
   rotateScaleAbout,
   rotateVec,
+  sidesTurn,
   swirlPoints,
   tumbleFaceValue,
   type Vec3,
@@ -39,6 +40,63 @@ describe("faceValues", () => {
       const f = faceValues(v);
       const all = [f.front, f.back, f.left, f.right, f.top, f.bottom].sort();
       expect(all).toEqual([1, 2, 3, 4, 5, 6]);
+    }
+  });
+});
+
+describe("one real die", () => {
+  // It used to be six different ones. The four sides were dealt out in counting
+  // order for each number, so the two you can see were always a 6, a 5 or a 4,
+  // and some numbers came out as the mirror image of others.
+  const NUMBERS = [1, 2, 3, 4, 5, 6];
+  const TURNS = [0, 1, 2, 3];
+  const facing = (top: number, turn: number, value: number) => cubeFaces(top, turn).find((f) => f.value === value)!.n;
+
+  it("has the same numbers next to each other whatever it lands on", () => {
+    // 1, 2 and 3 run anticlockwise round the corner they share, as on most dice
+    // sold. Mirrored, they would run the other way and this would be -1.
+    for (const top of NUMBERS) for (const turn of TURNS) {
+      const [a, b, c] = [1, 2, 3].map((v) => facing(top, turn, v)) as [Vec3, Vec3, Vec3];
+      const corner = a.x * (b.y * c.z - b.z * c.y) + a.y * (b.z * c.x - b.x * c.z) + a.z * (b.x * c.y - b.y * c.x);
+      expect(corner, `${top} on top, turn ${turn}`).toBe(1);
+    }
+  });
+
+  it("keeps the rolled number on top, and opposite sides adding up to 7, in every turn", () => {
+    for (const top of NUMBERS) for (const turn of TURNS) {
+      const f = faceValues(top, turn);
+      expect([f.front, f.front + f.back, f.left + f.right, f.top + f.bottom]).toEqual([top, 7, 7, 7]);
+      expect([f.front, f.back, f.left, f.right, f.top, f.bottom].sort()).toEqual(NUMBERS);
+    }
+  });
+
+  it("can lie four ways round, so every number but the hidden one gets its turn in view", () => {
+    for (const top of NUMBERS) {
+      const seen = TURNS.map((turn) => faceValues(top, turn)).map((f) => `${f.left}${f.bottom}`);
+      expect(new Set(seen).size).toBe(4);
+      expect([...new Set(seen.join(""))].sort()).toEqual(NUMBERS.filter((v) => v !== top && v !== 7 - top).map(String));
+    }
+  });
+});
+
+describe("which way round a roll lies", () => {
+  it("is settled by the roll, so the die lies the same if it is drawn again", () => {
+    for (let roll = 0; roll < 50; roll++) {
+      expect(sidesTurn(roll)).toBe(sidesTurn(roll));
+      expect([0, 1, 2, 3]).toContain(sidesTurn(roll));
+    }
+  });
+
+  it("goes through all four in any seven of your rolls, at a table of any size", () => {
+    // With four players yours is every fourth roll. Counting the turns off one
+    // by one would show you the same two sides all game.
+    for (const seats of [1, 2, 3, 4]) for (let first = 1; first <= seats; first++) {
+      const mine = Array.from({ length: 100 }, (_, i) => sidesTurn(first + i * seats));
+      for (let i = 0; i + 7 <= mine.length; i++) {
+        const seven = mine.slice(i, i + 7);
+        expect(new Set(seven).size, `${seats} players, seat ${first}, from roll ${i}`).toBe(4);
+        expect(seven[0] === seven[1] && seven[1] === seven[2]).toBe(false);
+      }
     }
   });
 });

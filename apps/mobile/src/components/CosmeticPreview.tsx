@@ -16,7 +16,8 @@ import { BoardSurface, plateRadius } from "./Board";
 import { Dice } from "./Dice";
 import { resolveBoardTheme, type BoardTheme } from "../render/boardThemes";
 import { resolveDiceSkin } from "../render/diceSkins";
-import { DIE_OVERHANG } from "../render/dieRoll";
+import { DIE_SHAPE } from "../render/dieRoll";
+import { useSettings } from "../store/settingsStore";
 import type { CosmeticCategory } from "../lib/cosmetics";
 import { depth, font, palette, radius, space } from "../theme";
 import { useT } from "../i18n";
@@ -37,10 +38,12 @@ const previewHeight = (windowHeight: number) =>
 /** The art inside keeps its proportion of the box, whatever the box became. */
 const BOARD_RATIO = 176 / 224;
 const AVATAR_RATIO = 132 / 224;
-/** The die stands out past this above and below (render/dieRoll's DIE_OVERHANG),
- *  so it fills more of the box than the number says, and stays well over a
+/** The 3D die stands out past this above and below (render/dieRoll's DIE_SHAPE),
+ *  so it fills more of the box than the number says. Either stays well over a
  *  comfortable tap in the shortest one. */
-const DIE_RATIO = 90 / 224;
+const DIE_RATIO = { "3d": 90 / 224, "2d": 104 / 224 };
+/** How far under the 2D die its shadow falls, as a share of its size. */
+const FLAT_SHADOW = 0.19;
 
 export function CosmeticPreview({
   category,
@@ -52,6 +55,7 @@ export function CosmeticPreview({
   boardTheme: BoardTheme;
 }) {
   const { height } = useWindowDimensions();
+  const diceStyle = useSettings((s) => s.diceStyle);
   const boxH = previewHeight(height);
   return (
     <View
@@ -68,7 +72,7 @@ export function CosmeticPreview({
     >
       {category === "avatar" ? <AvatarGlyph id={itemId} size={Math.round(boxH * AVATAR_RATIO)} /> : null}
       {category === "board" ? <BoardPreview themeId={itemId} size={Math.round(boxH * BOARD_RATIO)} /> : null}
-      {category === "dice" ? <DicePreview skinId={itemId} boardTheme={boardTheme} size={Math.round(boxH * DIE_RATIO)} /> : null}
+      {category === "dice" ? <DicePreview skinId={itemId} boardTheme={boardTheme} size={Math.round(boxH * DIE_RATIO[diceStyle])} /> : null}
     </View>
   );
 }
@@ -89,6 +93,7 @@ function DicePreview({ skinId, boardTheme, size }: { skinId: string; boardTheme:
   const [seq, setSeq] = useState(0);
   const [value, setValue] = useState<number | null>(null);
   const skin = resolveDiceSkin(skinId);
+  const { overhang } = DIE_SHAPE[useSettings((s) => s.diceStyle)];
 
   // Land back on the swirl whenever the previewed skin changes, so each skin
   // reads as a fresh "tap to roll" rather than freezing on the last face.
@@ -102,7 +107,7 @@ function DicePreview({ skinId, boardTheme, size }: { skinId: string; boardTheme:
   };
 
   return (
-    <View style={{ alignItems: "center", gap: Math.round(size * DIE_OVERHANG) + space.sm }}>
+    <View style={{ alignItems: "center", gap: Math.round(size * Math.max(overhang, FLAT_SHADOW)) + space.sm }}>
       <Dice
         value={value}
         spinSeq={seq}

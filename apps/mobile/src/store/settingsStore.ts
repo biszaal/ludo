@@ -10,6 +10,7 @@ import { kvStorage } from "../lib/storage";
 import { clampVolume } from "../lib/sliderMath";
 import type { MotionPref } from "../lib/motionTier";
 import type { BoardThemeId } from "../render/boardThemes";
+import type { DiceStyle } from "../render/dieRoll";
 
 interface SettingsState {
   analyticsOn: boolean;
@@ -45,6 +46,8 @@ interface SettingsState {
   /** How much animation to spend. "auto" lets the device tier decide; the
    *  other two pin it, so a phone we guess wrong about is never stuck. */
   motionPref: MotionPref;
+  /** Which die every seat on this phone rolls. Not a skin: those colour either. */
+  diceStyle: DiceStyle;
   setSound: (v: boolean) => void;
   setMusic: (v: boolean) => void;
   setSoundVolume: (v: number) => void;
@@ -54,6 +57,7 @@ interface SettingsState {
   setBonusReminders: (v: boolean) => void;
   setBoardTheme: (id: BoardThemeId) => void;
   setMotionPref: (v: MotionPref) => void;
+  setDiceStyle: (v: DiceStyle) => void;
 }
 
 /**
@@ -96,6 +100,7 @@ export const useSettings = create<SettingsState>()(
       bonusRemindersOn: true,
       boardThemeId: "classic",
       motionPref: "auto",
+      diceStyle: "3d",
       setSound: (v) => set({ soundOn: v }),
       setMusic: (v) => set({ musicOn: v }),
       // Clamped here, not at the call site. The caller is a gesture, and a
@@ -109,6 +114,7 @@ export const useSettings = create<SettingsState>()(
       setBonusReminders: (v) => set({ bonusRemindersOn: v }),
       setBoardTheme: (id) => set({ boardThemeId: id }),
       setMotionPref: (v) => set({ motionPref: v }),
+      setDiceStyle: (v) => set({ diceStyle: v }),
     }),
     {
       name: "ludo-settings",

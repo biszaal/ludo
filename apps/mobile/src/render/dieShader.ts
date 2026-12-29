@@ -186,11 +186,12 @@ half4 main(float2 xy) {
   return half4((skin * float4(shade, 1.0) * (1.0 - glint) + glint) * cover);
 }`;
 
-/** Which tile each side wears, in the program's order, for the number on top.
- *  Null is a die nobody has rolled: a swirl on every side, never a number. */
-export function sideTiles(top: number | null): number[] {
+/** Which tile each side wears, in the program's order, for the number on top and
+ *  the way round it lies (dieMath.sidesTurn). Null is a die nobody has rolled: a
+ *  swirl on every side, never a number. */
+export function sideTiles(top: number | null, turn = 0): number[] {
   if (top === null) return [SWIRL_TILE, SWIRL_TILE, SWIRL_TILE, SWIRL_TILE, SWIRL_TILE, SWIRL_TILE];
-  const f = faceValues(top);
+  const f = faceValues(top, turn);
   return [f.right, f.bottom, f.back, f.left, f.top, f.front].map((v) => v - 1);
 }
 

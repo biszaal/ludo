@@ -25,7 +25,8 @@ import { soundLeadMs } from "../lib/moveTiming";
 import type { SixCue as Cue } from "../lib/sixCue";
 import { playSound } from "../lib/sound";
 import { useEffectsTier } from "../lib/useMotion";
-import { DIE_RING, DIE_RING_STILL } from "../render/dieRoll";
+import { DIE_SHAPE } from "../render/dieRoll";
+import { useSettings } from "../store/settingsStore";
 
 const RING_MS = 520;
 /** How much bigger the ring gets as it runs out. */
@@ -44,6 +45,7 @@ interface SixCueProps {
 
 export function SixCue({ size, cueFor, children }: SixCueProps) {
   const tier = useEffectsTier();
+  const shape = DIE_SHAPE[useSettings((s) => s.diceStyle)];
   const ring = useSharedValue(0);
   const pop = useSharedValue(0);
   const still = tier === "still";
@@ -85,11 +87,11 @@ export function SixCue({ size, cueFor, children }: SixCueProps) {
   const ringStyle = useAnimatedStyle(() => {
     const t = ring.value;
     if (t <= 0 || t >= 1) return { opacity: 0, transform: [{ scale: 1 }] };
-    if (still) return { opacity: Math.sin(Math.PI * t), transform: [{ scale: DIE_RING_STILL }] };
+    if (still) return { opacity: Math.sin(Math.PI * t), transform: [{ scale: shape.ringStill }] };
     return { opacity: 1 - t * t, transform: [{ scale: 1 + RING_REACH * (1 - Math.pow(1 - t, 3)) }] };
   });
 
-  const across = Math.round(size * DIE_RING);
+  const across = Math.round(size * shape.ring);
   return (
     <Animated.View style={[{ width: size, height: size }, popStyle]}>
       <Animated.View
@@ -101,7 +103,7 @@ export function SixCue({ size, cueFor, children }: SixCueProps) {
             top: (size - across) / 2,
             width: across,
             height: across,
-            borderRadius: across / 2,
+            borderRadius: across * shape.ringCorner,
             borderWidth: Math.max(2, Math.round(size * 0.07)),
             borderColor: GOLD,
           },

@@ -18,10 +18,11 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-const source = readFileSync(fileURLToPath(new URL("../src/components/Dice.tsx", import.meta.url)), "utf8");
+const read = (file: string) => readFileSync(fileURLToPath(new URL(`../src/components/${file}`, import.meta.url)), "utf8");
 
 /** The body of the per-frame picture worklet, with line comments removed. */
-function pictureWorklet(): string {
+function pictureWorklet(file = "Dice.tsx"): string {
+  const source = read(file);
   const start = source.indexOf("const picture = useDerivedValue(() => {");
   const end = source.indexOf("return rec.finishRecordingAsPicture();", start);
   expect(start, "picture worklet not found — was it renamed?").toBeGreaterThan(-1);
@@ -31,9 +32,9 @@ function pictureWorklet(): string {
 
 const count = (body: string, needle: string) => body.split(needle).length - 1;
 
-describe("Dice picture worklet allocations", () => {
+describe.each(["Dice.tsx", "FlatDie.tsx"])("%s picture worklet allocations", (file) => {
   it("builds no paints, paths, shaders or blur filters per frame", () => {
-    const body = pictureWorklet();
+    const body = pictureWorklet(file);
     expect(count(body, "Skia.Paint(")).toBe(0);
     expect(count(body, "Skia.Path.Make(")).toBe(0);
     expect(count(body, "Skia.PathBuilder.")).toBe(0);
@@ -42,14 +43,17 @@ describe("Dice picture worklet allocations", () => {
   });
 
   it("builds no rounded rects per frame", () => {
-    expect(count(pictureWorklet(), "Skia.RRectXY(")).toBe(0);
+    expect(count(pictureWorklet(file), "Skia.RRectXY(")).toBe(0);
   });
 
   it("builds only the two rects that genuinely change every frame", () => {
-    // The recording bounds, and the ring the hit knocks out of the table.
-    expect(count(pictureWorklet(), "Skia.XYWHRect(")).toBe(2);
+    // The recording bounds, and one that grows or shrinks as the die moves: the
+    // ring a 3D die knocks out of the table, the shadow under a 2D one.
+    expect(count(pictureWorklet(file), "Skia.XYWHRect(")).toBe(2);
   });
+});
 
+describe("the 3D die", () => {
   it("makes the die itself out of one shader, whatever it is doing", () => {
     // One drawing for the roll and the rest. A second one, for either, is how
     // the die came to change its looks as it landed.

@@ -8,7 +8,6 @@
  * and the tier must be the same in portrait or landscape.
  */
 
-import { DIE_WIDTH } from "../render/dieRoll";
 import { space } from "../theme";
 
 export type LayoutTier = "phone" | "tablet";
@@ -91,12 +90,12 @@ const FRENZY_DIE_MIN = 36;
  * Portrait Frenzy puts a die beside every chip, so two of them share a row and
  * meet in the middle. On the narrowest phones they would touch: there each one
  * is as big as its half of the row lets it be. `ordinary` is the size the die
- * has everywhere else.
+ * has everywhere else, and `dieWidth` how wide it is drawn (dieRoll's DIE_SHAPE).
  */
-export function frenzyDieSize(columnWidth: number, ordinary: number): number {
+export function frenzyDieSize(columnWidth: number, ordinary: number, dieWidth: number): number {
   const half = (columnWidth - space.xl * 2) / 2 - CHIP_COLUMN - space.md - space.xs / 2;
-  // The die is seen at an angle, and centred on a place narrower than itself.
-  return Math.max(FRENZY_DIE_MIN, Math.min(ordinary, Math.floor(half / ((1 + DIE_WIDTH) / 2))));
+  // The 3D die is seen at an angle, and centred on a place narrower than itself.
+  return Math.max(FRENZY_DIE_MIN, Math.min(ordinary, Math.floor(half / ((1 + dieWidth) / 2))));
 }
 
 /** Landscape: height is the scarce axis, so the caps flip. The board takes the
