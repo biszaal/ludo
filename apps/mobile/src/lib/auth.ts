@@ -26,6 +26,7 @@ import { useGifts } from "../store/giftStore";
 import { useProfile } from "../store/profileStore";
 import { useFriends } from "../store/friendsStore";
 import { nameAfterAuth } from "./profileCarry";
+import { randomFreeAvatar } from "../render/avatars";
 import { t } from "../i18n";
 
 export interface AuthIdentity {
@@ -225,6 +226,8 @@ export async function signOutToGuest(): Promise<void> {
   // out of here is a saved one, recoverable with its email and password.
   await forgetIdentity();
   await supabase.auth.signInAnonymously();
+  // A new player, so a new face: the old one may be a face only that account owns.
+  useProfile.getState().setAvatar(randomFreeAvatar());
   // The fresh anonymous user is a different account, so the name of the one
   // just left behind goes with it rather than being worn by a new guest.
   await rehydrateAfterAuth(before);
@@ -261,7 +264,7 @@ function resetLocalIdentity(): void {
   // A new guest's life starts over, so the save-account asks do too — otherwise
   // someone who deleted an account and kept playing would never be asked again.
   p.resetSavePrompt();
-  p.setAvatar("leo");
+  p.setAvatar(randomFreeAvatar());
   p.setDiceSkin("classic");
   useWallet.getState().reset();
   useEntitlements.setState({ owned: [], prices: {}, currencies: {}, buying: null });

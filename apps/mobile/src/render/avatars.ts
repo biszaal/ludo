@@ -77,7 +77,16 @@ export const AVATAR_IDS = [
 
 export type AvatarId = (typeof AVATAR_IDS)[number];
 
+/** For an id this app does not know, or none. A new player gets a random face. */
 export const DEFAULT_AVATAR_ID: AvatarId = "leo";
+
+/** The ones that cost nothing (the test checks this against the catalog). */
+export const FREE_AVATARS = ["leo", "ribbit", "zara", "sunny", "coco"] as const satisfies readonly AvatarId[];
+
+/** A new player's first face. Everyone used to start as Leo, and 4 in 5 never changed. */
+export function randomFreeAvatar(random: () => number = Math.random): AvatarId {
+  return FREE_AVATARS[Math.floor(random() * FREE_AVATARS.length)]!;
+}
 
 /** Profiles saved before the cartoon set map to a stable face, not the default. */
 const LEGACY_IDS: Record<string, AvatarId> = {

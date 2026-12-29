@@ -15,6 +15,7 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import { kvStorage } from "../lib/storage";
 import type { FirstGamePayout, FirstGameStage } from "../lib/firstGameFlow";
 import { firstRollDoneOnUpdate } from "../lib/rollCue";
+import { randomFreeAvatar } from "../render/avatars";
 
 export const MAX_NAME_LENGTH = MAX_DISPLAY_NAME_LENGTH;
 
@@ -122,7 +123,8 @@ export const useProfile = create<ProfileState>()(
       markFirstRollDone: () => {
         if (!get().firstRollDone) set({ firstRollDone: true });
       },
-      avatarId: "orbit-moss",
+      // A new phone only: a stored profile brings its own face and wins.
+      avatarId: randomFreeAvatar(),
       diceSkinId: "classic",
       setName: (name) => {
         const trimmed = cleanDisplayName(name);
