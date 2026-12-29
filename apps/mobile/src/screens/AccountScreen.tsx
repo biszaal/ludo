@@ -104,7 +104,9 @@ export function AccountScreen() {
   const [mine, setMine] = useState<MyProfile | null>(null);
 
   const refreshIdentity = useCallback(() => {
-    void getIdentity().then(setIdentity);
+    // Couldn't check: leave the answer open, and the tray below moves on to its
+    // own "couldn't load, try again".
+    void getIdentity().then(setIdentity, () => {});
   }, []);
   useEffect(() => {
     refreshIdentity();

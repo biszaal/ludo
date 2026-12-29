@@ -16,6 +16,7 @@ import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
 import { getSupabase } from "./supabase";
 import { forgetIdentity } from "./identityClient";
+import { readSession } from "./identityAuth";
 import { syncPurchasesUser } from "./purchases";
 import { ensureSignedIn, getProfiles, deleteAccount as apiDeleteAccount } from "../net/api";
 import { useWallet } from "../store/walletStore";
@@ -48,11 +49,11 @@ async function currentUserId(): Promise<string | null> {
   return data.session?.user.id ?? null;
 }
 
-/** Who the current session belongs to — a guest, or a saved account. */
+/** Who the current session belongs to — a guest, or a saved account. Throws
+ *  when the login could not be checked: telling a saved player they are a guest
+ *  because they are offline reads as "you have been logged out". */
 export async function getIdentity(): Promise<AuthIdentity> {
-  const supabase = getSupabase();
-  const { data } = await supabase.auth.getSession();
-  const u = data.session?.user;
+  const u = (await readSession(getSupabase().auth))?.user;
   if (!u) return { userId: null, isGuest: true, email: null };
   /**
    * A guest is someone with no way back in — not someone with no email address.
