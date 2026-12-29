@@ -210,10 +210,18 @@ float4 look(float2 xy) {
   return float4(c * edge, edge);
 }
 
+// One call to look, in a loop: written out five times, a cheap phone took nearly
+// three seconds to build this program the first time the wheel was opened.
 half4 main(float2 xy) {
-  if (samples < 2.0) return half4(look(xy));
-  float g = 0.5 / density;
-  return half4((look(xy + g * float2(-0.25, -0.75)) + look(xy + g * float2(0.75, -0.25)) + look(xy + g * float2(-0.75, 0.25)) + look(xy + g * float2(0.25, 0.75))) * 0.25);
+  float g = samples < 2.0 ? 0.0 : 0.5 / density;
+  float2 at = float2(-0.25, -0.75);
+  float4 sum = float4(0.0);
+  for (int i = 0; i < 4; i++) {
+    if (float(i) >= samples) break;
+    sum += look(xy + g * at);
+    at = float2(-at.y, at.x);
+  }
+  return half4(sum / samples);
 }
 `;
 
