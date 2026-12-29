@@ -65,14 +65,38 @@ Roll, race, and knock rivals back to the yard. Quick match in seconds, private r
 **Description** — see [Description body](#description-body) below; identical on
 both stores.
 
-**What's New** — for the release carrying private chat and abandoned-table
-settlement.
+**What's New in 1.3.7** — the same text on both stores (389 of Google
+Play's 500 characters). It replaces the spin-wheel text, which has been live
+since 1.3.4.
 
 ```
-- Chat and reactions now stay inside the room they were sent to
-- A table everyone walks away from now ends properly and pays out
-- Steadier online play, and quicker hand-offs between turns
-- Fixes across the board, the dice and the friends list
+A fresh new look!
+- Every avatar is redrawn in 3D, with 18 new ones, from a free frog to a lion with a crown
+- 18 moving 3D emojis with sound
+- New pawns and a solid 3D die. Prefer the old die? Pick 2D in Settings
+- Effects for captures, sixes and bringing a pawn home
+- Read and answer the chat without leaving the game
+- Friend rooms and saved accounts hold up better on weak connections
+```
+
+**Live description: two lines to change.** They give fixed counts from an old
+version, on both stores (checked 29 Dec 2026). There are 22 boards, 30 dice and
+45 avatars on sale now, and the numbers will change again, so leave them out.
+
+| Live now | Change to |
+| --- | --- |
+| `- 5 board themes and 14 dice designs to unlock` | `- Board themes and dice designs to unlock` |
+| `- 15 avatars for your profile` | `- A collection of 3D avatars for your profile` |
+
+**Screenshots are out of date.** The live ones show the flat avatars, emojis and
+die, a "Five boards" headline, and a Premium row the shop no longer has.
+
+**Note for App Review, 1.3.7** (App Review Information → Notes). The tracking
+prompt used to open at launch, and a reviewer who does not see it there may
+reject the build.
+
+```
+The App Tracking Transparency prompt appears on the Home screen after the welcome intro. On first launch tap Skip, then "Maybe later" on the name screen.
 ```
 
 ## Play Console
