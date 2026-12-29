@@ -10,7 +10,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { AVATARS, CHIP_TONES, OUT_DIR, OUT_SIZE, modelName, shaderSource } from "../scripts/gen-avatars.mjs";
-import { AVATAR_IDS, AVATAR_NAMES, DEFAULT_AVATAR_ID, avatarName, resolveAvatarId } from "../src/render/avatars";
+import { AVATAR_IDS, AVATAR_NAMES, DEFAULT_AVATAR_ID, FREE_AVATARS, avatarName, resolveAvatarId } from "../src/render/avatars";
 import { teamColor } from "../src/theme";
 
 const MIGRATIONS = join(__dirname, "..", "..", "..", "supabase", "migrations");
@@ -112,6 +112,13 @@ describe("avatar catalog", () => {
     };
     const ranks = AVATAR_IDS.map(rank);
     expect(ranks).toEqual([...ranks].sort((x, y) => x - y));
+  });
+
+  // New players start with one of these. A priced one in the list would be sent
+  // back by the server, and a free one left out would never be handed out.
+  it("knows which ones are free", () => {
+    const prices = avatarPrices();
+    expect([...FREE_AVATARS]).toEqual(AVATAR_IDS.filter((id) => prices.get(id)!.price === 0));
   });
 
   // The shop used to label an avatar with its raw id. That is fine while every
