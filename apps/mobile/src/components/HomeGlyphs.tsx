@@ -1,25 +1,11 @@
 /**
- * Drawn glyphs for the Home hub's dock, tiles and chest — pure Skia shapes
- * in the GearGlyph/CoinGlyph tradition. No icon fonts, no emojis.
+ * Drawn glyphs for rows and sheets — pure Skia shapes. No icon fonts, no emojis.
+ * (The Home hub's own pieces are pictures: HomePiece.tsx.)
  * All default to Muted Steel and take a `size` in px.
  */
 
 import { Canvas, Circle, Group, Path, RoundedRect } from "@shopify/react-native-skia";
 import { palette } from "../theme";
-
-/** Shop: a carrier bag — stroked handle arc behind a rounded body. */
-export function BagGlyph({ size, color = palette.mutedSteel }: { size: number; color?: string }) {
-  const s = size;
-  return (
-    <Canvas style={{ width: s, height: s }}>
-      {/* Handle: upper half of a circle; its lower half hides behind the body. */}
-      <Circle cx={s * 0.5} cy={s * 0.38} r={s * 0.2} color={color} style="stroke" strokeWidth={s * 0.09} />
-      <RoundedRect x={s * 0.14} y={s * 0.34} width={s * 0.72} height={s * 0.56} r={s * 0.12} color={color} />
-      {/* Flap crease, in the backdrop's own dark so it reads on any surface. */}
-      <RoundedRect x={s * 0.14} y={s * 0.46} width={s * 0.72} height={s * 0.035} r={s * 0.02} color="rgba(0,0,0,0.35)" />
-    </Canvas>
-  );
-}
 
 /** Friends: two pawn silhouettes, the rear one a step back and dimmer. */
 export function PeopleGlyph({ size, color = palette.mutedSteel }: { size: number; color?: string }) {
@@ -41,24 +27,6 @@ export function PeopleGlyph({ size, color = palette.mutedSteel }: { size: number
   );
 }
 
-/** Account: a single pawn silhouette — one person, you. */
-export function UserGlyph({ size, color = palette.mutedSteel }: { size: number; color?: string }) {
-  const s = size;
-  const cx = s * 0.5;
-  const cy = s * 0.6;
-  const r = s * 0.3;
-  return (
-    <Canvas style={{ width: s, height: s }}>
-      <Group color={color}>
-        <Circle cx={cx} cy={cy - r * 1.35} r={r * 0.62} />
-        <Path
-          path={`M ${cx - r} ${cy + r * 0.9} Q ${cx - r * 0.5} ${cy - r * 0.9} ${cx} ${cy - r * 0.9} Q ${cx + r * 0.5} ${cy - r * 0.9} ${cx + r} ${cy + r * 0.9} Z`}
-        />
-      </Group>
-    </Canvas>
-  );
-}
-
 /** How to play: an open book — two mirrored pages over a center spine. */
 export function BookGlyph({ size, color = palette.mutedSteel }: { size: number; color?: string }) {
   const s = size;
@@ -71,20 +39,6 @@ export function BookGlyph({ size, color = palette.mutedSteel }: { size: number; 
         <RoundedRect x={s * 0.54} y={s * 0.18} width={s * 0.36} height={s * 0.64} r={s * 0.06} color={color} />
       </Group>
       <RoundedRect x={s * 0.47} y={s * 0.14} width={s * 0.06} height={s * 0.72} r={s * 0.03} color="rgba(0,0,0,0.35)" />
-    </Canvas>
-  );
-}
-
-/** Home: a pitched roof over a squat body, drawn to sit on the same baseline
- *  as the other dock glyphs rather than centred in its own box. */
-export function HouseGlyph({ size, color = palette.mutedSteel }: { size: number; color?: string }) {
-  const s = size;
-  return (
-    <Canvas style={{ width: s, height: s }}>
-      <Path path={`M ${s * 0.5} ${s * 0.14} L ${s * 0.94} ${s * 0.5} L ${s * 0.06} ${s * 0.5} Z`} color={color} />
-      <RoundedRect x={s * 0.18} y={s * 0.47} width={s * 0.64} height={s * 0.39} r={s * 0.06} color={color} />
-      {/* Doorway punched in the darker rim tone the other glyphs use. */}
-      <RoundedRect x={s * 0.42} y={s * 0.62} width={s * 0.16} height={s * 0.24} r={s * 0.03} color="rgba(0,0,0,0.35)" />
     </Canvas>
   );
 }

@@ -7,14 +7,11 @@
  * card. Having ONE of these is the point. Both surfaces used to draw their own
  * flat square, and a flat square was already lying about the marking-based
  * skins — a numeral die shows one figure per face, so a single-face preview
- * advertises a third of the skin, and the rail's version (DieStill) drew flat
+ * advertises a third of the skin, and the rail's old version drew flat
  * dots in the face's first gradient color no matter what the skin actually
  * inked. A cube shows the face treatment, the edge, the frame, the finish and
  * three marks at once, and it costs nothing at runtime: one Picture, recorded
  * per skin, never animated.
- *
- * DieStill.tsx is deliberately left alone — it is scene furniture in the hero
- * diorama, not a preview of anything a player can buy.
  *
  * The decorative face overlay (grain/veins/stars/facets) is skipped here on
  * purpose: at this size it would be a few near-invisible flecks. It is the
@@ -59,8 +56,8 @@ const SOLID_FIT = 1.15;
  *  (opposite faces sum to 7), so a cube always reads 1 / 2 / 3. */
 const FRONT = 1;
 
-/** Pip centers on a unit face, per die value — mirrors Dice.tsx's PIP_XY (each
- *  Skia die-face surface keeps its own small copy; see DieStill.tsx too). */
+/** Pip centers on a unit face, per die value — mirrors FlatDie.tsx's PIP_XY (each
+ *  Skia die-face surface keeps its own small copy). */
 const PIP_XY: Record<number, [number, number][]> = {
   1: [[0.5, 0.5]],
   2: [[0.26, 0.26], [0.74, 0.74]],

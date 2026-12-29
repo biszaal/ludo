@@ -85,6 +85,9 @@ export interface DiceProps {
   rollLedger?: { current: number };
   /** Roll without the rattle — Frenzy's other seats, which roll all the time. */
   muted?: boolean;
+  /** On show, never rolled (Home): it does not ask Android for the high frame
+   *  rate, which it would otherwise hold for as long as it is on screen. */
+  still?: boolean;
   /**
    * Called as the die starts to land on a number, with how long it has left to
    * turn. Keep it stable, or the memo below is wasted.
@@ -285,7 +288,7 @@ export function useDieRoll(
 /** The die's box: its picture on a canvas `pad` bigger on every side, so that a
  *  throw has room, over a layout footprint of `size`. */
 export function DieBox({
-  dice: { value, size = 64, idle = false, onRollPress = null, pressLabel },
+  dice: { value, size = 64, idle = false, onRollPress = null, pressLabel, still = false },
   pad,
   reach,
   wiggle,
@@ -332,7 +335,7 @@ export function DieBox({
               half a second — and on Android's adaptive refresh an opponent's
               roll otherwise renders at 60Hz. Full tier only: a phone on the
               reduced budget keeps whatever rate Android picks. */}
-          <HighFrameRate enabled={fullMotion} style={{ width: canvasSide, height: canvasSide }}>
+          <HighFrameRate enabled={fullMotion && !still} style={{ width: canvasSide, height: canvasSide }}>
             <Canvas style={{ width: canvasSide, height: canvasSide }}>
               <Picture picture={picture} />
             </Canvas>

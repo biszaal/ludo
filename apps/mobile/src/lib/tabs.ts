@@ -7,6 +7,7 @@
  * branching themselves, so the behaviour is unit-testable without a renderer.
  */
 
+import { HOME_NATURAL } from "./layout";
 import type { ScreenName } from "../store/navStore";
 
 /** The four doorways the dock offers. */
@@ -57,8 +58,8 @@ export function tabNavOp(current: ScreenName, target: ScreenName): TabNavOp {
   return { op: "replace", name: target };
 }
 
-/** Tray height at scale 1, matching the hub's natural dock. */
-const DOCK_TRAY = 64;
+/** Tray height at scale 1: the hub's natural dock. */
+const DOCK_TRAY = HOME_NATURAL.dock;
 /** Breathing room above the tray, and below it when there is no home indicator. */
 const DOCK_PAD = 8;
 
