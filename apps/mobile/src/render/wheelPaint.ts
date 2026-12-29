@@ -87,7 +87,7 @@ export function wedgeLabels(segments: readonly Segment[]): WedgeLabel[] {
   return segments.map((s, i) => {
     if ("item" in s) {
       // As large as the wedge is wide where it stands, clear of the ribs.
-      const iconR = 0.6;
+      const iconR = 0.64;
       return { text: "", size: 0, textR: iconR, icon: s.item, iconR, iconSize: Math.min(0.23, iconR * Math.sin(Math.PI / Math.max(3, n)) - 0.008), tag: null, ink: "#FFFFFF", edge: "#3B0A5E" };
     }
     const amount = "gems" in s ? s.gems : s.coins;

@@ -380,7 +380,8 @@ export function SpinSheet({ onClose }: { onClose: () => void }) {
       <View pointerEvents="none" style={{ position: "absolute", left: (width - beamsSide) / 2, top: layout.wheelTop + (layout.wheel - beamsSide) / 2 }}>
         <WheelBeams size={layout.wheel} reach={BEAMS_REACH} power={beams} />
       </View>
-      <SpinTitle layout={layout} title={t("spin.title")} wheel={chip} metal={rimMetal(wheelName)} />
+      {/* A special prize brings its own words, and a box must not be given away. */}
+      {reveal ? null : <SpinTitle layout={layout} title={t("spin.title")} wheel={chip} metal={rimMetal(wheelName)} />}
       {segments ? (
         <View
           {...responder.panHandlers}
@@ -398,7 +399,7 @@ export function SpinSheet({ onClose }: { onClose: () => void }) {
           />
         </View>
       ) : null}
-      {streak ? (
+      {streak && !reveal ? (
         <View pointerEvents="none" style={{ position: "absolute", left: layout.side, right: layout.side, top: layout.lampsTop }}>
           <StreakLamps streak={streak} />
         </View>
@@ -408,7 +409,7 @@ export function SpinSheet({ onClose }: { onClose: () => void }) {
         pointerEvents="none"
         style={{ position: "absolute", left: layout.side, right: layout.side, top: layout.noteTop, height: layout.noteHeight, justifyContent: "center" }}
       >
-        {note}
+        {reveal ? null : note}
       </View>
       {reveal && prize ? (
         <PrizeReveal

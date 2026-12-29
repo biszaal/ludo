@@ -14,7 +14,7 @@ import { Image, Pressable, Text, View } from "react-native";
 import Animated, { cancelAnimation, Easing, FadeIn, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSpring, withTiming } from "react-native-reanimated";
 import { Canvas, Circle, Path, RadialGradient, Skia, vec } from "@shopify/react-native-skia";
 import { AvatarGlyph } from "./Avatar";
-import { DieCube } from "./DieCube";
+import { PrizeDie } from "./PrizeDie";
 import { PRIZE_PICTURE } from "./SpinWheel";
 import { SpinNote, SpinTitle } from "./SpinWindow";
 import { wearable } from "../lib/cosmetics";
@@ -168,7 +168,7 @@ export function PrizeReveal({ layout, prize, stage, won, small, onOpen, onBurst,
             {item?.category === "avatar" ? (
               <AvatarGlyph id={item.item.id} size={size * 0.74} />
             ) : item ? (
-              <DieCube skin={resolveDiceSkin(item.item.id)} size={Math.round(size * 0.8)} />
+              <PrizeDie skin={resolveDiceSkin(item.item.id)} size={Math.round(size * 1.08)} turning={tier === "full"} />
             ) : (
               <Image source={PRIZE_PICTURE[kind]} style={{ width: size * 0.74, height: size * 0.74 }} />
             )}
