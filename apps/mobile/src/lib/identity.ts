@@ -28,6 +28,14 @@
  *   only covers the fresh-container case. Saving a real account is still the
  *   only complete answer, and lib/auth.ts is where that happens.)
  *
+ *   Swapped players. A login has to be refreshed after an hour, so anyone coming
+ *   back after a break needs the network once before they are themselves again.
+ *   When that failed, the app signed them in as a new guest AND wrote the new
+ *   guest over the keychain token, so the real account could not come back on
+ *   its own. Players called it "logged out after a few days". Hence the rule: a
+ *   guest is created only when there is no account on this phone, or the server
+ *   has said that account's login is gone. "Couldn't ask" is an error to retry.
+ *
  * Everything is injected so the matrix is testable in Node — no native keychain,
  * no network. See __tests__/identity.test.ts.
  */
@@ -39,9 +47,11 @@ export interface IdentitySession {
 }
 
 export interface IdentityDeps {
-  /** The live session, or null when there is none. */
+  /** The live session, or null when there is none. Throws when there is one but
+   *  it could not be refreshed: null here is what permits a new guest. */
   getSession: () => Promise<IdentitySession | null>;
-  /** Trade a stashed refresh token for a session; null if the server refuses. */
+  /** Trade a stashed refresh token for a session; null if the server refuses it.
+   *  Throws when the server could not be asked. */
   refreshSession: (refreshToken: string) => Promise<IdentitySession | null>;
   /** Create a brand-new anonymous user. Throws if it cannot. */
   signInAnonymously: () => Promise<IdentitySession>;
@@ -110,16 +120,11 @@ export function createIdentity(deps: IdentityDeps): Identity {
       stashed = null;
     }
     if (stashed) {
-      let recovered: IdentitySession | null = null;
-      try {
-        recovered = await deps.refreshSession(stashed);
-      } catch {
-        // Revoked, expired, or offline. Offline is the painful one — it turns a
-        // recoverable player into a new guest — but a stalled launch with no way
-        // to play is worse, and the stash is left in place so a later launch on
-        // a working connection can still find its way home.
-        recovered = null;
-      }
+      // A throw leaves here on purpose. It means the server could not be asked,
+      // and going on would replace a player who can still be recovered. Local
+      // games need no account, so waiting costs only the online screens, which
+      // could not work without a connection anyway.
+      const recovered = await deps.refreshSession(stashed);
       if (recovered) {
         await remember(recovered);
         return recovered.userId;
