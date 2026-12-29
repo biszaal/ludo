@@ -44,7 +44,7 @@ try {
     on conflict (sku) do update set price = excluded.price, currency = excluded.currency`);
 
   for (let round = 0; round < 10; round++) {
-    await sql(`truncate auth.users cascade; truncate iap_review_events; insert into auth.users(id) values ('${uid(1)}'), ('${uid(2)}')`);
+    await sql(`truncate auth.users, wallet_txns, iap_review_events cascade; insert into auth.users(id) values ('${uid(1)}'), ('${uid(2)}')`);
 
     // Four payments by one player at once: one pack, three times what the money buys.
     const paid = await Promise.all([1, 2, 3, 4].map(n => buy(1, `a${n}`)));
