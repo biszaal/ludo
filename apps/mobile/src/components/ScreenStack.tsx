@@ -27,8 +27,6 @@ import { ShopScreen } from "../screens/ShopScreen";
 import { HowToPlayScreen } from "../screens/HowToPlayScreen";
 import { AccountScreen } from "../screens/AccountScreen";
 import { FriendsScreen } from "../screens/FriendsScreen";
-import { AddFriendScreen } from "../screens/AddFriendScreen";
-import { PlayerProfileScreen } from "../screens/PlayerProfileScreen";
 import { TabDock } from "./TabDock";
 import { stackShowsDock } from "../lib/tabs";
 import { getBackInterceptor, useNav, type ScreenName } from "../store/navStore";
@@ -45,8 +43,6 @@ const SCREENS: Partial<Record<ScreenName, ComponentType>> = {
   howToPlay: HowToPlayScreen,
   account: AccountScreen,
   friends: FriendsScreen,
-  addFriend: AddFriendScreen,
-  playerProfile: PlayerProfileScreen,
 };
 
 export function ScreenStack() {

@@ -4,7 +4,7 @@
  * Destructive taps used to go through `Alert.alert`, which is the OS's dialog,
  * not ours — a white iOS card with a system font dropped on top of a felt-and-
  * brass game. Worse, the places that felt too small for a system modal grew
- * their own ad-hoc guards instead (PlayerProfileScreen's "tap again to block"),
+ * their own ad-hoc guards instead (a player's page had "tap again to block"),
  * so "are you sure" meant three different things depending on where you were,
  * and removing a friend meant none of them.
  *
