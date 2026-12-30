@@ -14,6 +14,9 @@
  * that spin comes. An older server sends no preview, and the sheet then shows
  * only the countdown, as before.
  *
+ * A mystery box, an avatar or a dice design (0106) gets a moment of its own once
+ * the wheel has stopped on it: PrizeReveal, laid over all but the button.
+ *
  * No odds are shown (decided 6 Dec 2026). That is only allowed because every
  * spin is free: if a spin can ever be bought, with money, gems or coins, the
  * App Store and Google Play require each prize's odds before the purchase.
@@ -31,11 +34,15 @@ import {
   withTiming,
 } from "react-native-reanimated";
 import { CoinShower, type Shower } from "./CoinShower";
+import { mouth, PrizeReveal, type RevealStage } from "./PrizeReveal";
 import { SpinWheel, WheelBeams } from "./SpinWheel";
 import { GoldButton, SpinNote, SpinTitle, SpinTopBar, SpinWindow, StreakLamps, useSpinLayout, type Balances } from "./SpinWindow";
+import { useEntitlements } from "../store/entitlementsStore";
+import { useProfile } from "../store/profileStore";
 import { useSpin } from "../store/spinStore";
 import { useWallet } from "../store/walletStore";
-import { formatCountdown, msUntilReset, rimMetal, streakFor, tileView, wheelTarget, type Segment, type SpinState, type Streak } from "../lib/spin";
+import { formatCountdown, msUntilReset, rimMetal, streakFor, tileView, wheelTarget, type Prize, type Segment, type SpinState, type Streak } from "../lib/spin";
+import { wearable } from "../lib/cosmetics";
 import { angleStep, flickSpeed, FREE_SPEED, landing, MIN_FLICK_MS, MIN_FREE_MS, SETTLE_MS, slowing, spinSpeed, SPIN_UP, touchAngle, WIND_UP } from "../lib/wheelMotion";
 import { formatExact } from "../lib/format";
 import { useEffectsTier } from "../lib/useMotion";
@@ -45,13 +52,14 @@ import { BEHIND, projectPolar, TILT } from "../render/wheelView";
 import { useT } from "../i18n";
 
 type Phase = "idle" | "spinning" | "won";
-type Prize = { coins?: number; gems?: number };
 type Tier = "bronze" | "silver" | "gold";
 
 /** How long the free spin could go on for if the server never answered. */
 const FREE_MS = 60_000;
 /** The beams are drawn this much wider than the wheel's own light. */
 const BEAMS_REACH = 1.7;
+/** The shop reads what is owned from the server when it opens; this is for now. */
+const own = (sku: string) => useEntitlements.setState((s) => (s.owned.includes(sku) ? s : { owned: [...s.owned, sku] }));
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export function SpinSheet({ onClose }: { onClose: () => void }) {
@@ -87,6 +95,9 @@ export function SpinSheet({ onClose }: { onClose: () => void }) {
   const [weak, setWeak] = useState(false);
   const [winner, setWinner] = useState<number | null>(null);
   const [shower, setShower] = useState<Shower | null>(null);
+  // A special prize on show, and whether an avatar or dice was put on.
+  const [reveal, setReveal] = useState<RevealStage | null>(null);
+  const [worn, setWorn] = useState(false);
   const balances = useRef<Balances>({});
 
   // Closed mid-spin: a claim or an animation that finishes afterwards must not
@@ -124,18 +135,44 @@ export function SpinSheet({ onClose }: { onClose: () => void }) {
     setWinner(segment);
     setPrize(p);
     setPhase("won");
-    playSound("win");
+    if (p.item || p.box) setReveal("shut");
+    playSound(p.box ? "ding" : "win");
     if (jackpot) playSound("cheer");
     winHaptic();
+    if (p.item) return pay();
+    if (p.box) return; // paid out when the player opens it
+    const from = projectPolar(0.62, 0, 0.1);
+    pour(p, jackpot, { x: (width - layout.wheel) / 2 + from.x * layout.wheel, y: layout.wheelTop + from.y * layout.wheel });
+  };
+
+  /** Send the coins or gems to their balance, which counts up as they arrive. */
+  const pour = (p: Prize, jackpot: boolean, from: { x: number; y: number }) => {
     const home = balances.current[p.gems ? "gem" : "coin"];
     if (!full || !home) return pay();
-    const from = projectPolar(0.62, 0, 0.1);
-    setShower({
-      prize: p,
-      jackpot,
-      from: { x: (width - layout.wheel) / 2 + from.x * layout.wheel, y: layout.wheelTop + from.y * layout.wheel },
-      home,
-    });
+    setShower({ prize: p, jackpot, from, home });
+  };
+
+  const openBox = () => {
+    if (reveal !== "shut") return;
+    tapLight();
+    setReveal("opening");
+  };
+  const boxBurst = () => {
+    if (!prize) return;
+    setReveal("done");
+    playSound("win");
+    winHaptic();
+    pour(prize, false, mouth(layout));
+  };
+  const wear = () => {
+    const it = prize?.item ? wearable(prize.item) : null;
+    if (!it) return;
+    tapLight();
+    if (it.category === "avatar") useProfile.getState().setAvatar(it.item.id);
+    else useProfile.getState().setDiceSkin(it.item.id);
+    playSound("pop");
+    setWorn(true);
+    setReveal("done");
   };
 
   // A tick per peg: a light haptic, and a click once the wheel has slowed
@@ -215,6 +252,8 @@ export function SpinSheet({ onClose }: { onClose: () => void }) {
     setPrize(null);
     setShower(null);
     setWinner(null);
+    setReveal(null);
+    setWorn(false);
     setPaid(false);
     setShown({ wheel: next.wheel, segments: next.segments });
     setHeld({ label: label(state), match: next.source === "match", streak: streakFor(state, streakDay, bonusClaimable), coins, gems });
@@ -230,6 +269,7 @@ export function SpinSheet({ onClose }: { onClose: () => void }) {
     };
     try {
       const result = await claim(next.source);
+      if (result?.ok && result.prize.item) own(result.prize.item);
       await turning;
       if (!mounted.current) return;
       if (result === null || !result.ok) {
@@ -312,10 +352,18 @@ export function SpinSheet({ onClose }: { onClose: () => void }) {
   const countdown = untilReset !== null ? formatCountdown(untilReset) : null;
   const nextIn = countdown ? t("spin.next", { time: t("spin.countdown", { h: countdown.h, m: countdown.m }) }) : undefined;
 
+  const thing = prize?.item ? wearable(prize.item) : null;
+  const won = !prize
+    ? ""
+    : prize.item
+      ? t("spin.wonItem", { name: thing?.item.label ?? t(prize.item.startsWith("dice.") ? "shop.dice" : "shop.avatar") })
+      : prize.gems
+        ? t("spin.wonGems", { n: formatExact(prize.gems) })
+        : t("spin.wonCoins", { n: formatExact(prize.coins ?? 0) });
+
   let note: React.ReactNode = null;
   if (error) note = <SpinNote small={error} />;
   else if (prize) {
-    const won = prize.gems ? t("spin.wonGems", { n: formatExact(prize.gems) }) : t("spin.wonCoins", { n: formatExact(prize.coins ?? 0) });
     note = <SpinNote key="prize" bright huge={winner !== null && !!shown?.segments[winner]?.jackpot} big={won} small={next ? undefined : nextIn} />;
   } else if (phase === "idle") {
     note = next ? (
@@ -332,7 +380,8 @@ export function SpinSheet({ onClose }: { onClose: () => void }) {
       <View pointerEvents="none" style={{ position: "absolute", left: (width - beamsSide) / 2, top: layout.wheelTop + (layout.wheel - beamsSide) / 2 }}>
         <WheelBeams size={layout.wheel} reach={BEAMS_REACH} power={beams} />
       </View>
-      <SpinTitle layout={layout} title={t("spin.title")} wheel={chip} metal={rimMetal(wheelName)} />
+      {/* A special prize brings its own words, and a box must not be given away. */}
+      {reveal ? null : <SpinTitle layout={layout} title={t("spin.title")} wheel={chip} metal={rimMetal(wheelName)} />}
       {segments ? (
         <View
           {...responder.panHandlers}
@@ -350,6 +399,30 @@ export function SpinSheet({ onClose }: { onClose: () => void }) {
           />
         </View>
       ) : null}
+      {streak && !reveal ? (
+        <View pointerEvents="none" style={{ position: "absolute", left: layout.side, right: layout.side, top: layout.lampsTop }}>
+          <StreakLamps streak={streak} />
+        </View>
+      ) : null}
+      <View
+        accessibilityLiveRegion="polite"
+        pointerEvents="none"
+        style={{ position: "absolute", left: layout.side, right: layout.side, top: layout.noteTop, height: layout.noteHeight, justifyContent: "center" }}
+      >
+        {reveal ? null : note}
+      </View>
+      {reveal && prize ? (
+        <PrizeReveal
+          layout={layout}
+          prize={prize}
+          stage={reveal}
+          won={won}
+          small={worn ? t("spin.inUse") : reveal === "done" && !next ? nextIn : undefined}
+          onOpen={openBox}
+          onBurst={boxBurst}
+          onLater={() => setReveal(null)}
+        />
+      ) : null}
       <SpinTopBar
         top={layout.barTop}
         side={layout.side}
@@ -360,21 +433,13 @@ export function SpinSheet({ onClose }: { onClose: () => void }) {
           balances.current[kind] = at;
         }}
       />
-      {streak ? (
-        <View pointerEvents="none" style={{ position: "absolute", left: layout.side, right: layout.side, top: layout.lampsTop }}>
-          <StreakLamps streak={streak} />
-        </View>
-      ) : null}
-      <View
-        accessibilityLiveRegion="polite"
-        pointerEvents="none"
-        style={{ position: "absolute", left: layout.side, right: layout.side, top: layout.noteTop, height: layout.noteHeight, justifyContent: "center" }}
-      >
-        {note}
-      </View>
       <View style={{ position: "absolute", left: layout.buttonSide, right: layout.buttonSide, top: layout.buttonTop }}>
         {phase === "spinning" ? (
           <GoldButton label={t("spin.button")} onPress={() => {}} disabled height={layout.button} />
+        ) : prize?.box && reveal && reveal !== "done" ? (
+          <GoldButton label={t("spin.open")} onPress={openBox} disabled={reveal === "opening"} height={layout.button} />
+        ) : reveal === "shut" && thing ? (
+          <GoldButton label={t(thing.category === "dice" ? "spin.useDice" : "spin.wear")} onPress={wear} height={layout.button} />
         ) : next ? (
           <GoldButton label={t(phase === "won" ? "spin.again" : "spin.button")} onPress={() => void spin()} height={layout.button} />
         ) : (

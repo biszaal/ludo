@@ -75,10 +75,16 @@ before(async () => {
   await db.exec(await migration('0087_spin_ext_id_per_user.sql'));
   await db.exec(await migration('0089_spin_status_preview.sql'));
   await db.exec(await migration('0093_spin_jackpots.sql'));
+  // 0106 gives shop items: the catalog as 0014 and 0018 left it.
+  await db.exec(`
+    alter table catalog drop constraint catalog_kind_check;
+    alter table catalog add constraint catalog_kind_check check (kind in ('theme', 'avatar', 'entitlement', 'dice'));
+    alter table catalog add column currency text not null default 'coins';`);
+  await db.exec(await migration('0106_spin_item_prizes.sql'));
 });
 after(async () => { await db?.close(); });
 beforeEach(async () => {
-  await db.exec('truncate spin_log, games, wallets, wallet_txns, gem_txns, player_stats, app_config, auth.users cascade;');
+  await db.exec('truncate spin_log, games, wallets, wallet_txns, gem_txns, player_stats, app_config, catalog, entitlements, auth.users cascade;');
   for (const id of [A, B, C, D]) await user(id);
 });
 
@@ -408,4 +414,169 @@ test('with jackpots off, a jackpot segment is never on the wheel or drawn', asyn
     if (r.ok) assert.notEqual(r.prize.coins, 10000);
     await db.exec('truncate spin_log, wallet_txns, gem_txns;');
   }
+});
+
+// 0106: a mystery box, an avatar, a dice design. For apps that can draw them.
+const itemStatus = async (id, now = NOW) => (await one('select spin_status_items($1, $2::timestamptz) s', [id, now])).s;
+const itemClaim = async (id, source, reqId, { now = NOW, roll = null } = {}) =>
+  (await one('select spin_claim_items($1, $2, $3::uuid, $4::timestamptz, $5::int) r', [id, source, reqId, now, roll])).r;
+const BOX = [{ coins: 40, w: 10 }, { gems: 3, w: 10 }, { coins: 400, w: 10 }];
+const WHEEL = [{ coins: 25, w: 10 }, { item: 'box', w: 10 }, { item: 'avatar', w: 10 }, { item: 'dice', w: 10 }, { coins: 1000, w: 10 }];
+const items = (over = {}, gemsOn = true) =>
+  enable({ itemsEnabled: true, itemMaxPrice: 2500, boxes: { bronze: BOX }, itemTables: { bronze: WHEEL }, ...over }, gemsOn);
+const stock = () =>
+  query(`insert into catalog(sku, kind, price, currency, active) values
+    ('avatar.free', 'avatar', 0, 'coins', true), ('avatar.cheap', 'avatar', 300, 'coins', true),
+    ('avatar.dear', 'avatar', 9000, 'coins', true), ('avatar.gems', 'avatar', 50, 'gems', true),
+    ('avatar.retired', 'avatar', 300, 'coins', false),
+    ('dice.one', 'dice', 400, 'coins', true), ('dice.two', 'dice', 2500, 'coins', true),
+    ('theme.cheap', 'theme', 300, 'coins', true)`);
+const owned = async (id) => (await query('select sku, source from entitlements where user_id = $1 order by sku', [id]));
+
+test('0106 seeds the new wheels switched off, once, and leaves today\'s wheels alone', async () => {
+  await query(`insert into app_config(key, value) values ('default', jsonb_build_object('spin', spin_default_config() || '{"enabled": true}', 'gems', '{"enabled": true, "exchangeRate": 10}'::jsonb))`);
+  await db.exec(await migration('0093_spin_jackpots.sql'));
+  const before = await status(A);
+  await db.exec(await migration('0106_spin_item_prizes.sql'));
+  const spin = (await one(`select value->'spin' s from app_config where key = 'default'`)).s;
+  assert.equal(spin.enabled, true);
+  assert.equal(spin.itemsEnabled, false, 'ships off');
+  assert.deepEqual(await status(A), before);
+  assert.deepEqual(await itemStatus(A), before, 'off, a new app sees today\'s wheel too');
+  for (const [wheel, coins] of [['bronze', 65], ['silver', 102.5], ['gold', 163.5]]) {
+    const table = spin.itemTables[wheel];
+    assert.ok(table.length <= 12, 'twelve wedges is the most the app draws');
+    const normal = table.filter((x) => !x.jackpot);
+    assert.equal(normal.reduce((t, x) => t + x.w, 0), 10000, wheel);
+    for (const item of ['box', 'avatar', 'dice']) assert.equal(table.filter((x) => x.item === item).length, 1);
+    const avg = (segs) => segs.reduce((t, x) => t + (x.coins ?? 0) * x.w, 0) / segs.reduce((t, x) => t + x.w, 0);
+    const paid = avg(normal) + (normal.find((x) => x.item === 'box').w / 10000) * avg(spin.boxes[wheel]);
+    assert.ok(Math.abs(paid / coins - 1) < 0.03, `${wheel} pays ${paid}, was ${coins}`);
+  }
+  await query(`update app_config set value = jsonb_set(value, '{spin,itemsEnabled}', 'true')`);
+  await db.exec(await migration('0106_spin_item_prizes.sql'));
+  assert.equal((await one(`select value->'spin'->'itemsEnabled' e from app_config`)).e, true);
+  assert.deepEqual((await itemStatus(A)).next.segments, spin.itemTables.bronze.filter((x) => !x.jackpot));
+});
+
+test('an app that cannot draw the new prizes never sees or wins one', async () => {
+  await items();
+  await stock();
+  assert.ok((await itemStatus(A)).next.segments.some((x) => x.item));
+  assert.ok(!(await status(A)).next.segments.some((x) => x.item));
+  // Both kinds of call inside one transaction: the flag does not leak.
+  const both = await one('select spin_status_items($1, $2::timestamptz) n, spin_status($1, $2::timestamptz) o', [A, NOW]);
+  assert.ok(both.n.next.segments.some((x) => x.item) && !both.o.next.segments.some((x) => x.item));
+  for (let roll = 0; roll < 1000; roll += 37) {
+    const r = await claim(A, 'daily', rid(100 + roll), { roll });
+    assert.ok(!r.segments.some((x) => x.item) && !r.prize.item && !r.prize.box);
+    await db.exec('truncate spin_log, wallet_txns, gem_txns;');
+  }
+  assert.deepEqual(await owned(A), []);
+});
+
+test('a box pays what is inside, once, and says it was a box', async () => {
+  await items();
+  const before = await wallet(A);
+  const r = await itemClaim(A, 'daily', rid(1), { roll: 11 }); // wedge 1, then 11 % 30: the gems
+  assert.deepEqual([r.segment, r.prize], [1, { gems: 3, box: true }]);
+  assert.deepEqual([r.gems, r.balance], [before.gems + 3, before.balance]);
+  assert.deepEqual(r.segments, WHEEL);
+  const again = await itemClaim(A, 'daily', rid(1), { roll: 45 });
+  assert.deepEqual([again.segment, again.prize, again.gems], [1, { gems: 3, box: true }, before.gems + 3]);
+  assert.equal(r.status.next, null);
+  const c = await itemClaim(B, 'daily', rid(1), { roll: 10 }); // 10 % 30 is the gems too
+  assert.equal(c.prize.box, true);
+});
+
+test('a box stays inside the daily coin cap', async () => {
+  const spent = (id, coins, n) => query(
+    `insert into spin_log(user_id, day, source, wheel, table_version, segment, coins, request_id)
+     values ($1, $2, 'match', 'bronze', 1, 0, $3, $4)`, [id, TODAY, coins, rid(n)]);
+  const seen = async (id) => {
+    const got = new Set();
+    for (let roll = 10; roll < 20; roll++) {
+      const r = await itemClaim(id, 'daily', rid(200 + roll), { roll });
+      got.add(JSON.stringify(r.prize));
+      await query(`delete from spin_log where user_id = $1 and source = 'daily'`, [id]);
+    }
+    return [...got].sort();
+  };
+  // One entry each, so any roll shows what is left to draw from.
+  await items({ dailyCoinCap: 500, boxes: { bronze: [{ coins: 400, w: 1 }, { coins: 40, w: 1 }] } });
+  await spent(A, 200, 900);
+  assert.deepEqual(await seen(A), ['{"box":true,"coins":40}'], 'the 400 no longer fits');
+  await spent(B, 500, 901);
+  assert.deepEqual(await seen(B), ['{"box":true,"coins":40}'], 'nothing fits: the smallest');
+  await items({ dailyCoinCap: 500, boxes: { bronze: [{ coins: 40, w: 1 }, { gems: 3, w: 1 }] } });
+  assert.deepEqual(await seen(B), ['{"box":true,"gems":3}'], 'gems are not coins');
+});
+
+test('a box is never empty and never pays gems while gems are off', async () => {
+  for (const boxes of [undefined, {}, { bronze: [] }, { bronze: 'x' }, { bronze: [{ coins: 9, w: 0 }] }]) {
+    await items({ boxes });
+    assert.deepEqual((await one(`select spin_box('bronze') b`)).b, [{ coins: 50, w: 1 }], JSON.stringify(boxes));
+  }
+  await items({}, false);
+  assert.deepEqual((await one(`select spin_box('bronze') b`)).b, [{ coins: 40, w: 10 }, { coins: 30, w: 10 }, { coins: 400, w: 10 }]);
+});
+
+test('an avatar or dice win is a cheap coin item the player did not have, theirs to keep', async () => {
+  await items();
+  await stock();
+  const before = await wallet(A);
+  const r = await itemClaim(A, 'daily', rid(1), { roll: 25 });
+  assert.deepEqual([r.segment, r.prize], [2, { item: 'avatar.cheap' }]);
+  assert.deepEqual([r.balance, r.gems], [before.balance, before.gems]);
+  assert.deepEqual(await owned(A), [{ sku: 'avatar.cheap', source: 'grant' }]);
+  assert.deepEqual((await itemClaim(A, 'daily', rid(1))).prize, { item: 'avatar.cheap' }, 'a retry names the same one');
+  assert.equal((await owned(A)).length, 1);
+
+  await query(`insert into entitlements(user_id, sku) values ($1, 'dice.one')`, [B]);
+  const d = await itemClaim(B, 'daily', rid(1), { roll: 35 });
+  assert.deepEqual([d.segment, d.prize], [3, { item: 'dice.two' }], 'never one already owned');
+});
+
+test('somebody who has them all gets the mystery box', async () => {
+  await items();
+  await stock();
+  await query(`insert into entitlements(user_id, sku) select $1, sku from catalog where kind = 'dice'`, [A]);
+  const r = await itemClaim(A, 'daily', rid(1), { roll: 35 }); // the dice wedge; 35 % 30: the 40 coins
+  assert.deepEqual([r.segment, r.prize], [1, { coins: 40, box: true }]);
+  await items({ itemTables: { bronze: WHEEL.filter((x) => x.item !== 'box') } });
+  await query(`insert into entitlements(user_id, sku) select $1, sku from catalog where kind = 'dice'`, [B]);
+  const none = await itemClaim(B, 'daily', rid(1), { roll: 25 });
+  assert.deepEqual([none.segment, none.prize], [3, { coins: 1000 }], 'no box on the wheel: its largest coins');
+});
+
+test('the first-game wheel has no new prizes, and only the server may call any of this', async () => {
+  await items();
+  await played(A, 1);
+  assert.deepEqual((await itemStatus(A)).next.segments, spin_default_firstGame());
+  const open = await query(
+    `select p.proname from pg_proc p where p.proname like 'spin\\_%'
+       and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute'))`);
+  assert.deepEqual(open, []);
+});
+
+test('real draws over the shipped wheels always pay exactly one thing', async () => {
+  await enable();
+  await db.exec(await migration('0106_spin_item_prizes.sql'));
+  await query(`update app_config set value = jsonb_set(value, '{spin,itemsEnabled}', 'true')`);
+  await stock();
+  const kinds = {};
+  for (let i = 0; i < 400; i++) {
+    await bonus(A, '2026-11-21', [0, 2, 6][i % 3]);
+    const r = await itemClaim(A, 'daily', rid(1000 + i));
+    const seg = r.segments[r.segment];
+    if (r.prize.box) assert.equal(seg.item, 'box');
+    else if (r.prize.item) assert.ok(r.prize.item.startsWith(`${seg.item}.`));
+    else assert.deepEqual(r.prize, 'gems' in seg ? { gems: seg.gems } : { coins: seg.coins });
+    const kind = r.prize.box ? 'box' : r.prize.item ? seg.item : 'plain';
+    kinds[kind] = (kinds[kind] ?? 0) + 1;
+    const row = await one('select coins, gems, item from spin_log where user_id = $1', [A]);
+    assert.equal([row.coins > 0, row.gems > 0, row.item != null].filter(Boolean).length, 1);
+    await db.exec('truncate spin_log, wallet_txns, gem_txns, entitlements;');
+  }
+  assert.ok(kinds.plain > kinds.box && kinds.box > 10, JSON.stringify(kinds));
 });

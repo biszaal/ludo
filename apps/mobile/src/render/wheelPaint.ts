@@ -6,7 +6,7 @@
  * colours stay on the board (DESIGN.md §2).
  */
 
-import type { RimMetal, Segment } from "../lib/spin";
+import type { RimMetal, Segment, WedgeItem } from "../lib/spin";
 import { linearRGB } from "./pawnShader";
 import { DIGITS } from "./wheelDigits";
 import { MAX_WEDGES } from "./wheelShader";
@@ -60,12 +60,14 @@ export function wedgePaint(segments: readonly Segment[]): number[] {
  *  Every length is in half-widths of the label picture, which is the face's
  *  radius: 1 is the face's edge. */
 export interface WedgeLabel {
+  /** Empty on a wedge that is only a picture: a box, an avatar, a die. */
   text: string;
   /** Font size, and how far out the middle of the amount sits. */
   size: number;
   textR: number;
-  icon: "coin" | "gem";
+  icon: "coin" | "gem" | WedgeItem;
   iconR: number;
+  /** From its middle to its edge. */
   iconSize: number;
   /** The "Very rare" tag's middle, height and widest width, or null. */
   tag: { r: number; height: number; width: number } | null;
@@ -83,6 +85,11 @@ export function wedgeLabels(segments: readonly Segment[]): WedgeLabel[] {
   const wide = n < 7;
   const top = topWedge(segments);
   return segments.map((s, i) => {
+    if ("item" in s) {
+      // As large as the wedge is wide where it stands, clear of the ribs.
+      const iconR = 0.64;
+      return { text: "", size: 0, textR: iconR, icon: s.item, iconR, iconSize: Math.min(0.23, iconR * Math.sin(Math.PI / Math.max(3, n)) - 0.008), tag: null, ink: "#FFFFFF", edge: "#3B0A5E" };
+    }
     const amount = "gems" in s ? s.gems : s.coins;
     const text = String(amount).replace(/\B(?=(\d{3})+$)/g, ",");
     const textR = s.jackpot ? 0.655 : 0.735;

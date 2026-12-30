@@ -1,4 +1,6 @@
 /** The reward wheel's colours and labels, for every wheel the server deals. */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { Segment } from "../src/lib/spin";
 import { DIGITS } from "../src/render/wheelDigits";
@@ -14,6 +16,10 @@ const WHEELS = {
   gold: [c(100), c(150), c(200), g(5), c(300), c(500), c(1000), c(10000, true), g(100, true)],
   firstGame: [c(100), c(150), c(200), g(5), c(500)],
 };
+
+// 0106's: with a mystery box, an avatar and a dice design.
+const sql = readFileSync(join(__dirname, "..", "..", "..", "supabase", "migrations", "0106_spin_item_prizes.sql"), "utf8");
+const ITEM_WHEELS = JSON.parse(/'\{spin\}', '(\{[\s\S]*?\})'::jsonb \|\|/.exec(sql)![1]!).itemTables as Record<string, Segment[]>;
 
 describe("wedge colours", () => {
   it("give gold to the top coin prize alone, the first of two that tie", () => {
@@ -33,6 +39,34 @@ describe("wedge colours", () => {
 
   it("reach the shader as three numbers for every wedge it can draw", () => {
     for (const w of Object.values(WHEELS)) expect(wedgePaint(w)).toHaveLength(MAX_WEDGES * 3);
+  });
+});
+
+describe("special prizes", () => {
+  const wheels = Object.values(ITEM_WHEELS).flatMap((w) => [w, w.filter((s) => !s.jackpot)]); // jackpots on and off
+
+  it("are pictures without words, inside their wedge", () => {
+    expect(wheels).toHaveLength(6);
+    for (const w of wheels) {
+      expect(w.length).toBeLessThanOrEqual(MAX_WEDGES);
+      const items = wedgeLabels(w).filter((l) => l.icon !== "coin" && l.icon !== "gem");
+      expect(items.map((l) => l.icon).sort()).toEqual(["avatar", "box", "dice"]);
+      for (const l of items) {
+        expect(l.text).toBe("");
+        expect(l.iconSize).toBeGreaterThan(0.13); // large enough to know at a glance
+        expect(l.iconSize).toBeLessThan(l.iconR * Math.sin(Math.PI / w.length));
+        expect(l.iconR + l.iconSize).toBeLessThan(0.93); // short of the pegs
+      }
+    }
+  });
+
+  it("leave gold to the top coin prize, and never sit on their neighbour's colour", () => {
+    for (const w of wheels) {
+      const colors = wedgeColors(w);
+      expect(colors.filter((x) => x === TOP_COLOR)).toHaveLength(1);
+      expect("item" in w[topWedge(w)]!).toBe(false);
+      colors.forEach((x, i) => expect(x).not.toBe(colors[(i + 1) % w.length]));
+    }
   });
 });
 
