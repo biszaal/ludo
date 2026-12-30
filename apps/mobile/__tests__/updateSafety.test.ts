@@ -39,7 +39,7 @@ describe("canApplyUpdate", () => {
   it("never applies on a screen pushed over home", () => {
     // Each of these can hold work in progress: a purchase, a typed username,
     // a friend code half entered.
-    for (const screen of ["shop", "settings", "account", "profile", "addFriend"]) {
+    for (const screen of ["shop", "settings", "account", "addFriend"]) {
       expect(canApplyUpdate({ ...AT_REST, screens: ["home", screen] })).toBe(false);
     }
   });

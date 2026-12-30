@@ -121,7 +121,7 @@ function DockItem({ picture, label, spoken, onPress, badge = null, active, k }: 
             justifyContent: "center",
           }}
         >
-          <Text style={{ fontFamily: font.display, fontSize: 11, color: BADGE[badge.kind].color }}>{badge.text}</Text>
+          <Text maxFontSizeMultiplier={1.2} style={{ fontFamily: font.display, fontSize: 11, color: BADGE[badge.kind].color }}>{badge.text}</Text>
         </View>
       ) : null}
     </Pressable>

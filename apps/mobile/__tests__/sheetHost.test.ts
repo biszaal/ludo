@@ -2,7 +2,7 @@
  * The sheet host registry.
  *
  * Bottom sheets are declared deep inside whatever screen owns the state that
- * opens them — the Shop's buy sheet lives in CosmeticsBrowser, halfway down a
+ * opens them — the Shop's buy window lives in ShopBrowser, halfway down a
  * scroll view. React Native has no `position: fixed`, so an absolutely
  * positioned overlay anchors to its PARENT's box: declared there, the sheet
  * pinned itself to the bottom of the scrolling column instead of the screen,

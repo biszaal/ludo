@@ -1,8 +1,8 @@
 /**
- * Home header identity: the avatar on a round slab (opens Profile) and a gear
- * beside it (opens Settings). Avatar only — the name lives on the
- * Profile screen; spelling it out here crowded the header off the screen edge.
- * No icon fonts, no emojis.
+ * Home header identity: the avatar on a round slab, which opens the window that
+ * changes the look, and a gear beside it (opens Settings). Avatar only: the name
+ * is on the Account page, and spelling it out here crowded the header off the
+ * screen edge. No icon fonts, no emojis.
  */
 
 import type { ReactNode } from "react";
@@ -15,15 +15,14 @@ import { useProfile } from "../store/profileStore";
 import { radius, space } from "../theme";
 import { useT } from "../i18n";
 
-export function ProfileChip() {
+export function ProfileChip({ onLook }: { onLook: () => void }) {
   const t = useT();
-  const displayName = useProfile((s) => s.displayName);
   const avatarId = useProfile((s) => s.avatarId);
   const push = useNav((s) => s.push);
 
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-      <RoundChip label={`Profile: ${displayName}`} onPress={() => push("profile")}>
+      <RoundChip label={t("account.changeYourLook")} onPress={onLook}>
         <AvatarGlyph id={avatarId} size={34} />
       </RoundChip>
       <RoundChip label={t("settings.title")} onPress={() => push("settings")}>

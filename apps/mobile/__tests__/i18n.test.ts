@@ -123,7 +123,8 @@ describe("catalogs", () => {
     // same everywhere; loanwords are the same only in the languages that
     // borrowed them, which is why the allowance is PER LOCALE — "Online" is
     // the right Portuguese word and would be a missing translation in Hindi.
-    const PROPER_NOUNS = new Set(["account.google", "account.apple", "shop.avatar", "lobby.bot"]);
+    // "stats.gamesAndWins" is two finished phrases and the comma between them.
+    const PROPER_NOUNS = new Set(["account.google", "account.apple", "shop.avatar", "lobby.bot", "stats.gamesAndWins"]);
     const LOANWORDS: Partial<Record<Locale, string[]>> = {
       // "Blitz" is the chess word, borrowed as-is in Portuguese and Spanish.
       // "Bronze" is the Portuguese word for bronze, spelled the same, and so

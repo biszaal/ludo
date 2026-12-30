@@ -18,15 +18,21 @@ import { t as say, useT } from "../i18n";
 
 export const TILE_RAD = 18;
 const EDGE = 5;
-/** Height, picture and text, in points before the tablet scale: a shop tile, and a small one in Preview. */
+/** Height, picture and text, in points before the tablet scale: a shop tile, a small one in
+ *  Preview, and a small one with room for a name of two lines. */
 const SIZES = {
   shop: { height: 158, area: 84, top: 9, avatar: 76, board: 82, dice: 72, price: 14, note: 12.5 },
   small: { height: 94, area: 58, top: 6, avatar: 55, board: 59, dice: 49, price: 12.5, note: 12 },
+  named: { height: 104, area: 58, top: 6, avatar: 55, board: 59, dice: 49, price: 12.5, note: 11.5 },
 } as const;
 
+/** Their heights, before the tablet scale. */
+export const TILE_SMALL = SIZES.small.height;
+export const TILE_NAMED = SIZES.named.height;
+
 /** Holds a tile's place until it is drawn. */
-export function TilePlace({ width, scale, small = false }: { width: number; scale: number; small?: boolean }) {
-  return <View style={{ width, height: SIZES[small ? "small" : "shop"].height * scale, borderRadius: TILE_RAD, backgroundColor: "rgba(40,48,61,0.75)" }} />;
+export function TilePlace({ width, scale, size = "shop" }: { width: number; scale: number; size?: keyof typeof SIZES }) {
+  return <View style={{ width, height: SIZES[size].height * scale, borderRadius: TILE_RAD, backgroundColor: "rgba(40,48,61,0.75)" }} />;
 }
 
 interface ShopTileProps {
@@ -39,13 +45,15 @@ interface ShopTileProps {
   scale: number;
   /** Without its name, four in a row. */
   small?: boolean;
+  /** Every tile beside it is theirs too: a small one says its name instead. */
+  named?: boolean;
   onPress: (item: CosmeticItem) => void;
 }
 
-export const ShopTile = memo(function ShopTile({ category, item, status, chosen, width, scale, small = false, onPress }: ShopTileProps) {
+export const ShopTile = memo(function ShopTile({ category, item, status, chosen, width, scale, small = false, named = false, onPress }: ShopTileProps) {
   const t = useT();
-  const size = SIZES[small ? "small" : "shop"];
-  const note = status === "inUse" ? t("shop.inUse") : status === "yours" ? t("shop.yours") : null;
+  const size = SIZES[!small ? "shop" : named ? "named" : "small"];
+  const note = status === "inUse" ? t("shop.inUse") : status === "yours" ? (named ? item.label : t("shop.yours")) : null;
   return (
     <Pressable
       accessibilityRole="button"
@@ -80,7 +88,13 @@ export const ShopTile = memo(function ShopTile({ category, item, status, chosen,
           )}
           <View style={{ flex: 1, justifyContent: "center", paddingBottom: 2 * scale }}>
             {note ? (
-              <Text numberOfLines={1} maxFontSizeMultiplier={1.15} style={{ fontFamily: font.semibold, fontSize: size.note * scale, color: chosen ? palette.porcelain : palette.mutedSteel }}>
+              <Text
+                numberOfLines={named && note.includes(" ") ? 2 : 1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
+                maxFontSizeMultiplier={1.15}
+                style={{ fontFamily: font.semibold, fontSize: size.note * scale, color: chosen ? palette.porcelain : palette.mutedSteel, textAlign: "center" }}
+              >
                 {note}
               </Text>
             ) : status && typeof status === "object" ? (

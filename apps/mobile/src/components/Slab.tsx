@@ -16,17 +16,21 @@ import { depth, font, palette, radius } from "../theme";
 /** The under-edge of a full-size piece, in points. */
 export const SLAB_EDGE = 6;
 
-/** Face and under-edge: a piece on the table, a choice on a window, and the chosen one. */
+const LIT = "rgba(255,255,255,0.17)";
+/** Face, under-edge and top light: a piece on the table, a choice on a window, the chosen
+ *  one, and the one that has something to give. */
 const TONES = {
-  table: ["linear-gradient(#2C333F, #1C2129)", "#0C0F14"],
-  tile: ["linear-gradient(#3C4658, #28303D)", "#0D1117"],
-  chosen: ["linear-gradient(#4E6CE0, #2F49B0)", "#1A2963"],
+  table: ["linear-gradient(#2C333F, #1C2129)", "#0C0F14", LIT],
+  tile: ["linear-gradient(#3C4658, #28303D)", "#0D1117", LIT],
+  chosen: ["linear-gradient(#4E6CE0, #2F49B0)", "#1A2963", LIT],
+  gold: ["linear-gradient(#FFD868, #F0A81E)", "#9A6206", "rgba(255,255,255,0.7)"],
 } as const;
 export type SlabTone = keyof typeof TONES;
 
 /** The flat bar that holds a line's place on a raised piece while it loads. */
 export const LOADING_BAR = "#3D4654";
-const LIT = "rgba(255,255,255,0.17)";
+/** The other way round: a hollow in a page or a card, for a list or for typing in. */
+export const WELL: ViewStyle = { backgroundColor: "#11151B", boxShadow: "inset 0 3px 7px rgba(0,0,0,0.55), inset 0 -1px 0 rgba(255,255,255,0.08)" };
 
 interface SlabProps {
   children: ReactNode;
@@ -45,7 +49,7 @@ interface SlabProps {
 export const slabSink = (edge = SLAB_EDGE) => edge - 1;
 
 export function Slab({ children, rad = radius.lg, edge = SLAB_EDGE, tone = "table", pressed = false, style, faceStyle }: SlabProps) {
-  const [face, under] = TONES[tone];
+  const [face, under, light] = TONES[tone];
   return (
     <View
       style={[
@@ -59,7 +63,7 @@ export function Slab({ children, rad = radius.lg, edge = SLAB_EDGE, tone = "tabl
         style,
       ]}
     >
-      <View style={[{ borderRadius: rad, backgroundImage: face, borderTopWidth: 1.5, borderTopColor: LIT }, faceStyle]}>{children}</View>
+      <View style={[{ borderRadius: rad, backgroundImage: face, borderTopWidth: 1.5, borderTopColor: light }, faceStyle]}>{children}</View>
     </View>
   );
 }

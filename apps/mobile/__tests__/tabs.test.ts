@@ -28,7 +28,6 @@ describe("stackShowsDock", () => {
 
   it("hides the dock on screens reached from inside a tab", () => {
     expect(stackShowsDock("settings")).toBe(false);
-    expect(stackShowsDock("profile")).toBe(false);
     expect(stackShowsDock("addFriend")).toBe(false);
     expect(stackShowsDock("playerProfile")).toBe(false);
   });

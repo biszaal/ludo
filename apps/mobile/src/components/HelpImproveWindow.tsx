@@ -2,12 +2,8 @@
 
 import { Pressable, Text, View } from "react-native";
 import { DarkKey } from "./DarkKey";
-import { HomePiece } from "./HomePiece";
-import { RaisedWindow } from "./RaisedWindow";
-import { PROBLEM } from "./SetupParts";
+import { PictureWindow, WindowProblem, WindowWords } from "./PictureWindow";
 import { Slab } from "./Slab";
-import { PICTURE_SIZE } from "../lib/homeArt";
-import { windowArt } from "../lib/panel";
 import { useLayout } from "../lib/useLayout";
 import { font, palette } from "../theme";
 import { useT } from "../i18n";
@@ -25,22 +21,10 @@ interface HelpImproveWindowProps {
 
 export function HelpImproveWindow({ on, onChange, failed, onRetry, busy, onClose }: HelpImproveWindowProps) {
   const t = useT();
-  const { height, scale } = useLayout();
-  const { art, inside, gap, padTop, padBottom } = windowArt({ height, scale });
-  const [w, h] = PICTURE_SIZE.bars;
+  const { scale } = useLayout();
   return (
-    <RaisedWindow
-      title={t("settings.analytics")}
-      onClose={onClose}
-      scale={scale}
-      gap={gap}
-      padTop={padTop}
-      padBottom={padBottom}
-      art={{ node: <HomePiece name="bars" width={(art * w) / h} />, height: art, inside }}
-    >
-      <Text maxFontSizeMultiplier={1.6} style={{ fontFamily: font.medium, fontSize: 14 * scale, color: "#C3CBD8", textAlign: "center", marginHorizontal: 10, marginBottom: 4 }}>
-        {t("settings.analyticsHint")}
-      </Text>
+    <PictureWindow picture="bars" title={t("settings.analytics")} onClose={onClose}>
+      <WindowWords scale={scale}>{t("settings.analyticsHint")}</WindowWords>
       <Pressable
         accessibilityRole="switch"
         accessibilityLabel={t("settings.shareGames")}
@@ -57,13 +41,9 @@ export function HelpImproveWindow({ on, onChange, failed, onRetry, busy, onClose
           </Slab>
         )}
       </Pressable>
-      {failed ? (
-        <Text accessibilityLiveRegion="polite" maxFontSizeMultiplier={1.5} style={{ fontFamily: font.medium, fontSize: 13.5 * scale, color: PROBLEM, textAlign: "center" }}>
-          {t("common.somethingWentWrong")}
-        </Text>
-      ) : null}
+      <WindowProblem scale={scale}>{failed ? t("common.somethingWentWrong") : null}</WindowProblem>
       {onRetry ? <DarkKey label={t("common.retry")} height={50 * scale} scale={scale} working={busy} onPress={onRetry} /> : null}
-    </RaisedWindow>
+    </PictureWindow>
   );
 }
 

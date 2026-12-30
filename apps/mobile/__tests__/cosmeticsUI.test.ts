@@ -1,19 +1,17 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { useCosmeticsUI } from "../src/store/cosmeticsUI";
 
-afterEach(() => {
-  useCosmeticsUI.setState({ category: "avatar" });
-});
+afterEach(() => useCosmeticsUI.getState().setTab("avatar"));
 
 describe("cosmeticsUI", () => {
-  it("defaults to the avatar category", () => {
-    expect(useCosmeticsUI.getState().category).toBe("avatar");
+  it("opens the shop on avatars", () => {
+    expect(useCosmeticsUI.getState().tab).toBe("avatar");
   });
 
-  it("setCategory switches the active category (shared by Shop + Customize)", () => {
-    useCosmeticsUI.getState().setCategory("dice");
-    expect(useCosmeticsUI.getState().category).toBe("dice");
-    useCosmeticsUI.getState().setCategory("board");
-    expect(useCosmeticsUI.getState().category).toBe("board");
+  it("opens it on the tab another place asked for", () => {
+    useCosmeticsUI.getState().setTab("dice");
+    expect(useCosmeticsUI.getState().tab).toBe("dice");
+    useCosmeticsUI.getState().setTab("gems");
+    expect(useCosmeticsUI.getState().tab).toBe("gems");
   });
 });
