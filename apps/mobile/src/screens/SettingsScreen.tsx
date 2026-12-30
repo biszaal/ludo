@@ -9,7 +9,7 @@
 
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { AccountSheet } from "../components/AccountSheet";
 import { ContentColumn } from "../components/ContentColumn";
 import { DANGER, DarkKey } from "../components/DarkKey";
@@ -87,6 +87,7 @@ export function SettingsScreen() {
   const push = useNav((s) => s.push);
   const pop = useNav((s) => s.pop);
   const { height, scale } = useLayout();
+  const { bottom } = useSafeAreaInsets();
   const fit = panelFit({ height, scale });
   const t = useT();
   const activeLocale = useLocale((s) => s.locale);
@@ -181,61 +182,59 @@ export function SettingsScreen() {
       <TableBackground />
       <ContentColumn style={{ flex: 1, paddingTop: PANEL_TOP }}>
         <PageHead title={t("settings.title")} onBack={pop} />
-        <SafeAreaView edges={["bottom"]} style={{ flex: 1 }}>
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: fit.gap, paddingHorizontal: PAGE_SIDE }}>
-            <View style={{ flexDirection: "row", gap: fit.gap }}>
-              <VolumeKey
-                picture="sound"
-                label={t("settings.soundEffects")}
-                hint={t("settings.soundEffectsHint")}
-                on={settings.soundOn}
-                onToggle={settings.setSound}
-                value={settings.soundVolume}
-                onChange={settings.setSoundVolume}
-                // A sound you can't hear while dragging is one you have to leave Settings to
-                // judge. Music needs no example: it is already playing.
-                onCommit={() => playSound("tap")}
-                height={fit.volume}
-                art={fit.volumeArt}
-                scale={scale}
-              />
-              <VolumeKey
-                picture="music"
-                label={t("settings.music")}
-                hint={t("settings.musicHint")}
-                on={settings.musicOn}
-                onToggle={settings.setMusic}
-                value={settings.musicVolume}
-                onChange={settings.setMusicVolume}
-                height={fit.volume}
-                art={fit.volumeArt}
-                scale={scale}
-              />
-            </View>
-            <Rows gap={fit.gap}>{keys}</Rows>
-            <DiceStylePicker height={fit.dice} die={fit.die} gap={fit.gap} scale={scale} />
-            <Rows gap={fit.gap}>{doors}</Rows>
-            {privacyError ? (
-              <Text accessibilityRole="alert" style={{ fontFamily: font.medium, fontSize: 14 * scale, color: PROBLEM, textAlign: "center" }}>{t("settings.adPrivacyError")}</Text>
+        <ScrollView showsVerticalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ gap: fit.gap, paddingHorizontal: PAGE_SIDE, paddingBottom: bottom }}>
+          <View style={{ flexDirection: "row", gap: fit.gap }}>
+            <VolumeKey
+              picture="sound"
+              label={t("settings.soundEffects")}
+              hint={t("settings.soundEffectsHint")}
+              on={settings.soundOn}
+              onToggle={settings.setSound}
+              value={settings.soundVolume}
+              onChange={settings.setSoundVolume}
+              // A sound you can't hear while dragging is one you have to leave Settings to
+              // judge. Music needs no example: it is already playing.
+              onCommit={() => playSound("tap")}
+              height={fit.volume}
+              art={fit.volumeArt}
+              scale={scale}
+            />
+            <VolumeKey
+              picture="music"
+              label={t("settings.music")}
+              hint={t("settings.musicHint")}
+              on={settings.musicOn}
+              onToggle={settings.setMusic}
+              value={settings.musicVolume}
+              onChange={settings.setMusicVolume}
+              height={fit.volume}
+              art={fit.volumeArt}
+              scale={scale}
+            />
+          </View>
+          <Rows gap={fit.gap}>{keys}</Rows>
+          <DiceStylePicker height={fit.dice} die={fit.die} gap={fit.gap} scale={scale} />
+          <Rows gap={fit.gap}>{doors}</Rows>
+          {privacyError ? (
+            <Text accessibilityRole="alert" style={{ fontFamily: font.medium, fontSize: 14 * scale, color: PROBLEM, textAlign: "center" }}>{t("settings.adPrivacyError")}</Text>
+          ) : null}
+          <DarkKey label={t("account.deleteAccount")} height={fit.remove} scale={scale} color={DANGER} onPress={() => setDeleting(true)} />
+          {/* Long-press: the ad diagnostics. Unlabelled on purpose — it is for
+              reading why ads are not showing on a real phone, not for players. */}
+          <Pressable
+            onLongPress={() => setAdsReport(describeAdsDiagnostics(adsDiagnostics()))}
+            delayLongPress={800}
+            hitSlop={{ bottom: 14, left: 40, right: 40 }}
+            style={{ minHeight: fit.version - fit.gap, alignSelf: "center", justifyContent: "center", marginBottom: space.xs }}
+          >
+            <Text maxFontSizeMultiplier={1.4} style={{ fontFamily: font.medium, fontSize: 13 * scale, color: palette.mutedSteel, textAlign: "center" }}>Ludo {APP_VERSION}</Text>
+            {adsReport ? (
+              <Text selectable style={{ fontFamily: font.mono, fontSize: 11, color: palette.mutedSteel, marginTop: space.xs }}>
+                {adsReport.join("\n")}
+              </Text>
             ) : null}
-            <DarkKey label={t("account.deleteAccount")} height={fit.remove} scale={scale} color={DANGER} onPress={() => setDeleting(true)} />
-            {/* Long-press: the ad diagnostics. Unlabelled on purpose — it is for
-                reading why ads are not showing on a real phone, not for players. */}
-            <Pressable
-              onLongPress={() => setAdsReport(describeAdsDiagnostics(adsDiagnostics()))}
-              delayLongPress={800}
-              hitSlop={{ bottom: 14, left: 40, right: 40 }}
-              style={{ minHeight: fit.version - fit.gap, alignSelf: "center", justifyContent: "center", marginBottom: space.xs }}
-            >
-              <Text maxFontSizeMultiplier={1.4} style={{ fontFamily: font.medium, fontSize: 13 * scale, color: palette.mutedSteel, textAlign: "center" }}>Ludo {APP_VERSION}</Text>
-              {adsReport ? (
-                <Text selectable style={{ fontFamily: font.mono, fontSize: 11, color: palette.mutedSteel, marginTop: space.xs }}>
-                  {adsReport.join("\n")}
-                </Text>
-              ) : null}
-            </Pressable>
-          </ScrollView>
-        </SafeAreaView>
+          </Pressable>
+        </ScrollView>
       </ContentColumn>
 
       {feedbackOpen ? <FeedbackSheet onClose={() => setFeedbackOpen(false)} /> : null}
