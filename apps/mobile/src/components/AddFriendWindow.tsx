@@ -165,7 +165,7 @@ export function AddFriendWindow({ onClose }: { onClose: () => void }) {
       picture="add"
       tall={TALL}
       title={t("friends.addFriend")}
-      subtitle={t("friends.giveCode")}
+      subtitle={codeView === "stalled" ? undefined : t("friends.giveCode")}
       onClose={onClose}
       keyboardAvoiding
       scrollRef={list}
