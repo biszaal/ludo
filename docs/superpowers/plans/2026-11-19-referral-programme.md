@@ -27,7 +27,7 @@ function (`npm run test:edge`); Expo / React Native + zustand, tested with vites
 - Client changes are JS-only: native fingerprints must stay ios `c7729dc5…` / android `5b79a5be…`.
 - Every new UI string exists in all 7 locales (en, hi, ne, bn, ur, es, pt-BR); i18n tests enforce it.
 - No deploys, no `supabase db push`, no EAS builds. Bishal runs those.
-- Commit only when Bishal says so (his standing rule); no Claude attribution in commit messages.
+- Commit only when Bishal says so (his standing rule); no co-author trailers.
 - Work on branch `feat/referrals`, cut from `feat/own-app-promos`.
 
 ## Review Focus

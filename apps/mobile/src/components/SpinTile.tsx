@@ -1,6 +1,5 @@
 /**
- * The reward spin's doorway on Home, beside the daily chest (server: 0086;
- * design: Claude Design canvas "Ludo spin wheel redesign", Home row board).
+ * The reward spin's doorway on Home, beside the daily chest (server: 0086).
  *
  * Three faces, from lib/spin's tileView:
  *   - spins owed: the next wheel in miniature, its name, a gold edge and a count;
