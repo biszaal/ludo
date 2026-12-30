@@ -7,7 +7,7 @@
  * once, at its largest, and then only moved and made smaller.
  */
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, Text, View, type ScrollViewInstance } from "react-native";
 import Animated, { Easing, FadeInDown, FadeOut, interpolate, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -120,7 +120,8 @@ export function PreviewTable({ shop, start, withSet, onWithSet, onTry, onBought,
   const items = useMemo(() => sellableItems(part, owned, prices), [part, owned, prices]);
   const tile = Math.floor((across - SIDE * 2 - GAP * (COLS - 1)) / COLS);
   const footHeight = (slim ? 56 : 66) * scale;
-  const label = cosmeticItems(part).find((it) => it.id === shown[part])?.label ?? "";
+  // The heading names what the key would unlock, on every part: the key spends money.
+  const named = tried?.item ?? cosmeticItems(part).find((it) => it.id === equipped[part]);
 
   usePresented(
     <Animated.View
@@ -156,10 +157,10 @@ export function PreviewTable({ shop, start, withSet, onWithSet, onTry, onBought,
 
           <View accessible accessibilityLiveRegion="polite" style={{ alignItems: "center", marginBottom: slim ? 6 : 8, paddingHorizontal: SIDE, gap: slim ? 1 : 3 }}>
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={1.2} style={{ fontFamily: font.display, fontSize: (slim ? 17 : 20) * scale, color: palette.porcelain }}>
-              {label}
+              {named?.label ?? ""}
             </Text>
             <Text maxFontSizeMultiplier={1.2} style={{ fontFamily: font.medium, fontSize: 13 * scale, color: "#B4BCC8" }}>
-              {shown[part] === equipped[part] ? t("shop.inUse") : t("shop.tryingOn")}
+              {tried ? t("shop.tryingOn") : t("shop.inUse")}
             </Text>
           </View>
 
@@ -365,18 +366,25 @@ interface TilesProps {
 function Tiles({ category, items, shop, chosen, tile, scale, room, onPress }: TilesProps) {
   const list = useRef<ScrollViewInstance>(null);
   const row = Math.floor(Math.max(0, items.findIndex((it) => it.id === chosen)) / COLS);
-  const drawn = useFilling(items.length, row * COLS, COLS, COLS);
+  // The three rows in sight first, which are the last three when it is at the end.
+  const top = Math.max(0, Math.min(row - 1, Math.ceil(items.length / COLS) - 3));
+  const drawn = useFilling(items.length, top * COLS, COLS * 3, COLS);
   const inUse = shop.equipped[category];
   const { catalog } = shop;
   const tiles = useMemo(() => items.map((item) => ({ item, status: itemStatus(item, inUse, catalog) })), [items, inUse, catalog]);
-  /** Once: after that the list is where the player left it. */
-  const placed = useRef(false);
   const at = useRef({ y: 0, seen: 0 });
   const step = TILE * scale + GAP;
+  // Before it is first seen, so the list does not jump. After that it is where the player left it.
+  const settled = useRef(false);
+  useLayoutEffect(() => {
+    if (row > 0) list.current?.scrollTo({ y: row * step - 6, animated: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // The key comes up over the last rows, and may cover the very tile that was tapped.
   useEffect(() => {
+    if (!settled.current) return void (settled.current = true);
     const over = (row + 1) * step + room - (at.current.y + at.current.seen);
-    if (placed.current && over > 0) list.current?.scrollTo({ y: at.current.y + over, animated: true });
+    if (over > 0) list.current?.scrollTo({ y: at.current.y + over, animated: true });
   }, [row, step, room]);
   return (
     <ScrollView
@@ -384,11 +392,6 @@ function Tiles({ category, items, shop, chosen, tile, scale, room, onPress }: Ti
       style={{ flex: 1 }}
       showsVerticalScrollIndicator={false}
       contentContainerStyle={{ flexDirection: "row", flexWrap: "wrap", gap: GAP, paddingHorizontal: SIDE, paddingTop: 2, paddingBottom: room }}
-      onContentSizeChange={() => {
-        if (placed.current) return;
-        placed.current = true;
-        if (row > 0) list.current?.scrollTo({ y: row * step - 6, animated: false });
-      }}
       scrollEventThrottle={32}
       onScroll={(e) => {
         at.current.y = e.nativeEvent.contentOffset.y;
