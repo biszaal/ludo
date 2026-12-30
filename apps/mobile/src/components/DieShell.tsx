@@ -53,8 +53,9 @@ import Animated, {
 } from "react-native-reanimated";
 import { useFullMotion } from "../lib/useMotion";
 import { HighFrameRate } from "../../modules/high-frame-rate";
-import { playDiceRoll } from "../lib/sound";
-import { DICE_MAX_ROLL_MS, diceLandingMs, diceLandingTarget, rollsOnMount } from "../lib/moveTiming";
+import { DICE_TONES, dieHitDelayMs } from "../lib/diceSound";
+import { playDiceLanding, playDiceRattle, warmDice } from "../lib/sound";
+import { DICE_MAX_ROLL_MS, diceLandingMs, diceLandingTarget, rollsOnMount, soundLeadMs } from "../lib/moveTiming";
 import type { BoardTheme } from "../render/boardThemes";
 import type { DiceSkin } from "../render/diceSkins";
 import { useT } from "../i18n";
@@ -83,7 +84,7 @@ export interface DiceProps {
    * moveTiming.rollsOnMount. Omitted, a mount never plays a roll.
    */
   rollLedger?: { current: number };
-  /** Roll without the rattle — Frenzy's other seats, which roll all the time. */
+  /** Roll without a sound — Frenzy's other seats, which roll all the time. */
   muted?: boolean;
   /** On show, never rolled (Home): it does not ask Android for the high frame
    *  rate, which it would otherwise hold for as long as it is on screen. */
@@ -110,6 +111,8 @@ export interface DieMotion {
   /** How fast it turns while it waits, in revolutions per millisecond: the speed
    *  its own landing opens at. */
   spinRate: number;
+  /** The share of a landing at which it hits the table, and is heard to. */
+  hitAt: number;
   /** A roll has begun and the die leaves the table. */
   leave: () => void;
   /** There is no number yet, so it has to stay up. */
@@ -120,7 +123,7 @@ export interface DieMotion {
 /** Runs the roll. `spin` is its phase in REVOLUTIONS, and `spinDir` which way the
  *  die turns this time, so that consecutive rolls differ. */
 export function useDieRoll(
-  { value, spinSeq = 0, onRollPress = null, rollLedger, muted = false, onLanding }: DiceProps,
+  { value, spinSeq = 0, skin, onRollPress = null, rollLedger, muted = false, onLanding }: DiceProps,
   motion: DieMotion,
 ) {
   const spin = useSharedValue(0);
@@ -128,6 +131,7 @@ export function useDieRoll(
   const wiggle = useSharedValue(0);
   const mounted = useRef(false);
   const tappable = onRollPress !== null;
+  const tone = DICE_TONES[skin?.id ?? "classic"];
 
   // The "tap me" wiggle's two halves. Declared up here because the roll effect
   // below lists them as dependencies, and a dep array is evaluated during the
@@ -156,6 +160,10 @@ export function useDieRoll(
   /** Through a ref, so a caller's new function can never re-run the roll. */
   const landed = useRef(onLanding);
   landed.current = onLanding;
+  /** Through a ref for the same reason: one die can change skins without
+   *  remounting (the shop, the landscape rail), and that is not a roll. */
+  const toneNow = useRef(tone);
+  toneNow.current = tone;
   /** A roll is on screen: between the tap and the squash finishing. */
   const rolling = useRef(false);
   /** The landing arc has been started, so a second answer must not restart it. */
@@ -165,10 +173,23 @@ export function useDieRoll(
   /** Fires if the server never answers at all. */
   const capTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  /** Fires as the die hits the table. */
+  const hitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const clearCap = useCallback(() => {
     if (capTimer.current) clearTimeout(capTimer.current);
     capTimer.current = null;
   }, []);
+  const clearHit = useCallback(() => {
+    if (hitTimer.current) clearTimeout(hitTimer.current);
+    hitTimer.current = null;
+  }, []);
+  useEffect(() => clearHit, [clearHit]);
+
+  // Loaded while the die waits, so the first roll has its sound.
+  useEffect(() => {
+    if (!muted) warmDice(tone);
+  }, [tone, muted]);
 
   /**
    * Bring the spin to rest on a whole revolution.
@@ -184,15 +205,23 @@ export function useDieRoll(
       if (landing.current) return;
       landing.current = true;
       clearCap();
-      const from = spin.value;
+      // Only a die that is turning is asked where it has got to. startRoll has
+      // just put this one back to 0, and until the UI thread has run that, a read
+      // gives the last roll's phase: every roll after one that had waited for its
+      // number took nearly twice as long to land.
+      const from = airborne ? spin.value : 0;
       const ms = diceLandingMs(from);
       // Null when the roll gave up waiting: it lands on no number at all.
       if (latestValue.current !== null) landed.current?.(latestValue.current, ms);
       cancelAnimation(spin);
       spin.value = from;
       motion.land({ from, to: diceLandingTarget(from), ms, airborne }, spin);
+      clearHit();
+      if (!muted) {
+        hitTimer.current = setTimeout(() => playDiceLanding(toneNow.current), dieHitDelayMs(ms, motion.hitAt, soundLeadMs()));
+      }
     },
-    [spin, motion, clearCap],
+    [spin, motion, clearCap, clearHit, muted],
   );
 
   /**
@@ -206,13 +235,14 @@ export function useDieRoll(
    * takes, which is what it looked like it should do all along.
    */
   const startRoll = useCallback(() => {
-    if (!muted) playDiceRoll();
+    if (!muted) playDiceRattle(toneNow.current);
     // A die that is already rolling is not asking to be tapped. The roll leaves
     // `onRollPress` set for as long as the server takes to answer (the phase is
     // still awaiting-roll until then), so without this the whole canvas rocked
     // ±6° through the wait.
     stopWiggle();
     clearCap();
+    clearHit();
     rolling.current = true;
     landing.current = false;
     gaveUp.current = false;
@@ -238,7 +268,7 @@ export function useDieRoll(
       gaveUp.current = true;
       beginLanding(true);
     }, DICE_MAX_ROLL_MS);
-  }, [spin, motion, spinDir, stopWiggle, clearCap, beginLanding, muted]);
+  }, [spin, motion, spinDir, stopWiggle, clearCap, clearHit, beginLanding, muted]);
 
   // Start a roll when the store says one began.
   useEffect(() => {

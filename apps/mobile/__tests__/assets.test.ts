@@ -87,11 +87,11 @@ describe("generated assets", () => {
     // stale sound name degrades silently to a UI click instead of failing —
     // exactly how thumbs/gg went unnoticed while borrowing pop/finish.
     const declared = new Set(
-      [...readFileSync(join(SRC, "lib/sound.ts"), "utf8").matchAll(/^\s{2}(\w+): \{ source:/gm)].map(
+      [...readFileSync(join(SRC, "lib/sound.ts"), "utf8").matchAll(/^\s{2}"?([\w-]+)"?: \{ source:/gm)].map(
         (m) => m[1]!,
       ),
     );
-    expect(declared.size).toBeGreaterThanOrEqual(30);
+    expect(declared.size).toBeGreaterThanOrEqual(44);
 
     const used = [
       ...readFileSync(join(SRC, "lib/emoji.ts"), "utf8").matchAll(/sound: "(\w+)"/g),
@@ -116,12 +116,12 @@ describe("generated assets", () => {
     }
   });
 
-  it("holds every reaction voice back from launch, inside the limit on players", () => {
+  it("holds every reaction voice back from launch, and the reward wheel's whoosh with them", () => {
     const sound = readFileSync(join(SRC, "lib/sound.ts"), "utf8");
     const voices = sound.match(/const VOICES: [^=]+= new Set<SoundName>\(\[([^\]]+)\]/)![1]!;
     const emoji = readFileSync(join(SRC, "lib/emoji.ts"), "utf8");
     expect([...voices.matchAll(/"(\w+)"/g)].map((m) => m[1]).sort()).toEqual(
-      [...emoji.matchAll(/sound: "(\w+)"/g)].map((m) => m[1]).sort(),
+      [...[...emoji.matchAll(/sound: "(\w+)"/g)].map((m) => m[1]), "whoosh"].sort(),
     );
   });
 

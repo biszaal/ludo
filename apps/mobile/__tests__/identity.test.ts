@@ -17,6 +17,7 @@
 
 import { describe, it, expect, vi } from "vitest";
 import { createIdentity, type IdentityDeps } from "../src/lib/identity";
+import { canApplyUpdate, updatesHeld } from "../src/lib/updateSafety";
 
 /** A deps set with no session and an empty keychain, unless overridden. */
 function deps(over: Partial<IdentityDeps> = {}) {
@@ -203,5 +204,56 @@ describe("hasRecoveryToken", () => {
   it("treats an unreadable keychain as holding one, so unknown never reads as brand new", async () => {
     const d = deps({ readStash: vi.fn(async () => Promise.reject(new Error("locked"))) });
     expect(await createIdentity(d).hasRecoveryToken()).toBe(true);
+  });
+});
+
+/**
+ * A fresh install almost always finds a newer update at launch, and applying it
+ * restarts the app. When that landed while the first sign-in was still waiting
+ * for its reply, the server had made the account and the phone never saved it,
+ * so the restarted app made a second one. 28 of 215 installs with an update
+ * waiting ended up with two guests; none of 765 without one did.
+ */
+describe("an update restart and a sign-in", () => {
+  /** On Home with no game: the only place an update may restart the app. */
+  const mayRestart = () =>
+    canApplyUpdate({ inOnlineGame: false, inLocalGame: false, screens: ["home"], held: updatesHeld() });
+
+  it("does not restart the app until the new guest is saved on the phone", async () => {
+    let reply!: (session: { userId: string; refreshToken: string }) => void;
+    let saved!: () => void;
+    const { ensureSignedIn } = createIdentity(
+      deps({
+        signInAnonymously: vi.fn(() => new Promise<{ userId: string; refreshToken: string }>((r) => (reply = r))),
+        writeStash: vi.fn(() => new Promise<void>((r) => (saved = r))),
+      }),
+    );
+
+    const signingIn = ensureSignedIn();
+    expect(mayRestart()).toBe(false);
+
+    await vi.waitFor(() => expect(reply).toBeDefined());
+    reply({ userId: "new-guest", refreshToken: "rt-new" });
+    await vi.waitFor(() => expect(saved).toBeDefined());
+    expect(mayRestart()).toBe(false);
+
+    saved();
+    await signingIn;
+    expect(mayRestart()).toBe(true);
+  });
+
+  it("allows the restart again after a sign-in that failed", async () => {
+    const { ensureSignedIn } = createIdentity(
+      deps({ signInAnonymously: vi.fn(async () => Promise.reject(new Error("offline"))) }),
+    );
+
+    const signingIn = ensureSignedIn();
+    expect(mayRestart()).toBe(false);
+
+    await expect(signingIn).rejects.toThrow("offline");
+    expect(mayRestart()).toBe(true);
+    // Refused by the backoff: nothing is running, so nothing may be held.
+    await expect(ensureSignedIn()).rejects.toThrow("offline");
+    expect(mayRestart()).toBe(true);
   });
 });

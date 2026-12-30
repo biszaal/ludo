@@ -86,6 +86,7 @@ export function SolidDie(dice: DiceProps) {
   const motion = useMemo<DieMotion>(
     () => ({
       spinRate: DICE_SPIN_REV_PER_MS,
+      hitAt: HIT_AT,
       leave: () => {
         cancelAnimation(clock);
         clock.value = WAITING;

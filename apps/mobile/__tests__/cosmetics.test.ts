@@ -4,7 +4,7 @@ import { describe, it, expect, vi } from "vitest";
 // network layer; stub it so this stays a pure data test (no Supabase client).
 vi.mock("../src/net/api", () => ({}));
 
-import { cosmeticItems, ownedItems, sellableItems } from "../src/lib/cosmetics";
+import { cosmeticItems, ownedItems, sellableItems, wearable } from "../src/lib/cosmetics";
 import { AVATAR_IDS } from "../src/render/avatars";
 import { BOARD_THEMES } from "../src/render/boardThemes";
 import { DICE_SKINS } from "../src/render/diceSkins";
@@ -89,5 +89,14 @@ describe("ownedItems", () => {
     );
     const ids = ownedItems("dice", [], prices).map((i) => i.id);
     expect(ids).toEqual(["classic"]);
+  });
+});
+
+describe("wearable", () => {
+  it("knows avatars and dice, and nothing this build cannot draw", () => {
+    expect(wearable("avatar.ribbit")).toMatchObject({ category: "avatar", item: { id: "ribbit" } });
+    expect(wearable("dice.classic")).toMatchObject({ category: "dice", item: { id: "classic" } });
+    expect(wearable("theme.classic")).toBeNull();
+    expect(wearable("avatar.from-next-year")).toBeNull();
   });
 });

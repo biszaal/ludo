@@ -241,9 +241,9 @@ Deno.serve(async (req: Request) => {
       case "installSource":
         return await opInstallSource(admin, userId, String(body.platform ?? ""), String(body.referrer ?? ""));
       case "spinState":
-        return await opSpinState(admin, userId);
+        return await opSpinState(admin, userId, body.items === true);
       case "spinClaim":
-        return await opSpinClaim(admin, userId, String(body.source ?? ""), String(body.requestId ?? ""));
+        return await opSpinClaim(admin, userId, String(body.source ?? ""), String(body.requestId ?? ""), body.items === true);
       case "deviceSeen":
         return await opDeviceSeen(admin, userId, String(body.deviceId ?? ""));
       case "firstGameReward":

@@ -26,7 +26,7 @@ export interface UpdateSafetyInput {
   inLocalGame: boolean;
   /** Screen names on the nav stack, root first. */
   screens: readonly string[];
-  /** Something drawn over home asked not to be cut off (see holdUpdates). */
+  /** Something asked not to be cut off (see holdUpdates). */
   held?: boolean;
 }
 
@@ -47,14 +47,17 @@ export function canApplyUpdate(input: UpdateSafetyInput): boolean {
 }
 
 /**
- * Holds on the reload, for things drawn OVER home rather than pushed as a
- * screen, which the stack check above cannot see.
+ * Holds on the reload, for what the stack check above cannot see: things drawn
+ * OVER home rather than pushed as a screen, and work a restart would lose.
  *
  * The welcome intro is the one that needed it. A fresh install from the store
  * almost always finds a newer OTA at launch; the download landed mid-intro,
  * home looked at rest, and the app restarted under the new player, who then
  * got the intro again (it is only marked seen on the way out) with the old
  * music loop still playing under the new one.
+ *
+ * Signing in is the other (lib/identity.ts): a restart before the new account
+ * was saved on the phone made a second one.
  *
  * A hold only defers: the pending update applies at the next safe moment or
  * the next launch, which costs nothing. Releasing does not trigger a reload
