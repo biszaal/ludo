@@ -311,6 +311,8 @@ export const ptBR: Strings = {
   "mode.classicHint": "Leve os quatro peões ao centro para vencer",
   "mode.blitzHint": "Vence o primeiro peão que chegar ao centro",
   "mode.frenzyHint": "Sem esperar a vez: todos jogam o dado ao mesmo tempo",
+  "mode.classicShort": "Os 4 no centro",
+  "mode.blitzShort": "Vence o primeiro",
   "frenzy.recharging": "Recarregando…",
   "frenzy.watching": "Assistindo à corrida",
 

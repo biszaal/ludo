@@ -42,6 +42,31 @@ const vec3 T0=vec3(.91,.24,.26),T1=vec3(.15,.68,.40),T2=vec3(.94,.60,.07),T3=vec
 float coin(vec3 p,float R,float h){float r=length(p.xz);float a=extr(r-R,p.y,h,h*.45);return smax(a,-extr(r-R*.80,abs(p.y)-h,h*.38,h*.1),h*.2);}
 float coinS(vec3 p,float R,float h){return extr(star2(p.xz*vec2(1,-1),R*.50,.50)-R*.05,p.y,h*1.05,h*.30);}
 
+// a die, half-width 1; the numbers on its three seen sides are top, front, right
+float pipd(vec2 q,int n){vec2 mid=q;const float a=.52;float d=9.;q=abs(n==2||n==3?(q.x*q.y<0.?vec2(9):q):q);if(n==1||n==5)d=length(q);if(n==3)d=length(mid);if(n==2||n==3||n==4||n==5||n==6)d=min(d,length(q-a));if(n==6)d=min(d,length(q-vec2(a,0)));return d-.185;}
+float dieB(vec3 p){return smax(rbox(p,vec3(1),.20),length(p)-1.52,.10);}
+void die(vec3 p,float s,ivec3 n,vec3 face,inout float d){p/=s;p.y-=1.;float b=dieB(p);if(b>.3){if(b*s<d){d=b*s;gC=face;gM=0;gR=.1;}return;}
+ vec3 a=abs(p);int k=a.y>a.x&&a.y>a.z?n.x:a.z>a.x?n.y:n.z;vec2 q=a.y>a.x&&a.y>a.z?p.xz:a.z>a.x?p.xy:p.zy;if(a.y>a.x&&a.y>a.z&&k==6)q=q.yx;
+ float pd=pipd(q,k);float e=smax(b,-smax(pd,-(b+.07),.03),.03);
+ if(e*s<d){d=e*s;bool in_=pd<.012;gC=in_?vec3(1.):face;gR=in_?.18:.07;gM=0;}}
+// ---- the game windows: the seats a little brighter, the robot, coins in piles
+const vec3 CR=vec3(.93,.25,.28),CG=vec3(.16,.70,.43),CY=vec3(.96,.70,.13),CB=vec3(.26,.44,.95);
+void robot(vec3 q,vec3 ac,inout float d){vec2 s=vec2(length(q.xz),q.y);if(length(q-vec3(0,1.,0))>1.5){float e=length(q-vec3(0,1.,0))-1.2;if(e<d){d=e;gC=PORC;gR=.2;gM=0;}return;}
+ float b=smin(disc(s,.09,.56,.09,.06),disc(s,.21,.44,.06,.05),.04);b=smin(b,max((s.x-(.17+.27*pow(max(.62-s.y,0.)/.5,2.)))*.8,max(.1-s.y,s.y-.70)),.06);P(b,ac,.12)
+ ME(disc(s,.70,.30,.055,.05),vec3(.78,.83,.92),.2)
+ vec3 h=q-vec3(0,1.27,0);h.xz=rot(-.16)*h.xz;float hd=smax(rbox(h,vec3(.70,.50,.54),.26),length(h*vec3(.85,1.,1.))-.80,.1);P(hd,PORC,.10)
+ float vz=rbox2(h.xy,vec2(.55,.335),.20);P(smax(extr(vz,h.z-.50,.09,.05),length(h*vec3(.85,1.,1.))-.90,.05),vec3(.045,.055,.11),.05)
+ {vec3 e=vec3(abs(h.x)-.235,h.y-.02,h.z-.585);EM(length(vec3(e.x*1.15,max(abs(e.y)-.06,0.),e.z*1.6))-.082,vec3(.30,.90,1.)*1.25)}
+ {vec3 e=vec3(abs(h.x)-.72,h.y,h.z);ME(extr(length(e.yz)-.20,e.x,.07,.04),vec3(.78,.83,.92),.18) P(extr(length(e.yz)-.12,e.x-.05,.05,.03),ac,.12)}
+ ME(cap(h,vec3(0,.46,0),vec3(0,.70,0),.035),vec3(.78,.83,.92),.2) P(length(h-vec3(0,.78,0))-.105,ac,.08)}
+// n coins on top of each other, not quite straight
+void pile(vec3 p,float n,float seed,inout float d){const float R=.46,h=.075;float b=max(length(p.xz)-R-.08,p.y-n*h*2.-.05);if(b>.25){if(b<d){d=b;gC=GOLD;gR=.2;gM=1;}return;}
+ for(float k=-1.;k<=1.;k++){float i=clamp(floor(p.y/(2.*h))+k,0.,n-1.);vec3 q=p-vec3((hash(vec2(i,seed))-.5)*.09,(2.*i+1.)*h,(hash(vec2(i,seed+3.))-.5)*.09);ME(coin(q,R,h),vec3(1.,.76,.24),.18) if(i>n-1.5)P(coinS(q,R,h),vec3(1.,.93,.62),.12)}}
+void coinAt(vec3 p,float rx,float rz,inout float d){p.yz=rot(rx)*p.yz;p.xy=rot(rz)*p.xy;ME(coin(p,.46,.075),vec3(1.,.76,.24),.18) P(coinS(p,.46,.075),vec3(1.,.93,.62),.12)}
+float heart2(vec2 p){p.x=abs(p.x);if(p.y+p.x>1.)return sqrt(dot2(p-vec2(.25,.75)))-sqrt(2.)/4.;return sqrt(min(dot2(p-vec2(0,1.)),dot2(p-.5*max(p.x+p.y,0.))))*sign(p.x-p.y);}
+float bolt2(vec2 p){const int N=6;vec2 v[6]=vec2[6](vec2(.22,1.05),vec2(-.62,-.10),vec2(-.08,-.10),vec2(-.24,-1.05),vec2(.62,.18),vec2(.06,.18));float d=dot2(p-v[0]);float s=1.;for(int i=0,j=N-1;i<N;j=i,i++){vec2 e=v[j]-v[i],w=p-v[i];vec2 b=w-e*sat(dot(w,e)/dot(e,e));d=min(d,dot2(b));bvec3 c=bvec3(p.y>=v[i].y,p.y<v[j].y,e.x*w.y>e.y*w.x);if(all(c)||all(not(c)))s=-s;}return s*sqrt(d);}
+void dieC(vec3 p,vec3 at,float s,vec3 r,ivec3 n,vec3 c,inout float d){p-=at;p.xz=rot(r.y)*p.xz;p.xy=rot(r.z)*p.xy;p.yz=rot(r.x)*p.yz;p.y+=s;die(p,s,n,c,d);}
+
 float U;      // how big a "small step" is here
 float map(vec3 p){
  float d=1e3;gC=vec3(.8);gR=.3;gM=0;
@@ -134,6 +159,47 @@ float map(vec3 p){
  d1=max(d1,q.y-.80);if(d1<d){d=d1;gC=vec3(.44,.30,1.);gR=.02;gM=4;}}
 #elif ID==GEAR // settings
  {vec3 q=p-vec3(0,1.,0);float a=atan(q.y,q.x),r=length(q.xy);float st=TAU/8.;float b=a-st*floor(a/st+.5);vec2 e=r*vec2(cos(b),sin(b));float g=smin(r-.70,rbox2(e-vec2(.80,0),vec2(.20,.17-.10*(e.x-.8)),.05),.07);g=smax(g,-(r-.30),.05);ME(extr(g,q.z,.21,.09),vec3(.83,.87,.95),.24) ME(length(vec2(r-.36,q.z-.20))-.05,vec3(.90,.93,1.),.16)}
+#elif ID==PEOPLE2||ID==PEOPLE3||ID==PEOPLE4||ID==BOTS2||ID==BOTS3||ID==BOTS4 // who is playing: people, or you and robots
+ {
+#if ID==PEOPLE2||ID==BOTS2
+ const int N=2;vec3 at[2]=vec3[2](vec3(-.62,0,.12),vec3(.62,0,-.12));vec3 c[2]=vec3[2](CR,CY);
+#elif ID==PEOPLE3||ID==BOTS3
+ const int N=3;vec3 at[3]=vec3[3](vec3(-.98,0,.30),vec3(0,0,-.42),vec3(.98,0,.30));vec3 c[3]=vec3[3](CR,CG,CY);
+#else
+ const int N=4;
+#if ID==BOTS4
+ vec3 at[4]=vec3[4](vec3(-1.62,0,.40),vec3(-.62,0,-.42),vec3(.52,0,.40),vec3(1.60,0,-.42));
+#else
+ vec3 at[4]=vec3[4](vec3(-1.38,0,.34),vec3(-.47,0,-.38),vec3(.47,0,.34),vec3(1.38,0,-.38));
+#endif
+ vec3 c[4]=vec3[4](CR,CG,CY,CB);
+#endif
+ for(int i=0;i<N;i++){
+#if ID==BOTS2||ID==BOTS3||ID==BOTS4
+  if(i>0){robot((p-at[i])/.92,c[i],d);continue;}
+#endif
+  P(pawn((p-at[i])/1.24)*1.24,c[i],.09)}
+ }
+#elif ID==COINS1||ID==COINS2||ID==COINS3 // the entry: a few coins, some stacks, a hoard
+ {
+#if ID==COINS1
+ pile(p-vec3(-.16,0,0),3.,1.,d);coinAt(p-vec3(.52,.34,.16),.18,-.92,d);
+#elif ID==COINS2
+ pile(p-vec3(-.50,0,-.10),7.,1.,d);pile(p-vec3(.50,0,-.22),5.,2.,d);pile(p-vec3(.10,0,.62),2.,4.,d);
+#else
+ pile(p-vec3(-.95,0,-.30),7.,1.,d);pile(p-vec3(0,0,-.55),12.,2.,d);pile(p-vec3(.98,0,-.34),9.,3.,d);pile(p-vec3(-.48,0,.50),5.,4.,d);pile(p-vec3(.52,0,.46),3.,5.,d);coinAt(p-vec3(1.18,.36,.62),.16,-.95,d);coinAt(p-vec3(-1.30,.075,.62),0.,0.,d);
+#endif
+ }
+#elif ID==FREE // a friendly game: no coins, a heart
+ {vec3 q=p-vec3(0,1.0,0);q.xz=rot(-.30)*q.xz;q.xy=rot(.10)*q.xy;float h=heart2(q.xy/1.62+vec2(0,.52))*1.62;P(extr(h,q.z,.38,.34),vec3(.98,.24,.38),.09)}
+#elif ID==CLASSIC // classic: four pawns home
+ {vec3 q=p;q.xz=rot(.785)*q.xz;P(extr(rbox2(q.xz,vec2(1.22),.24),q.y-.12,.12,.07),PORC,.14)
+ {vec2 g=q.xz;vec2 a=abs(g);int k=a.x>a.y?(g.x<0.?0:2):(g.y<0.?1:3);vec3 c=k==0?CR:k==1?CG:k==2?CY:CB;P(extr(rbox2(g,vec2(1.02),.12),q.y-.25,.04,.025),abs(a.x-a.y)<.05?PORC:c,.12)}
+ for(int i=0;i<4;i++){float a=float(i)*PI*.5;P(pawn((p-vec3(cos(a)*.72,.28,sin(a)*.72))/.96)*.96,CR,.09)}}
+#elif ID==BLITZ // blitz: a bolt
+ {vec3 q=p-vec3(0,1.12,0);q.xz=rot(-.34)*q.xz;q.xy=rot(-.10)*q.xy;P(extr(bolt2(q.xy)-.10,q.z,.24,.14),vec3(1.,.70,.10),.09)}
+#elif ID==FRENZY // frenzy: everybody's die at once
+ {dieC(p,vec3(-1.02,.46,-.10),.46,vec3(.0,.42,.0),ivec3(6,4,5),CR,d);dieC(p,vec3(1.02,.46,-.14),.46,vec3(.0,-.38,.0),ivec3(3,6,5),CB,d);dieC(p,vec3(.0,.46,.52),.46,vec3(.0,.10,.0),ivec3(2,3,1),CG,d);dieC(p,vec3(.02,1.42,.0),.46,vec3(.42,.5,.38),ivec3(5,6,4),CY,d);}
 #endif
  return d;}
 

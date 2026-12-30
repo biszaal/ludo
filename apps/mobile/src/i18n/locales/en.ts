@@ -333,6 +333,8 @@ export const en = {
   "mode.classicHint": "Bring all four pawns home to win",
   "mode.blitzHint": "First pawn home wins",
   "mode.frenzyHint": "No turns: everyone rolls at once",
+  "mode.classicShort": "All four home",
+  "mode.blitzShort": "First one home",
   "frenzy.recharging": "Recharging…",
   "frenzy.watching": "Watching the race",
 

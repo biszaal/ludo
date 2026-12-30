@@ -311,6 +311,8 @@ export const ne: Strings = {
   "mode.classicHint": "जित्न चारै गोटी बीचमा पुर्‍याउनुहोस्",
   "mode.blitzHint": "जसको पहिलो गोटी बीचमा पुग्छ, उही जित्छ",
   "mode.frenzyHint": "पालो छैन — सबैले एकैसाथ डाइस फाल्छन्",
+  "mode.classicShort": "चारै गोटी बीचमा",
+  "mode.blitzShort": "पहिलो गोटीले जित्छ",
   "frenzy.recharging": "रिचार्ज हुँदैछ…",
   "frenzy.watching": "दौड हेर्दै",
 

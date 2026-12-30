@@ -315,6 +315,8 @@ export const hi: Strings = {
   "mode.classicHint": "जीतने के लिए चारों गोटियाँ बीच में पहुँचाएँ",
   "mode.blitzHint": "जिसकी पहली गोटी बीच में पहुँचे, वही जीते",
   "mode.frenzyHint": "कोई बारी नहीं — सब एक साथ पासा फेंकते हैं",
+  "mode.classicShort": "चारों गोटियाँ बीच में",
+  "mode.blitzShort": "पहली गोटी जीते",
   "frenzy.recharging": "रिचार्ज हो रहा है…",
   "frenzy.watching": "दौड़ देख रहे हैं",
 

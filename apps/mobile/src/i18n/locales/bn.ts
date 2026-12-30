@@ -310,6 +310,8 @@ export const bn: Strings = {
   "mode.classicHint": "জিততে চারটি গুটিই মাঝখানে পৌঁছান",
   "mode.blitzHint": "যার প্রথম গুটি মাঝখানে পৌঁছায়, সে-ই জেতে",
   "mode.frenzyHint": "পালা নেই — সবাই একসাথে ছক্কা ফেলে",
+  "mode.classicShort": "চারটি গুটিই মাঝখানে",
+  "mode.blitzShort": "প্রথম গুটিতেই জয়",
   "frenzy.recharging": "রিচার্জ হচ্ছে…",
   "frenzy.watching": "দৌড় দেখছেন",
 

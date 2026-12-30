@@ -1,7 +1,7 @@
 /**
  * iOS reuses a closed text box for the next one that opens, and React Native
  * leaves the old letter spacing on it unless the new style names one. The room
- * code box is widely spaced, so after joining with a code the chat box read
+ * code box was once widely spaced, so after joining with a code the chat box read
  * "M e s s a g e …". Every text box therefore says what its spacing is.
  */
 
@@ -28,10 +28,5 @@ describe("text boxes", () => {
 
   it.each(inputs)("$file sets its own letter spacing", ({ props }) => {
     expect(props).toMatch(/letterSpacing:/);
-  });
-
-  it("the shared field sets it when it is not a room code, too", () => {
-    const field = inputs.find((i) => i.file.endsWith("Field.tsx"))!;
-    expect(field.props).toMatch(/letterSpacing: mono \? \d+ : 0/);
   });
 });

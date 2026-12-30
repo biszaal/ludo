@@ -313,6 +313,8 @@ export const es: Strings = {
   "mode.classicHint": "Lleva las cuatro fichas al centro para ganar",
   "mode.blitzHint": "Gana la primera ficha que llegue al centro",
   "mode.frenzyHint": "Sin turnos: todos lanzan el dado a la vez",
+  "mode.classicShort": "Las 4 al centro",
+  "mode.blitzShort": "Gana la primera",
   "frenzy.recharging": "Recargando…",
   "frenzy.watching": "Viendo la carrera",
 

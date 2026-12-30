@@ -17,8 +17,8 @@
  * to do, with the field itself below a divider at the bottom of the sheet —
  * small, ghost-buttoned, and reported as simply not findable.
  *
- * So the code field opens the sheet, at full width with a real button on it,
- * and hosting sits below under its own heading. A host loses nothing: they are
+ * So the code boxes open the sheet, with a real button beside them that turns
+ * white when it can be pressed, and hosting sits below under its own heading. A host loses nothing: they are
  * exploring the sheet anyway, and "Create a room" is still plainly there.
  *
  * The pot is the HOST's choice and nobody pays on the way in — the server
@@ -30,20 +30,23 @@
 
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { Button } from "./Button";
-import { Sheet } from "./Sheet";
+import { CodeField } from "./CodeField";
 import { ModePicker } from "./ModePicker";
+import { CoinPile, FitPiece, PictureTile } from "./PictureTile";
+import { Choice, Note, PlainKey, TileRow } from "./SetupParts";
+import { SetupSheet } from "./SetupSheet";
+import { WhiteKey } from "./WhiteKey";
 import { onlineModes, type OnlineMode } from "../lib/standings";
-import { Field } from "./Field";
-import { SelectTile } from "./SelectTile";
-import { SectionLabel } from "./SectionLabel";
-import { CoinGlyph } from "./CoinsPill";
+import { formatCompact } from "../lib/format";
+import { stakePicture } from "../lib/homeArt";
+import { canJoin } from "../lib/roomCode";
+import { LINE, codeRow, tileWidth } from "../lib/setupWindow";
+import { useSetupFit } from "../lib/useSetupFit";
 import { useOnlineStore } from "../store/onlineStore";
 import { useConfig } from "../store/configStore";
 import { useWallet } from "../store/walletStore";
-import { formatCompact } from "../lib/format";
 import { useNav } from "../store/navStore";
-import { font, palette, space, teamColor } from "../theme";
+import { font, palette } from "../theme";
 import { useT } from "../i18n";
 
 export function RoomSheet({ onClose }: { onClose: () => void }) {
@@ -55,9 +58,8 @@ export function RoomSheet({ onClose }: { onClose: () => void }) {
   const error = useOnlineStore((s) => s.error);
   const push = useNav((s) => s.push);
   const connecting = status === "connecting";
-  // Room codes are four characters; three is accepted because the join RPC has
-  // always tolerated it, and rejecting on length here would be a new rule.
-  const canJoin = code.length >= 3 && !connecting;
+  /** Which of the two keys is waiting for the server. */
+  const [asked, setAsked] = useState<"join" | "create">("join");
 
   const tiers = useConfig((s) => s.config.economy.stakeTiers);
   const balance = useWallet((s) => s.balance);
@@ -65,91 +67,93 @@ export function RoomSheet({ onClose }: { onClose: () => void }) {
   const modes = onlineModes(useConfig((s) => s.config.modes.blitzOnline));
   const [mode, setMode] = useState<OnlineMode>("classic");
 
+  const fit = useSetupFit("room", modes.length);
+  const row = codeRow(fit.inner, fit.scale);
+  const pots = [0, ...tiers];
+  const rule = <View style={{ flex: 1, height: 1, backgroundColor: "rgba(255,255,255,0.12)" }} />;
+
   return (
-    <Sheet onClose={onClose} title={t("home.playWithFriends")} keyboardAvoiding variant="popup">
-      <SectionLabel>{t("home.gotCode")}</SectionLabel>
-      <View style={{ flexDirection: "row", gap: space.sm, alignItems: "center" }}>
-        <Field
-          accessibilityLabel={t("lobby.roomCode")}
-          value={code}
-          onChangeText={(t) => setCode(t.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4))}
-          placeholder="CODE"
-          autoCapitalize="characters"
-          autoCorrect={false}
-          maxLength={4}
-          mono
-          style={{ flex: 1 }}
-        />
-        <View style={{ width: 130 }}>
-          <Button
-            label={connecting ? t("common.joining") : t("lobby.join")}
-            // Filled, not ghost: this is the reason most people open this
-            // sheet, and a ghost button beside an empty field read as decoration.
-            disabled={!canJoin}
-            onPress={() => {
-              if (canJoin) void join(code);
-            }}
-          />
+    <SetupSheet window="room" fit={fit} title={t("home.playWithFriends")} onClose={onClose} keyboardAvoiding>
+      <Choice fit={fit} label={t("home.gotCode")}>
+        <View style={{ flexDirection: "row", gap: row.space }}>
+          <CodeField value={code} onChange={setCode} box={row.box} gap={row.gap} height={fit.code} scale={fit.scale} />
+          <View style={{ width: row.join }}>
+            <WhiteKey
+              height={fit.code}
+              rad={16}
+              edge={5}
+              textSize={17 * fit.scale}
+              label={connecting && asked === "join" ? t("common.joining") : t("lobby.join")}
+              disabled={!canJoin(code) || connecting}
+              working={connecting && asked === "join"}
+              onPress={() => {
+                setAsked("join");
+                void join(code);
+              }}
+            />
+          </View>
         </View>
-      </View>
-      <Text style={{ fontFamily: font.regular, fontSize: 12, color: palette.mutedSteel }}>
-        Four letters, from whoever set the game up.
-      </Text>
+      </Choice>
+      {error ? <Note fit={fit} problem>{error}</Note> : <Note fit={fit}>Four letters, from whoever set the game up.</Note>}
 
-      {error ? <Text style={{ fontFamily: font.regular, fontSize: 13, color: teamColor.red }}>{error}</Text> : null}
-
-      <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
-        <View style={{ flex: 1, height: 1, backgroundColor: palette.hairline }} />
-        <Text style={{ fontFamily: font.regular, fontSize: 12, color: palette.mutedSteel }}>or start your own</Text>
-        <View style={{ flex: 1, height: 1, backgroundColor: palette.hairline }} />
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+        {rule}
+        <Text style={{ fontFamily: font.medium, fontSize: 12.5 * fit.scale, color: palette.mutedSteel }}>or start your own</Text>
+        {rule}
       </View>
 
-      <ModePicker options={modes} value={mode} onChange={setMode} />
+      <ModePicker fit={fit} options={modes} value={mode} onChange={setMode} />
 
-      <SectionLabel>{t("home.playFor")}</SectionLabel>
-      <View style={{ flexDirection: "row", gap: space.sm }}>
-        <SelectTile label="Free" selected={stake === 0} onPress={() => setStake(0)} />
-        {tiers.map((t) => (
-          <SelectTile
-            key={t}
-            label={formatCompact(t)}
-            mono
-            selected={stake === t}
-            onPress={() => setStake(t)}
-          />
-        ))}
+      <Choice fit={fit} label={t("home.playFor")}>
+        <TileRow fit={fit}>
+          {pots.map((pot, i) => (
+            <PictureTile
+              key={pot}
+              picture={(box) => (pot === 0 ? <FitPiece name="free" box={box} width={40 * fit.scale} /> : <CoinPile name={stakePicture(i - 1, tiers.length)} box={box} />)}
+              label={pot === 0 ? "Free" : formatCompact(pot)}
+              mono={pot > 0}
+              width={tileWidth(fit.inner, pots.length, fit.gap)}
+              height={fit.tile.roomStake}
+              scale={fit.scale}
+              selected={stake === pot}
+              onPress={() => setStake(pot)}
+            />
+          ))}
+        </TileRow>
+      </Choice>
+      {/* Always two lines tall, so choosing a pot doesn't move the tiles. */}
+      <View style={{ minHeight: LINE.note * 2 * fit.scale }}>
+        {stake > 0 && balance !== null && balance < stake ? (
+          <Note fit={fit} problem>{`You have ${formatCompact(balance)}. Top up before starting, or pick a smaller pot.`}</Note>
+        ) : (
+          <Note fit={fit} coin>
+            {stake === 0 ? "A friendly game. No coins change hands." : `Everyone pays ${formatCompact(stake)} when the game starts. Winner takes the pot.`}
+          </Note>
+        )}
       </View>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-        <CoinGlyph size={13} />
-        <Text style={{ fontFamily: font.regular, fontSize: 12, color: palette.mutedSteel }}>
-          {stake === 0
-            ? "A friendly game — no coins change hands."
-            : `Everyone pays ${formatCompact(stake)} when the game starts. Winner takes the pot.`}
-        </Text>
-      </View>
-      {stake > 0 && balance !== null && balance < stake ? (
-        <Text style={{ fontFamily: font.regular, fontSize: 12, color: teamColor.red }}>
-          You have {formatCompact(balance)} — top up before starting, or pick a smaller pot.
-        </Text>
-      ) : null}
 
-      <Button
-        label={connecting ? t("common.creating") : t("lobby.createRoom")}
-        variant="ghost"
-        onPress={() => void create(stake, mode)}
+      <PlainKey
+        fit={fit}
+        label={connecting && asked === "create" ? t("common.creating") : t("lobby.createRoom")}
+        onPress={() => {
+          if (connecting) return;
+          setAsked("create");
+          void create(stake, mode);
+        }}
       />
 
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t("home.manageFriends")}
+        hitSlop={8}
         onPress={() => {
           onClose();
           push("friends");
         }}
-        style={({ pressed }) => ({ alignSelf: "center", opacity: pressed ? 0.7 : 1, paddingVertical: space.xs })}
+        style={({ pressed }) => ({ alignSelf: "center", opacity: pressed ? 0.7 : 1, paddingVertical: 6 * fit.scale, paddingHorizontal: 12 })}
       >
-        <Text style={{ fontFamily: font.semibold, fontSize: 13, color: palette.mutedSteel }}>{t("home.manageFriends")}</Text>
+        <Text style={{ fontFamily: font.semibold, fontSize: 14 * fit.scale, color: "#C3CBD8" }}>{t("home.manageFriends")}</Text>
       </Pressable>
-    </Sheet>
+    </SetupSheet>
   );
 }
