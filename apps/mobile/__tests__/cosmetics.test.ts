@@ -4,7 +4,7 @@ import { describe, it, expect, vi } from "vitest";
 // network layer; stub it so this stays a pure data test (no Supabase client).
 vi.mock("../src/net/api", () => ({}));
 
-import { cosmeticItems, itemStatus, ownedItems, quote, sellableItems, setOffer, type Catalog, type CosmeticCategory } from "../src/lib/cosmetics";
+import { cosmeticItems, itemStatus, ownedItems, quote, sellableItems, setOffer, wearable, type Catalog, type CosmeticCategory } from "../src/lib/cosmetics";
 import { AVATAR_IDS } from "../src/render/avatars";
 import { BOARD_THEMES } from "../src/render/boardThemes";
 import { DICE_SKINS } from "../src/render/diceSkins";
@@ -165,5 +165,14 @@ describe("quote", () => {
   it("forgets the other half once there is no set to buy", () => {
     // Its die was bought on another phone while the window was open.
     expect(quote("board", amber, true, catalog({ owned: ["dice.amber"] }), { coins: 0, gems: 1000 })).toMatchObject({ set: null, both: false, price: 500 });
+  });
+});
+
+describe("wearable", () => {
+  it("knows avatars and dice, and nothing this build cannot draw", () => {
+    expect(wearable("avatar.ribbit")).toMatchObject({ category: "avatar", item: { id: "ribbit" } });
+    expect(wearable("dice.classic")).toMatchObject({ category: "dice", item: { id: "classic" } });
+    expect(wearable("theme.classic")).toBeNull();
+    expect(wearable("avatar.from-next-year")).toBeNull();
   });
 });

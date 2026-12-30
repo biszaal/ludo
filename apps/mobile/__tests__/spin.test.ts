@@ -4,7 +4,7 @@
  * only present what it said.
  */
 import { describe, it, expect } from "vitest";
-import { firstSpinDue, flapperTilt, formatCountdown, msUntilReset, rimMetal, tileTickMs, tileView, wedgeFills, wheelTarget, type Segment, type SpinState } from "../src/lib/spin";
+import { firstSpinDue, formatCountdown, msUntilReset, rimMetal, streakFor, tileTickMs, tileView, wheelTarget, type Segment, type SpinState } from "../src/lib/spin";
 
 const NOW = Date.parse("2026-11-22T12:00:00Z");
 const RESET = "2026-11-23T00:00:00Z";
@@ -73,6 +73,13 @@ describe("wheelTarget", () => {
     expect(t).toBeLessThan(1890 + 6 * 360);
   });
 
+  it("turns the other way too", () => {
+    const t = wheelTarget(2, 9, 130, 3, -1);
+    expect((((t + 2 * 40) % 360) + 360) % 360).toBeCloseTo(0);
+    expect(t).toBeLessThanOrEqual(130 - 3 * 360);
+    expect(t).toBeGreaterThan(130 - 4 * 360);
+  });
+
   it("lands segment 0 on a whole turn", () => {
     expect(wheelTarget(0, 5, 0, 3) % 360).toBe(0);
   });
@@ -95,19 +102,6 @@ describe("tileTickMs", () => {
   });
 });
 
-describe("wedgeFills", () => {
-  it("gives the top coin prize the gold wedge and alternates ivory and navy around it", () => {
-    expect(wedgeFills(BRONZE)).toEqual(["ivory", "navy", "ivory", "navy", "ivory", "navy", "ivory", "navy", "gold"]);
-    const first: Segment[] = [{ coins: 100, w: 400 }, { coins: 150, w: 300 }, { coins: 200, w: 200 }, { gems: 5, w: 80 }, { coins: 500, w: 20 }];
-    expect(wedgeFills(first)).toEqual(["ivory", "navy", "ivory", "navy", "gold"]);
-  });
-
-  it("picks the first of two equal top prizes, and no gold when there are no coin prizes", () => {
-    expect(wedgeFills([{ coins: 500, w: 1 }, { coins: 100, w: 1 }, { coins: 500, w: 1 }])).toEqual(["gold", "ivory", "navy"]);
-    expect(wedgeFills([{ gems: 2, w: 1 }, { gems: 5, w: 1 }])).toEqual(["ivory", "navy"]);
-  });
-});
-
 describe("rimMetal", () => {
   it("matches the wheel's tier, with the first-game wheel in gold and anything unknown in silver", () => {
     expect(rimMetal("bronze")).toBe("bronze");
@@ -118,22 +112,36 @@ describe("rimMetal", () => {
   });
 });
 
-describe("flapperTilt", () => {
-  it("stands upright over the middle of a wedge", () => {
-    expect(flapperTilt(0, 8)).toBe(0);
-    expect(flapperTilt(wheelTarget(3, 8, 0, 5), 8)).toBe(0);
+describe("streakFor", () => {
+  const on = (tier: "bronze" | "silver" | "gold", source: "first" | "daily" | "match" | null = "daily"): SpinState => ({
+    enabled: true,
+    tier,
+    next: source && { source, wheel: tier, segments: BRONZE },
   });
 
-  it("is pushed over by a peg coming up to the pointer, and drops back once it has passed", () => {
-    const justBefore = flapperTilt(20.5, 8); // the peg is 2 degrees short of the pointer
-    expect(justBefore).toBeLessThan(-10);
-    expect(justBefore).toBeGreaterThanOrEqual(-14);
-    expect(flapperTilt(23.5, 8)).toBe(0); // 1 degree past it
+  it("counts today's bonus whether or not it has been collected, up to seven", () => {
+    expect(streakFor(on("bronze"), 1, true)?.day).toBe(2);
+    expect(streakFor(on("bronze"), 2, false)?.day).toBe(2);
+    expect(streakFor(on("bronze"), 0, true)?.day).toBe(1);
+    expect(streakFor(on("bronze"), 0, false)?.day).toBe(1);
+    expect(streakFor(on("gold"), 7, true)?.day).toBe(7);
   });
 
-  it("works for any rotation, negative or many turns on", () => {
-    expect(flapperTilt(20.5 - 360 * 3, 8)).toBeCloseTo(flapperTilt(20.5, 8));
-    expect(flapperTilt(20.5 + 360 * 7, 8)).toBeCloseTo(flapperTilt(20.5, 8));
+  it("says which wheel comes next and how far off it is", () => {
+    expect(streakFor(on("bronze"), 1, false)?.next).toEqual({ wheel: "silver", days: 2 });
+    expect(streakFor(on("bronze"), 2, false)?.next).toEqual({ wheel: "silver", days: 1 });
+    expect(streakFor(on("silver"), 3, false)?.next).toEqual({ wheel: "gold", days: 4 });
+    expect(streakFor(on("silver"), 6, false)?.next).toEqual({ wheel: "gold", days: 1 });
+    expect(streakFor(on("gold"), 7, false)?.next).toBeNull();
+  });
+
+  it("stays away from wheels the streak does not pick, and when the server disagrees", () => {
+    expect(streakFor(on("bronze", "match"), 2, false)).toBeNull();
+    expect(streakFor(on("bronze", "first"), 2, false)).toBeNull();
+    expect(streakFor(on("silver"), 2, false)).toBeNull();
+    expect(streakFor(null, 2, false)).toBeNull();
+    expect(streakFor({ enabled: false }, 2, false)).toBeNull();
+    expect(streakFor(on("bronze", null), 2, false)?.day).toBe(2); // nothing owed: the wheel to come
   });
 });
 

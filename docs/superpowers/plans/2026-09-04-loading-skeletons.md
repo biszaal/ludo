@@ -1,7 +1,5 @@
 # Loading Skeletons Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
 **Goal:** Give the seven network-backed surfaces in the mobile app a skeletal
 loading state, so none of them renders a wrong or empty answer while it waits.
 

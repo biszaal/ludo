@@ -8,8 +8,9 @@
  */
 
 import { deviceYearClass, totalMemory } from "expo-device";
+import { Platform } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
-import { effectsTier, motionTier, type EffectsTier, type MotionSignals, type MotionTier } from "./motionTier";
+import { effectsTier, HIGH_REFRESH_MEMORY_BYTES, motionTier, type EffectsTier, type MotionSignals, type MotionTier } from "./motionTier";
 import { useRefreshHz } from "./useRefreshRate";
 import { useSettings } from "../store/settingsStore";
 
@@ -49,3 +50,11 @@ function useSignals(): MotionSignals {
 export function useFullMotion(): boolean {
   return useMotion() === "full";
 }
+
+/**
+ * An Android phone whose graphics chip is slow to fill a large picture drawn
+ * pixel by pixel, going by its memory. It keeps every movement; such a picture
+ * is drawn smaller and stretched. Measured on a Galaxy A04s (4 GB): the reward
+ * wheel turned at 43 frames a second full size and at 65 drawn smaller.
+ */
+export const SLOW_FILL = Platform.OS === "android" && totalMemory !== null && totalMemory < HIGH_REFRESH_MEMORY_BYTES;

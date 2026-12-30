@@ -28,6 +28,7 @@ import { GemsPill } from "../components/GemsPill";
 import { GetCoinsSheet } from "../components/GetCoinsSheet";
 import { DailyBonusSheet } from "../components/DailyBonusSheet";
 import { SpinTile, SpinTilePlaceholder } from "../components/SpinTile";
+import { useSpinWindowReady } from "../components/SpinWindow";
 import { SpinSheet } from "../components/SpinSheet";
 import { useSpin } from "../store/spinStore";
 import { firstSpinDue, tileView } from "../lib/spin";
@@ -93,6 +94,7 @@ export function HomeScreen() {
   // the chest the whole row. A null state is "not read yet" or "read failed",
   // and Home re-reads on every visit, so it keeps the placeholder.
   const spinState = useSpin((s) => s.state);
+  useSpinWindowReady(!!spinState?.next);
   const spinShown = tileView(spinState, Date.now()).kind !== "hidden";
   const spinOff = spinState !== null && !spinShown;
   const firstSpinShown = useProfile((s) => s.firstSpinShown);

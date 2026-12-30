@@ -122,7 +122,7 @@ export function touchVoice<T>(kept: readonly T[], name: T): { kept: T[]; drop: T
  * `playImmediately(atRate:)` does not rewind, so the play has nothing to play;
  * the late seek then returns the playhead to 0 on a player that has already
  * stopped. The slot sounds again on the play after that — hence iOS going
- * patchy rather than silent, and hence a pool of one (dice, capture, tap)
+ * patchy rather than silent, and hence a pool of one (a die, capture, tap)
  * dropping every other press.
  *
  * Unknown platforms take the waiting branch: waiting when you did not have to
