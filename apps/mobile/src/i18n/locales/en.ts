@@ -98,7 +98,6 @@ export const en = {
   "home.dailyBonusReady": "Daily bonus ready",
   "home.claiming": "Claiming…",
   "home.backTomorrow": "Back tomorrow",
-  "home.openToClaim": "Open to claim your first day",
   "home.alreadyClaimed": "Today's bonus is already claimed. Come back tomorrow.",
   "home.keepStreak": "Come back tomorrow to keep the streak",
   "home.gotCode": "Got a code from a friend?",
@@ -459,7 +458,7 @@ export const en = {
   "coins.getCoins": "Get coins",
   "coins.needCoins": "Need coins",
   "coins.outOfCoins": "Out of coins",
-  "coins.enoughForOneGame": "Here's enough for one more game",
+  "coins.enoughForOneGame": "Enough for one more game",
   "coins.watchAd": "Watch an ad",
   "coins.watchAdToPlayFree": "Watch an ad to play free",
   "coins.watchAdForEntry": "Watch an ad to cover the entry fee",
@@ -595,6 +594,12 @@ export const en = {
   "account.continueWith": "{action} with {provider}",
   "friends.retryInvite": "Retry invite",
   "coins.adSubtitle": "A short video for coins",
+  "coins.dayReady": "Day {day} is ready",
+  "coins.tomorrowPays": "Tomorrow: {prize}",
+  "coins.tradeGems": "Trade gems",
+  "coins.perGem": "{coins} coins for each gem",
+  "coins.inviteFriend": "Invite a friend",
+  "coins.friendPlays": "When they finish {games} games",
   "coins.rewardOnWay": "Reward on its way — it'll appear shortly",
   "game.rollTheDice": "Roll the dice",
   "game.reactions": "Reactions",
@@ -803,7 +808,6 @@ export const en = {
   "react.sleepy": "Sleepy",
   "react.loveIt": "Love it",
 
-  "coins.streakOpen": "Day {day} streak — open to claim",
 
   "notify.bonusBodyStreak": "Day {day} of your streak is waiting. Miss a day and it starts over.",
 

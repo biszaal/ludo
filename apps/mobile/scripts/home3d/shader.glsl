@@ -188,7 +188,7 @@ float map(vec3 p){
 #endif
   P(pawn((p-at[i])/1.24)*1.24,c[i],.09)}
  }
-#elif ID==COINS1||ID==COINS2||ID==COINS3 // the entry: a few coins, some stacks, a hoard
+#elif ID==COINS1||ID==COINS2||ID==COINS3||ID==HOARD // the entry: a few coins, some stacks, a hoard
  {
 #if ID==COINS1
  pile(p-vec3(-.16,0,0),3.,1.,d);coinAt(p-vec3(.52,.34,.16),.18,-.92,d);

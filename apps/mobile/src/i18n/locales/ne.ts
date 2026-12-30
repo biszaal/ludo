@@ -84,7 +84,6 @@ export const ne: Strings = {
   "home.dailyBonusReady": "दैनिक बोनस तयार",
   "home.claiming": "लिँदै…",
   "home.backTomorrow": "भोलि फेरि आउनुहोस्",
-  "home.openToClaim": "पहिलो दिन लिन खोल्नुहोस्",
   "home.alreadyClaimed": "आजको बोनस लिइसकियो। भोलि फेरि आउनुहोस्।",
   "home.keepStreak": "लगातार जारी राख्न भोलि फेरि आउनुहोस्",
   "home.gotCode": "साथीबाट कोड पाउनुभयो?",
@@ -432,7 +431,7 @@ export const ne: Strings = {
   "coins.getCoins": "सिक्का लिनुहोस्",
   "coins.needCoins": "सिक्का चाहिन्छ",
   "coins.outOfCoins": "सिक्का सकियो",
-  "coins.enoughForOneGame": "अर्को एक खेललाई यति पुग्छ",
+  "coins.enoughForOneGame": "अर्को एक खेललाई पुग्छ",
   "coins.watchAd": "विज्ञापन हेर्नुहोस्",
   "coins.watchAdToPlayFree": "निःशुल्क खेल्न विज्ञापन हेर्नुहोस्",
   "coins.watchAdForEntry": "प्रवेश शुल्कका लागि विज्ञापन हेर्नुहोस्",
@@ -563,6 +562,12 @@ export const ne: Strings = {
   "account.continueWith": "{provider} बाट {action}",
   "friends.retryInvite": "बोलावट फेरि पठाउनुहोस्",
   "coins.adSubtitle": "सिक्काका लागि छोटो भिडियो",
+  "coins.dayReady": "दिन {day} तयार छ",
+  "coins.tomorrowPays": "भोलि: {prize}",
+  "coins.tradeGems": "रत्न साट्नुहोस्",
+  "coins.perGem": "हरेक रत्नको {coins} सिक्का",
+  "coins.inviteFriend": "साथीलाई बोलाउनुहोस्",
+  "coins.friendPlays": "उनले {games} खेल सकेपछि",
   "coins.rewardOnWay": "इनाम आउँदैछ — केही बेरमा देखिन्छ",
   "game.rollTheDice": "डाइस फाल्नुहोस्",
   "game.reactions": "रिएक्सन",
@@ -769,7 +774,6 @@ export const ne: Strings = {
   "react.sleepy": "निद्रा",
   "react.loveIt": "मन पर्‍यो",
 
-  "coins.streakOpen": "लगातार दिन {day} — लिन खोल्नुहोस्",
 
   "notify.bonusBodyStreak": "तपाईंको लगातारको दिन {day} पर्खिरहेको छ। एक दिन छुटे फेरि सुरुबाट।",
 

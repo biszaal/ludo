@@ -54,6 +54,8 @@ const PIECES = {
   coins1: { width: 197, ...hoard },
   coins2: { width: 266, ...hoard },
   coins3: { width: 300, ...hoard },
+  // coins3 again, seen from lower down: it stands on top of the Get coins window.
+  hoard: { width: 500, size: 760, pitch: 22, half: 1.85, tgt: [0, 0.74, 0.1], spp: 600 },
   people2: { width: 190, half: 1.75, tgt: [0, 0.82, 0] },
   people3: { width: 240, half: 2.1, tgt: [0, 0.82, 0] },
   people4: { width: 290, half: 2.1, tgt: [0, 0.82, 0] },

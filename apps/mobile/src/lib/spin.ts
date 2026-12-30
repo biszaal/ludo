@@ -9,6 +9,8 @@
  * Pure, so it is tested in Node (__tests__/spin.test.ts).
  */
 
+import type { useT } from "../i18n";
+
 export type SpinSource = "first" | "daily" | "match";
 
 /** A wedge that is not an amount (0106): a mystery box, an avatar, a dice design. */
@@ -95,6 +97,11 @@ export function rimMetal(wheel: string): RimMetal {
   if (wheel === "bronze" || wheel === "gold") return wheel;
   if (wheel === "firstGame") return "gold";
   return "silver";
+}
+
+/** "Silver wheel", as the spin's tiles call it. */
+export function wheelName(wheel: string, t: ReturnType<typeof useT>): string {
+  return wheel === "firstGame" ? t("spin.source.first") : t("spin.tileWheel", { tier: t(`spin.tier.${rimMetal(wheel)}`) });
 }
 
 /** What each day of the login streak lights: bronze, silver from day 3, gold on 7. */
