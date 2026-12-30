@@ -1,8 +1,8 @@
 /**
  * Draws the ready-made pieces of Home, of the windows that start a game, of the daily
- * bonus and of the shop: the chest, the mode tiles' pictures, the bottom bar, the coin,
- * the gem, the gear, the pictures on the choices (mode, entry, who is playing), the
- * daily coins, the gem packs and the ad screen. Our own models (shader.glsl, one block
+ * bonus, of the shop and of Settings: the chest, the mode tiles' pictures, the bottom bar,
+ * the coin, the gem, the gear, the pictures on the choices (mode, entry, who is playing),
+ * the daily coins, the gem packs, the ad screen and the keys of Settings. Our own models (shader.glsl, one block
  * each), path-traced in headless Chrome like the reaction emojis.
  *
  *   node scripts/home3d/render.mjs             all of them (under a minute on an M-series Mac)
@@ -31,6 +31,7 @@ const view = { pitch: 20, yaw: 0, dist: 11, half: 1.55, tgt: [0, 0.95, 0], size:
 const loose = { shadow: false, size: 240 };
 const hoard = { pitch: 26, half: 2.1, tgt: [0, 0.74, 0.1] };
 const daily = { pitch: 26, half: 1.42, tgt: [0, 0.56, 0.08] };
+const key = { half: 1.5, tgt: [0, 1.02, 0] };
 const PIECES = {
   // The last square of the daily road shows these at twice Home's size.
   chestShut: { width: 330, size: 640, yaw: 24, pitch: 24, half: 1.62, tgt: [0, 0.78, 0] },
@@ -71,6 +72,17 @@ const PIECES = {
   gems2: { width: 290, half: 2, tgt: [0, 1.05, 0] },
   gems3: { width: 290, yaw: 24, pitch: 24, half: 2, tgt: [0, 1, 0.1], spp: 700 },
   adScreen: { width: 200, half: 1.5, tgt: [0, 1, 0] },
+  // The keys of Settings. The bars also stand on a window, at more than twice the size.
+  sound: { width: 234, ...key, tgt: [0.08, 1.02, 0] },
+  music: { width: 216, ...key },
+  buzz: { width: 192, ...key },
+  moves: { width: 188, half: 1.55, tgt: [0.02, 1.1, 0] },
+  letter: { width: 198, ...key },
+  bell: { width: 170, ...key },
+  bars: { width: 456, ...key, size: 760 },
+  globe: { width: 166, ...key },
+  book: { width: 180, ...key },
+  write: { width: 194, half: 1.42, tgt: [0, 1.02, 0] },
 };
 
 const all = Object.keys(PIECES);

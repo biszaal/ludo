@@ -1,7 +1,7 @@
 /**
- * What Home, the windows that start a game, the daily bonus and the shop show, decided
- * apart from how it is drawn: which picture, which badge, and where the board scene's
- * pieces stand. Pure, so it is tested in Node (__tests__/homeArt.test.ts).
+ * What Home, the windows that start a game, the daily bonus, the shop and Settings show,
+ * decided apart from how it is drawn: which picture, which badge, and where the board
+ * scene's pieces stand. Pure, so it is tested in Node (__tests__/homeArt.test.ts).
  */
 
 import type { Color as PlayerColor } from "@ludo/engine";
@@ -16,7 +16,8 @@ export type HomePicture =
   | "free" | "coins1" | "coins2" | "coins3"
   | "people2" | "people3" | "people4"
   | "bots2" | "bots3" | "bots4"
-  | DayPicture | "gems1" | "gems2" | "gems3" | "adScreen";
+  | DayPicture | "gems1" | "gems2" | "gems3" | "adScreen"
+  | "sound" | "music" | "buzz" | "moves" | "letter" | "bell" | "bars" | "globe" | "book" | "write";
 type DayPicture = "day1" | "day2" | "day3" | "day4" | "day5" | "day6";
 
 /** Each file's width and height in pixels, so a piece can be laid out from its width alone. */
@@ -56,6 +57,16 @@ export const PICTURE_SIZE: Record<HomePicture, [number, number]> = {
   gems2: [290, 231],
   gems3: [290, 265],
   adScreen: [200, 167],
+  sound: [234, 193],
+  music: [216, 193],
+  buzz: [192, 157],
+  moves: [188, 157],
+  letter: [198, 157],
+  bell: [170, 158],
+  bars: [456, 396],
+  globe: [166, 158],
+  book: [180, 157],
+  write: [194, 157],
 };
 
 /** The daily chest: open only once the wallet has said a bonus is waiting. */

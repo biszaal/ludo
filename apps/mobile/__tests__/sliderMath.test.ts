@@ -9,7 +9,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { STEP, clampVolume, stepVolume, valueFromTouch, volumePercent } from "../src/lib/sliderMath";
+import { STEP, clampVolume, gripAt, stepVolume, valueFromTouch, volumePercent } from "../src/lib/sliderMath";
 
 describe("clampVolume", () => {
   it("keeps a sane value as it is", () => {
@@ -62,6 +62,32 @@ describe("valueFromTouch", () => {
       const x = (W * i) / (1 / STEP);
       expect(valueFromTouch(x, W)).toBeCloseTo(i * STEP, 10);
     }
+  });
+});
+
+describe("gripAt", () => {
+  // The slider on the sound key of a 375pt phone.
+  const W = 108;
+  const GRIP = 28;
+  const travel = W - GRIP;
+
+  it("changes nothing when a finger takes hold of the grip, wherever on it", () => {
+    for (const v of [0, 0.05, 0.5, 0.95, 1]) {
+      for (const on of [1, GRIP / 2, GRIP - 1]) {
+        const x = v * travel + on;
+        expect(valueFromTouch(gripAt(x, v, W, GRIP), travel)).toBeCloseTo(v, 10);
+      }
+    }
+  });
+
+  it("brings the middle of the grip under a finger that lands beside it", () => {
+    expect(gripAt(20, 1, W, GRIP)).toBe(20 - GRIP / 2);
+    expect(valueFromTouch(gripAt(W / 2, 1, W, GRIP), travel)).toBe(0.5);
+  });
+
+  it("reaches both ends from beside the grip", () => {
+    expect(valueFromTouch(gripAt(0, 1, W, GRIP), travel)).toBe(0);
+    expect(valueFromTouch(gripAt(W, 0, W, GRIP), travel)).toBe(1);
   });
 });
 
