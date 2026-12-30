@@ -6,18 +6,19 @@
  */
 
 import type { RuleConfig } from "@ludo/engine";
+import type { StringKey } from "../i18n";
 
 export interface ExposedRule {
   key: keyof RuleConfig;
-  label: string;
-  hint: string;
+  label: StringKey;
+  hint: StringKey;
 }
 
 export const EXPOSED_RULES: ExposedRule[] = [
-  { key: "leaveYardOnSix", label: "Six to leave the yard", hint: "Pawns need a 6 to enter play" },
-  { key: "extraTurnOnSix", label: "Extra roll on a six", hint: "Rolling 6 grants another roll" },
-  { key: "threeSixesForfeit", label: "Three sixes forfeit", hint: "Three 6s in a row ends the turn" },
-  { key: "exactRollToFinish", label: "Exact roll to finish", hint: "Overshooting the center is not allowed" },
-  { key: "safeSquares", label: "Safe squares", hint: "No captures on starred squares" },
-  { key: "protectStacks", label: "Pairs protect", hint: "Two of your pawns on a square can't be taken" },
+  { key: "leaveYardOnSix", label: "rules.sixToLeave", hint: "rules.pawnsNeedSix" },
+  { key: "extraTurnOnSix", label: "rules.extraRollOnSix", hint: "rules.extraRollLong" },
+  { key: "threeSixesForfeit", label: "rules.threeSixes", hint: "rules.threeSixesLong" },
+  { key: "exactRollToFinish", label: "rules.exactRoll", hint: "game.overshoot" },
+  { key: "safeSquares", label: "rules.safeSquares", hint: "rules.noCapturesOnStars" },
+  { key: "protectStacks", label: "rules.pairsProtect", hint: "rules.pairsProtectLong" },
 ];

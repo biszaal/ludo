@@ -94,11 +94,11 @@ export function RoomSheet({ onClose }: { onClose: () => void }) {
           </View>
         </View>
       </Choice>
-      {error ? <Note fit={fit} problem>{error}</Note> : <Note fit={fit}>Four letters, from whoever set the game up.</Note>}
+      {error ? <Note fit={fit} problem>{error}</Note> : <Note fit={fit}>{t("home.codeHint")}</Note>}
 
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
         {rule}
-        <Text style={{ fontFamily: font.medium, fontSize: 12.5 * fit.scale, color: palette.mutedSteel }}>or start your own</Text>
+        <Text style={{ fontFamily: font.medium, fontSize: 12.5 * fit.scale, color: palette.mutedSteel }}>{t("home.orStartOwn")}</Text>
         {rule}
       </View>
 
@@ -110,7 +110,7 @@ export function RoomSheet({ onClose }: { onClose: () => void }) {
             <PictureTile
               key={pot}
               picture={(box) => (pot === 0 ? <FitPiece name="free" box={box} width={40 * fit.scale} /> : <CoinPile name={stakePicture(i - 1, tiers.length)} box={box} />)}
-              label={pot === 0 ? "Free" : formatCompact(pot)}
+              label={pot === 0 ? t("home.free") : formatCompact(pot)}
               mono={pot > 0}
               width={tileWidth(fit.inner, pots.length, fit.gap)}
               height={fit.tile.roomStake}
@@ -124,10 +124,10 @@ export function RoomSheet({ onClose }: { onClose: () => void }) {
       {/* Always two lines tall, so choosing a pot doesn't move the tiles. */}
       <View style={{ minHeight: LINE.note * 2 * fit.scale }}>
         {stake > 0 && balance !== null && balance < stake ? (
-          <Note fit={fit} problem>{`You have ${formatCompact(balance)}. Top up before starting, or pick a smaller pot.`}</Note>
+          <Note fit={fit} problem>{t("home.potTooBig", { coins: formatCompact(balance) })}</Note>
         ) : (
           <Note fit={fit} coin>
-            {stake === 0 ? "A friendly game. No coins change hands." : `Everyone pays ${formatCompact(stake)} when the game starts. Winner takes the pot.`}
+            {stake === 0 ? t("home.friendlyGame") : t("home.everyonePays", { coins: formatCompact(stake) })}
           </Note>
         )}
       </View>

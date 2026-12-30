@@ -39,7 +39,7 @@ interface QuickSetupSheetProps {
   initialSize?: 2 | 4;
 }
 
-const TABLES = [[2, "1 vs 1"], [4, "4 players"]] as const;
+const TABLES = [[2, "home.oneVsOne"], [4, "intro.fourPlayers"]] as const;
 
 export function QuickSetupSheet({ onClose, onNeedCoins, initialSize = 2 }: QuickSetupSheetProps) {
   const t = useT();
@@ -112,7 +112,7 @@ export function QuickSetupSheet({ onClose, onNeedCoins, initialSize = 2 }: Quick
             <PictureTile
               key={seats}
               picture={(box) => <SeatBoard size={Math.min(box.width, box.height)} seats={seats} theme={theme} />}
-              label={name}
+              label={t(name)}
               width={tileWidth(fit.inner, TABLES.length, fit.gap)}
               height={fit.tile.table}
               scale={fit.scale}
@@ -141,7 +141,7 @@ export function QuickSetupSheet({ onClose, onNeedCoins, initialSize = 2 }: Quick
                 selected={stake === tier && affordable}
                 dimmed={!affordable}
                 accessibilityRole={affordable ? "radio" : "button"}
-                accessibilityLabel={affordable ? `Entry ${tier} coins, winner takes ${pot}` : `Entry ${tier} coins, not enough coins`}
+                accessibilityLabel={affordable ? t("home.entryA11y", { coins: tier, pot }) : t("home.entryShortA11y", { coins: tier })}
                 onPress={() => {
                   if (affordable) setStake(tier);
                   else onNeedCoins();
