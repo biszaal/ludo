@@ -8,18 +8,20 @@
  */
 
 import { useEffect, useId, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
-import { Pressable, Text, View, type LayoutChangeEvent } from "react-native";
+import { PixelRatio, Pressable, Text, View, type LayoutChangeEvent } from "react-native";
 import Animated, { Easing, FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
 import { useSafeAreaFrame, useSafeAreaInsets } from "react-native-safe-area-context";
-import { Canvas, Circle, Fill, Group, LinearGradient, RadialGradient, RoundedRect, vec } from "@shopify/react-native-skia";
+import { Canvas, Circle, drawAsPicture, Fill, Group, LinearGradient, RadialGradient, RoundedRect, Skia, vec } from "@shopify/react-native-skia";
 import { CoinGlyph } from "./CoinsPill";
+import { showerSample } from "./CoinShower";
 import { GemGlyph } from "./GemGlyph";
 import { CloseGlyph } from "./Sheet";
 import { useWalletPulse } from "./WalletPulse";
 import { formatCompact } from "../lib/format";
 import { STREAK_METALS, type RimMetal, type Streak } from "../lib/spin";
 import { spinLayout, type SpinLayout } from "../lib/spinLayout";
-import { useEffectsTier } from "../lib/useMotion";
+import { SLOW_FILL, useEffectsTier } from "../lib/useMotion";
+import { drawAhead, prepareWheel, wheelIsReady } from "../render/wheelReady";
 import { useSheetHost } from "../store/sheetHost";
 import { font } from "../theme";
 import { useT } from "../i18n";
@@ -34,7 +36,6 @@ export function SpinWindow({ onClose, children }: { onClose: () => void; childre
   const dismiss = useSheetHost((s) => s.dismiss);
   const stage = useSpinLayout();
   const { width, height } = stage;
-  const middle = { x: width / 2, y: stage.wheelTop + stage.wheel / 2 };
   const window = (
     <Animated.View
       onAccessibilityEscape={onClose}
@@ -43,9 +44,7 @@ export function SpinWindow({ onClose, children }: { onClose: () => void; childre
       style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0, backgroundColor: "#12062D", overflow: "hidden" }}
     >
       <Canvas pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, width, height }}>
-        <Fill>
-          <RadialGradient c={vec(middle.x, middle.y)} r={Math.max(middle.y, height - middle.y) * 1.08} colors={["#7A2FE0", "#4A1899", "#260B59", "#12062D"]} positions={[0, 0.32, 0.62, 1]} />
-        </Fill>
+        {roomGlow(stage)}
       </Canvas>
       {children}
     </Animated.View>
@@ -64,6 +63,42 @@ export function useSpinLayout(): SpinLayout {
   const { width, height } = useSafeAreaFrame();
   const { top, bottom } = useSafeAreaInsets();
   return useMemo(() => spinLayout(width, height, top, bottom), [width, height, top, bottom]);
+}
+
+/** The light behind the wheel. */
+function roomGlow({ width, height, wheelTop, wheel }: SpinLayout) {
+  const y = wheelTop + wheel / 2;
+  return (
+    <Fill>
+      <RadialGradient c={vec(width / 2, y)} r={Math.max(y, height - y) * 1.08} colors={["#7A2FE0", "#4A1899", "#260B59", "#12062D"]} positions={[0, 0.32, 0.62, 1]} />
+    </Fill>
+  );
+}
+
+/** Home's own pictures and movements come first. */
+const READY_AFTER_MS = 2500;
+/** On a phone that is slow to draw something for the first time, draw all this
+ *  out of sight while Home is on screen and a spin is waiting, so that the window
+ *  opens with nothing left to build. */
+export function useSpinWindowReady(owed: boolean): void {
+  const slow = useEffectsTier() === "light" || SLOW_FILL;
+  const stage = useSpinLayout();
+  useEffect(() => {
+    if (!owed || !slow || wheelIsReady()) return;
+    const timer = setTimeout(() => {
+      const density = PixelRatio.get();
+      prepareWheel(density, () => {
+        const width = Math.max(LAMPS_WIDE, stage.width);
+        const height = Math.max(LAMPS_HIGH, stage.button);
+        const area = Skia.XYWHRect(0, 0, width, height);
+        const drawings = [roomGlow(stage), lamps(3), buttonFace(stage.width - 2 * stage.buttonSide, stage.button, false)];
+        Promise.all(drawings.map((drawing) => drawAsPicture(drawing, area)))
+          .then((pictures) => drawAhead([...pictures, showerSample(area)], width, height, density))
+          .catch(() => {}); // Then each is built when it is first shown.
+      });
+    }, READY_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [owed, slow, stage]);
 }
 
 export type Balances = Partial<Record<"coin" | "gem", { x: number; y: number }>>;
@@ -159,6 +194,40 @@ const LAMP: Record<RimMetal, { colors: [string, string, string]; ring: string; g
 };
 const LAMP_GAP = 41;
 const LAMPS_WIDE = LAMP_GAP * 6 + 56;
+const LAMPS_HIGH = 44;
+
+/** `day` of the seven lit. */
+function lamps(day: number) {
+  const y = LAMPS_HIGH / 2;
+  return (
+    <>
+      <RoundedRect x={28} y={y - 2.5} width={LAMP_GAP * 6} height={5} r={2.5} color="#1A0838" />
+      {STREAK_METALS.map((metal, i) => {
+        const x = 28 + i * LAMP_GAP;
+        const r = i === 2 || i === 6 ? 14.5 : 11.5;
+        const l = LAMP[metal];
+        return i < day ? (
+          <Group key={i}>
+            <Circle cx={x} cy={y} r={r + 8}>
+              <RadialGradient c={vec(x, y)} r={r + 8} colors={[l.glow, "rgba(0,0,0,0)"]} positions={[0.55, 1]} />
+            </Circle>
+            <Circle cx={x} cy={y} r={r + 1.5} color={l.ring} />
+            <Circle cx={x} cy={y} r={r}>
+              <RadialGradient c={vec(x - r * 0.32, y - r * 0.42)} r={r * 1.5} colors={l.colors} positions={[0, 0.45, 1]} />
+            </Circle>
+          </Group>
+        ) : (
+          <Group key={i}>
+            <Circle cx={x} cy={y} r={r + 1.5} color="#4B2C86" />
+            <Circle cx={x} cy={y} r={r}>
+              <LinearGradient start={vec(x, y - r)} end={vec(x, y + r)} colors={["#0C0420", "#241046"]} />
+            </Circle>
+          </Group>
+        );
+      })}
+    </>
+  );
+}
 
 /** Seven lamps, one a day: how close the player is to the silver and gold wheels.
  *  Those two days have bigger lamps. */
@@ -170,39 +239,28 @@ export function StreakLamps({ streak }: { streak: Streak }) {
     : next.wheel === "silver"
       ? t(next.days === 1 ? "spin.streakSilverNext" : "spin.streakSilver", { day, n: next.days })
       : t(next.days === 1 ? "spin.streakGoldNext" : "spin.streakGold", { day, n: next.days });
-  const y = 22;
   return (
     <View accessible accessibilityLabel={words} style={{ alignItems: "center" }}>
-      <Canvas style={{ width: LAMPS_WIDE, height: 44 }}>
-        <RoundedRect x={28} y={y - 2.5} width={LAMP_GAP * 6} height={5} r={2.5} color="#1A0838" />
-        {STREAK_METALS.map((metal, i) => {
-          const x = 28 + i * LAMP_GAP;
-          const r = i === 2 || i === 6 ? 14.5 : 11.5;
-          const l = LAMP[metal];
-          return i < day ? (
-            <Group key={i}>
-              <Circle cx={x} cy={y} r={r + 8}>
-                <RadialGradient c={vec(x, y)} r={r + 8} colors={[l.glow, "rgba(0,0,0,0)"]} positions={[0.55, 1]} />
-              </Circle>
-              <Circle cx={x} cy={y} r={r + 1.5} color={l.ring} />
-              <Circle cx={x} cy={y} r={r}>
-                <RadialGradient c={vec(x - r * 0.32, y - r * 0.42)} r={r * 1.5} colors={l.colors} positions={[0, 0.45, 1]} />
-              </Circle>
-            </Group>
-          ) : (
-            <Group key={i}>
-              <Circle cx={x} cy={y} r={r + 1.5} color="#4B2C86" />
-              <Circle cx={x} cy={y} r={r}>
-                <LinearGradient start={vec(x, y - r)} end={vec(x, y + r)} colors={["#0C0420", "#241046"]} />
-              </Circle>
-            </Group>
-          );
-        })}
+      <Canvas style={{ width: LAMPS_WIDE, height: LAMPS_HIGH }}>
+        {lamps(day)}
       </Canvas>
       <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ fontFamily: font.medium, fontSize: 14, color: "#E6D8FF" }}>
         {words}
       </Text>
     </View>
+  );
+}
+
+function buttonFace(width: number, height: number, disabled: boolean) {
+  return (
+    <>
+      <RoundedRect x={0} y={0} width={width} height={height} r={20}>
+        <LinearGradient start={vec(0, 0)} end={vec(0, height)} colors={disabled ? ["#7B58C9", "#57349B"] : ["#FFF0A6", "#FFD03A", "#FFAE12"]} positions={disabled ? [0, 1] : [0, 0.38, 1]} />
+      </RoundedRect>
+      <RoundedRect x={1} y={1} width={width - 2} height={height - 2} r={19} style="stroke" strokeWidth={2}>
+        <LinearGradient start={vec(0, 0)} end={vec(0, height * 0.4)} colors={[disabled ? "rgba(255,255,255,0.22)" : "#FFFBE0", "rgba(255,255,255,0)"]} />
+      </RoundedRect>
+    </>
   );
 }
 
@@ -218,12 +276,7 @@ export function GoldButton({ label, onPress, disabled = false, height }: { label
           <View style={{ height, borderRadius: 20, overflow: "hidden", alignItems: "center", justifyContent: "center", transform: [{ translateY: pressed ? EDGE - 1 : 0 }], backgroundColor: disabled ? "#654299" : "#FFC02A" }}>
             {width > 0 ? (
               <Canvas pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, width, height }}>
-                <RoundedRect x={0} y={0} width={width} height={height} r={20}>
-                  <LinearGradient start={vec(0, 0)} end={vec(0, height)} colors={disabled ? ["#7B58C9", "#57349B"] : ["#FFF0A6", "#FFD03A", "#FFAE12"]} positions={disabled ? [0, 1] : [0, 0.38, 1]} />
-                </RoundedRect>
-                <RoundedRect x={1} y={1} width={width - 2} height={height - 2} r={19} style="stroke" strokeWidth={2}>
-                  <LinearGradient start={vec(0, 0)} end={vec(0, height * 0.4)} colors={[disabled ? "rgba(255,255,255,0.22)" : "#FFFBE0", "rgba(255,255,255,0)"]} />
-                </RoundedRect>
+                {buttonFace(width, height, disabled)}
               </Canvas>
             ) : null}
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: font.display, fontSize: height > 56 ? 26 : 22, color: disabled ? "rgba(255,255,255,0.55)" : INK, paddingHorizontal: 16 }}>
