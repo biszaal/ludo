@@ -26,9 +26,8 @@ import { chooseMove } from "@ludo/bot";
 import { BUST_HOLD_MS } from "../lib/projection";
 import { DICE_ROLL_MS, dieHandoverMs } from "../lib/moveTiming";
 import { resetGameClock } from "../lib/gameClock";
-import { ordinal } from "../lib/standings";
 import { useNav } from "./navStore";
-import { colorLabel, t } from "../i18n";
+import { colorLabel, placeWord, t } from "../i18n";
 
 /**
  * Delay between a bot's actions, so a human can follow what it's doing.
@@ -259,7 +258,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       next.finishedOrder.length > (state.finishedOrder?.length ?? 0)
         ? t("status.finishedPlace", {
             color: colorLabel(playerColor(next, before)),
-            place: ordinal(next.finishedOrder.length),
+            place: placeWord(next.finishedOrder.length),
           })
         : "";
     const nowColor = playerColor(next, next.currentTurnPlayerId);

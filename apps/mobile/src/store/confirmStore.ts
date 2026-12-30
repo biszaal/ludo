@@ -20,6 +20,7 @@
  */
 
 import { create } from "zustand";
+import { t } from "../i18n";
 
 export interface ConfirmRequest {
   title: string;
@@ -92,5 +93,5 @@ export function confirm(request: ConfirmRequest): Promise<boolean> {
  * settles the same, because a notice cannot be declined.
  */
 export function notice(request: Omit<ConfirmRequest, "notice" | "destructive">): Promise<boolean> {
-  return useConfirm.getState().ask({ confirmLabel: "Got it", ...request, notice: true });
+  return useConfirm.getState().ask({ confirmLabel: t("common.gotIt"), ...request, notice: true });
 }

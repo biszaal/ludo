@@ -65,7 +65,7 @@ export class ErrorBoundary extends Component<Props, State> {
         <TableBackground />
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: space.xl, gap: space.md }}>
           <Text style={{ fontFamily: font.display, fontSize: 24, color: palette.porcelain, textAlign: "center" }}>
-            That didn't go to plan
+            {t("error.wentWrongTitle")}
           </Text>
           {/* Deliberately no error text: it would be a stack trace to a player,
               and it is already in the logs. */}
@@ -78,7 +78,7 @@ export class ErrorBoundary extends Component<Props, State> {
               maxWidth: 300,
             }}
           >
-            Something broke while drawing the screen. Your coins and profile are safe.
+            {t("error.wentWrongBody")}
           </Text>
           <Pressable
             accessibilityRole="button"
@@ -94,7 +94,7 @@ export class ErrorBoundary extends Component<Props, State> {
             })}
           >
             <Text style={{ fontFamily: font.semibold, fontSize: 16, color: palette.feltCharcoal }}>
-              Back to home
+              {t("error.backHome")}
             </Text>
           </Pressable>
         </View>

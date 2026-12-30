@@ -14,7 +14,7 @@ import { friendsBadge, type HomePicture } from "../lib/homeArt";
 import { HOME_NATURAL } from "../lib/layout";
 import type { TabName } from "../lib/tabs";
 import { font, palette, radius, teamColor } from "../theme";
-import { useT } from "../i18n";
+import { plural, useT } from "../i18n";
 
 interface HomeDockProps {
   onHome: () => void;
@@ -39,7 +39,7 @@ export function HomeDock({ onHome, onShop, onFriends, onAccount, requestCount, o
   const badge = friendsBadge(requestCount, onlineCount);
   const friends = [
     t("friends.title"),
-    requestCount > 0 ? `${requestCount} requests` : null,
+    requestCount > 0 ? plural("friends.requests_one", "friends.requests_other", requestCount) : null,
     onlineCount > 0 ? `${t("friends.onlineNow")}: ${onlineCount}` : null,
   ];
   const item = (tab: TabName) => ({ k, active: active === tab });
