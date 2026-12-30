@@ -62,7 +62,7 @@ export function GetCoinsSheet({ onClose, onDailyBonus }: GetCoinsSheetProps) {
       const got = await claim();
       if (got > 0) {
         playSound("ding");
-        setNote(`+${got} coins`);
+        setNote(t("gems.gainedCoins", { coins: got }));
       } else if (none !== undefined) {
         setNote(none);
       }
@@ -89,7 +89,7 @@ export function GetCoinsSheet({ onClose, onDailyBonus }: GetCoinsSheetProps) {
         subtitle={
           bonusClaimable
             ? streakDay > 0
-              ? `Day ${Math.min(streakDay + 1, economy.streakMaxDay)} streak — open to claim`
+              ? t("coins.streakOpen", { day: Math.min(streakDay + 1, economy.streakMaxDay) })
               : t("home.openToClaim")
             : t("home.keepStreak")
         }

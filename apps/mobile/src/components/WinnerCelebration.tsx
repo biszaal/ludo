@@ -21,7 +21,7 @@ import { Fireworks } from "./Fireworks";
 import { AvatarGlyph } from "./Avatar";
 import { useLayout } from "../lib/useLayout";
 import { font, palette, radius, space, teamColor, teamTint } from "../theme";
-import { useT } from "../i18n";
+import { joinsLetters, useLocale, useT } from "../i18n";
 
 /** The overlay waits this long before fading in (over the last move). The
  *  fireworks wait for it too, so the first burst is not spent unseen. */
@@ -47,6 +47,7 @@ interface WinnerCelebrationProps {
 
 export function WinnerCelebration({ winnerName, winnerColor, winnerAvatar, gameOver, onSeeResults, iWon = false, pot, onStay, onLeave }: WinnerCelebrationProps) {
   const t = useT();
+  const locale = useLocale((s) => s.locale);
   const { width, height } = useWindowDimensions();
   const { maxWidth } = useLayout();
   // A tap anywhere ends the fireworks early. Touches bubble up from the
@@ -100,13 +101,13 @@ export function WinnerCelebration({ winnerName, winnerColor, winnerAvatar, gameO
             backgroundColor: "#F5C542",
           }}
         >
-          <Text style={{ fontFamily: font.semibold, fontSize: 13, letterSpacing: 2, color: palette.feltCharcoal }}>WINNER</Text>
+          <Text style={{ fontFamily: font.semibold, fontSize: 13, letterSpacing: joinsLetters(locale) ? 0 : 2, color: palette.feltCharcoal }}>{t("results.winner").toUpperCase()}</Text>
         </View>
         <Text style={{ fontFamily: font.display, fontSize: 30, color: palette.porcelain, textAlign: "center" }} numberOfLines={1}>
           {winnerName}
         </Text>
         <Text style={{ fontFamily: font.medium, fontSize: 15, color: palette.mutedSteel, textAlign: "center" }}>
-          {pot > 0 ? `takes 1st place and the pot — +${pot} coins` : "takes 1st place!"}
+          {pot > 0 ? t("results.takesPot", { coins: pot }) : t("results.takesFirst")}
         </Text>
       </Animated.View>
 

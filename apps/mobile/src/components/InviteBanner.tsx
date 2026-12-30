@@ -26,7 +26,7 @@ export function InviteBanner() {
   const invite = invites[0];
   if (!invite) return null;
 
-  const name = profiles[invite.from_user_id]?.display_name ?? "A friend";
+  const name = profiles[invite.from_user_id]?.display_name ?? t("friends.aFriend");
   const avatar = profiles[invite.from_user_id]?.avatar_id ?? "orbit-moss";
 
   return (
@@ -53,8 +53,8 @@ export function InviteBanner() {
         >
           <AvatarGlyph id={avatar} size={40} />
           <View style={{ flex: 1 }}>
-            <Text style={{ fontFamily: font.semibold, fontSize: 15, color: palette.porcelain }} numberOfLines={1}>
-              {name} invited you
+            <Text style={{ fontFamily: font.semibold, fontSize: 15, color: palette.porcelain }} numberOfLines={2}>
+              {t("invite.invitedYou", { name })}
             </Text>
             {/* The pot is on the banner deliberately: Join is one tap from
                 here, and nobody should be able to walk a friend into a
@@ -75,8 +75,9 @@ export function InviteBanner() {
               )}
             </View>
           </View>
-          <View style={{ width: 92 }}>
-            <Button label="Join" onPress={() => void acceptInvite(invite)} />
+          {/* Room for the longer words for Join, without squeezing the name out. */}
+          <View style={{ minWidth: 92, maxWidth: 116 }}>
+            <Button label={t("lobby.join")} onPress={() => void acceptInvite(invite)} />
           </View>
           <Pressable
             accessibilityRole="button"

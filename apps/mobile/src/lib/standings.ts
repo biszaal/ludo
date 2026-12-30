@@ -28,11 +28,6 @@ export function tokensToWin(state: GameState): number {
   return state.rules.tokensToWin ?? TOKENS_PER_PLAYER;
 }
 
-/** 1 → "1st", 2 → "2nd", 3 → "3rd", 4 → "4th". */
-export function ordinal(n: number): string {
-  return n === 1 ? "1st" : n === 2 ? "2nd" : n === 3 ? "3rd" : `${n}th`;
-}
-
 export interface Standing {
   playerId: string;
   color: Color;

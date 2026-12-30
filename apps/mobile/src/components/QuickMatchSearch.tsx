@@ -97,7 +97,7 @@ export function QuickMatchSearch() {
         <View
           style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: space.xl }}
           accessibilityRole="progressbar"
-          accessibilityLabel={`Finding players, ${seated} of ${size} seated`}
+          accessibilityLabel={t("match.searchA11y", { seated, size })}
         >
           <TableSeats size={size} occupants={occupants} searching boardSize={230} />
 

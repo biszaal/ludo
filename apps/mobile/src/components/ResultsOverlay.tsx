@@ -29,13 +29,12 @@ import { AvatarGlyph } from "./Avatar";
 import { AddFriendButton } from "./AddFriendButton";
 import { ComeBackTomorrow } from "./ComeBackTomorrow";
 import { Surface3D } from "./Surface3D";
-import { computeStandings, ordinal, tokensToWin } from "../lib/standings";
+import { computeStandings, tokensToWin } from "../lib/standings";
 import { eligibleSeats, type Proposal } from "../lib/rematch";
 import { payoutSplit } from "../lib/economy";
 import { useLayout } from "../lib/useLayout";
 import { font, palette, radius, space, teamColor, teamTint } from "../theme";
-import { colorLabel } from "../i18n";
-import { useT } from "../i18n";
+import { colorLabel, joinsLetters, placeShort, useLocale, useT } from "../i18n";
 import { flagEmoji } from "../lib/flags";
 import type { HomeSheet } from "../store/homeSheetStore";
 
@@ -93,9 +92,9 @@ interface ResultsOverlayProps {
   onHome: () => void;
 }
 
-/** 2 → "2nd", 3 → "3rd", 4 → "4th" (ranks only ever run 1–4). */
 export function ResultsOverlay({ state, nameFor, avatarFor, countryFor, onRematch, rematch, footnote, canAddFriends = false, stake = 0, live = false, onBackToGame, enterDelayMs = 900, onChallenge, onPlayWithFriends, onCollect, onHome }: ResultsOverlayProps) {
   const t = useT();
+  const locale = useLocale((s) => s.locale);
   const userIdOf = (playerId: string) => state.players.find((p) => p.id === playerId)?.userId ?? null;
   const { width, height } = useWindowDimensions();
   const { maxWidth } = useLayout();
@@ -180,7 +179,7 @@ export function ResultsOverlay({ state, nameFor, avatarFor, countryFor, onRematc
             backgroundColor: palette.porcelain,
           }}
         >
-          <Text style={{ fontFamily: font.semibold, fontSize: 12, letterSpacing: 1, color: palette.feltCharcoal }}>1ST</Text>
+          <Text style={{ fontFamily: font.semibold, fontSize: 12, letterSpacing: joinsLetters(locale) ? 0 : 1, color: palette.feltCharcoal }}>{placeShort(1).toUpperCase()}</Text>
         </View>
         <Text style={{ fontFamily: font.display, fontSize: 26, color: palette.porcelain }}>{winnerName}</Text>
         <Text style={{ fontFamily: font.medium, fontSize: 15, color: palette.mutedSteel }}>
@@ -188,7 +187,7 @@ export function ResultsOverlay({ state, nameFor, avatarFor, countryFor, onRematc
         </Text>
         {live ? (
           <Text style={{ fontFamily: font.regular, fontSize: 13, color: palette.mutedSteel, textAlign: "center" }}>
-            The rest are still racing — your place is already banked.
+            {t("results.stillRacing")}
           </Text>
         ) : null}
       </Animated.View>
@@ -215,7 +214,7 @@ export function ResultsOverlay({ state, nameFor, avatarFor, countryFor, onRematc
               }}
             >
               <Text style={{ fontFamily: font.mono, fontSize: 14, color: palette.mutedSteel, width: 36 }}>
-                {gone || racing ? "—" : ordinal(s.rank)}
+                {gone || racing ? "—" : placeShort(s.rank)}
               </Text>
               <View style={{ width: 12, height: 12, borderRadius: radius.pill, backgroundColor: teamColor[s.color] }} />
               <Text style={{ flex: 1, fontFamily: font.semibold, fontSize: 15, color: palette.porcelain }}>
@@ -236,7 +235,7 @@ export function ResultsOverlay({ state, nameFor, avatarFor, countryFor, onRematc
                 }}
               >
                 {gone
-                  ? "Left"
+                  ? t("game.left")
                   : racing
                     ? `${s.finished}/${goal}`
                     : stake > 0
@@ -280,7 +279,7 @@ export function ResultsOverlay({ state, nameFor, avatarFor, countryFor, onRematc
         {/* Below the actions that matter now, above the way out: the reason to
             open the app tomorrow. Not while watching the rest of a live match. */}
         {!live ? <ComeBackTomorrow onCollect={onCollect} /> : null}
-        <Button label="Home" onPress={onHome} variant="ghost" />
+        <Button label={t("home.home")} onPress={onHome} variant="ghost" />
         {footnote ? (
           <Text style={{ fontFamily: font.regular, fontSize: 13, color: palette.mutedSteel, textAlign: "center" }}>{footnote}</Text>
         ) : null}
@@ -427,13 +426,13 @@ function RematchBallot({
       {myVote ? (
         <Text style={{ fontFamily: font.regular, fontSize: 13, color: palette.mutedSteel, textAlign: "center" }}>
           {myVote === "yes"
-            ? `${accepted} of ${seats.length} in — waiting on the rest · ${seconds}s`
-            : `You passed. It plays on without you if two others are in · ${seconds}s`}
+            ? t("game.rematchWaiting", { accepted, total: seats.length, s: seconds })
+            : t("game.rematchPassed", { s: seconds })}
         </Text>
       ) : (
         <View style={{ flexDirection: "row", gap: space.sm }}>
           <View style={{ flex: 1 }}>
-            <Button label={`Rematch · ${seconds}s`} onPress={() => onAnswer(true)} />
+            <Button label={t("game.rematchTimer", { s: seconds })} onPress={() => onAnswer(true)} />
           </View>
           <View style={{ flex: 1 }}>
             <Button label={t("common.noThanks")} variant="ghost" onPress={() => onAnswer(false)} />

@@ -106,7 +106,7 @@ describe("fetchGame", () => {
 
 describe("RowGoneError", () => {
   it("is distinguishable from an ordinary failure", () => {
-    expect(new api.RowGoneError("game")).toBeInstanceOf(Error);
+    expect(new api.RowGoneError()).toBeInstanceOf(Error);
     expect(new Error("network")).not.toBeInstanceOf(api.RowGoneError);
   });
 });

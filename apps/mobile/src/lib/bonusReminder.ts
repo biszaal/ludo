@@ -45,7 +45,7 @@ const CHANNEL_ID = "daily-bonus";
  *  it names the daily spin instead when spin is on, since that resets at the
  *  same UTC midnight as the chest (growth plan a3: one reminder, not two). */
 function body(streakDay: number, claimable: boolean): string {
-  if (streakDay >= 2) return `Day ${streakDay + 1} of your streak is waiting. Miss a day and it starts over.`;
+  if (streakDay >= 2) return t("notify.bonusBodyStreak", { day: streakDay + 1 });
   const spin = !!useSpin.getState().state?.enabled;
   // With today's chest claimed, tomorrow's amount is known (the next rung), so
   // say it: "75 coins" is a reason to come back, "free coins" is a slogan. An
