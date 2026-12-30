@@ -183,6 +183,14 @@ function interpolate(template: string, params?: Params): string {
 }
 
 /**
+ * A phone takes the direction of a line from its first letter. An Urdu line that opens
+ * with a player's name ("Maya کے ساتھ کھیلیں") would be laid out left to right, with its
+ * words in the wrong order, so it gets an invisible mark that says which way it reads.
+ */
+const RIGHT_TO_LEFT = "\u200F";
+const STARTS_OTHER_WAY = /^[^\u0600-\u06FF]+[\u0600-\u06FF]/;
+
+/**
  * Look a key up in `locale`, falling back to English.
  *
  * The fallback should be unreachable — the types make a missing key a build
@@ -191,7 +199,9 @@ function interpolate(template: string, params?: Params): string {
  */
 export function translate(locale: Locale, key: StringKey, params?: Params): string {
   const table = TABLES[locale] ?? en;
-  return interpolate(table[key] ?? en[key] ?? key, params);
+  const template = table[key] ?? en[key] ?? key;
+  const text = interpolate(template, params);
+  return STARTS_OTHER_WAY.test(template) ? RIGHT_TO_LEFT + text : text;
 }
 
 /**
