@@ -1,7 +1,5 @@
 # Country Flags Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
 **Goal:** Show a small country flag next to each player's name in online games, on the results screen and in the Friends list.
 
 **Architecture:** The server records each player's country (ISO code only) from Cloudflare's `cf-ipcountry` request header. Hidden quick-match bots get a country that suits their name, from a SQL function. The app renders the code as an emoji flag. Players can hide theirs in Settings.

@@ -25,7 +25,9 @@ import { Dice } from "./Dice";
 import { RollCue } from "./RollCue";
 import { SixCue } from "./SixCue";
 import { homeArrival } from "../render/boardMoments";
+import { DICE_TONES, type DiceTone } from "../lib/diceSound";
 import { sixCue } from "../lib/sixCue";
+import { setDiceTable } from "../lib/sound";
 import { PauseMenu } from "./PauseMenu";
 import { PlayerChip } from "./PlayerChip";
 import { ReactionBar } from "./ReactionBar";
@@ -352,6 +354,14 @@ export function GameView({
   const pot = potFor(stake, state.players.length);
   // Seat each player's profile at the board corner nearest their yard.
   const byColor = useMemo(() => new Map(state.players.map((p) => [p.color, p] as const)), [state.players]);
+
+  // Each die sounds like the roller's own, so load what is at this table before
+  // anybody rolls. In Frenzy only the player's own die is heard.
+  const tones = state.players
+    .filter((p) => !frenzy || p.id === frenzy.me)
+    .map((p) => DICE_TONES[resolveDiceSkin(diceSkinFor?.(p.id) ?? null).id])
+    .join();
+  useEffect(() => setDiceTable(tones ? (tones.split(",") as DiceTone[]) : []), [tones]);
 
   // The board rotates so `viewColor` sits bottom-left; the corner chips follow,
   // so each color's chip stays pinned to its (rotated) yard corner on screen.
