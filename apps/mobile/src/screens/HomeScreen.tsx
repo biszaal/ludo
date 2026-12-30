@@ -1,7 +1,7 @@
 /**
  * Home hub — a genuinely no-scroll arcade lobby in the app's own felt language:
  * status header, the equipped-cosmetics diorama in the lamplight over one
- * dominant PLAY CTA, a terse mode-tile row, and the drawn-glyph dock.
+ * dominant PLAY CTA, a terse mode-tile row, and the dock.
  *
  * The hub fits the window it is given rather than assuming one. We measure the
  * column (window minus safe area minus whatever the ad strip actually claims)
@@ -11,11 +11,9 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Canvas, Group } from "@shopify/react-native-skia";
 import { TableBackground } from "../components/TableBackground";
-import { PawnShape } from "../components/Board";
 import { HeroDiorama } from "../components/HeroDiorama";
 import { PlayCta } from "../components/PlayCta";
 import { ModeTile } from "../components/ModeTile";
@@ -39,15 +37,13 @@ import { GuestBanner, useGuestStrip } from "../components/GuestBanner";
 import { useSavePrompt } from "../lib/useSavePrompt";
 import { savePromptCopy } from "../lib/savePrompt";
 import { AdSlot, useAdSlotHeight } from "../components/AdSlot";
-import { CycleGlyph, PeopleGlyph } from "../components/HomeGlyphs";
 import { ContentColumn } from "../components/ContentColumn";
-import { stillDieColors } from "../components/DieStill";
 import { useLayout } from "../lib/useLayout";
 import { applyPendingUpdate } from "../lib/updates";
 import { homeMetrics, HOME_EVENT_STRIP, HOME_GUEST_STRIP } from "../lib/layout";
 import { useWallet } from "../store/walletStore";
 import { useConfig } from "../store/configStore";
-import { resolveBoardTheme, type BoardTheme } from "../render/boardThemes";
+import { resolveBoardTheme } from "../render/boardThemes";
 import { resolveDiceSkin } from "../render/diceSkins";
 import { useGameStore } from "../store/gameStore";
 import { useFrenzyStore } from "../store/frenzyStore";
@@ -80,7 +76,7 @@ import { WelcomeIntro, type IntroChoice } from "../components/WelcomeIntro";
 import { unannounced } from "../lib/referrals";
 import { useReferrals } from "../store/referralStore";
 import { ReferralNotice } from "../components/ReferralNotice";
-import { font, palette, space } from "../theme";
+import { palette, space } from "../theme";
 import { useT } from "../i18n";
 
 export function HomeScreen() {
@@ -306,9 +302,6 @@ export function HomeScreen() {
   // frame, before onLayout lands.
   const [columnH, setColumnH] = useState(0);
   const metrics = homeMetrics((columnH || windowH - insets.top - insets.bottom) - stripH - adH, scale);
-  // Tile art tracks the budgeted tile, so a compressed row shrinks its glyphs
-  // with it instead of pressing fixed-size art against the label.
-  const tileK = metrics.tile / Math.round(96 * scale);
 
   // Balance freshness: on mount, and again whenever a game hands us back home
   // (the online store refreshes on finish; this catches stake debits too).
@@ -375,7 +368,7 @@ export function HomeScreen() {
     })();
   }, [invitePending, onlineStatus]);
 
-  // Warm the presence map so the friends-online line is real, not stale.
+  // Warm the presence map so the friends-online number is real, not stale.
   useEffect(() => pollPresence(), []);
 
   // Landing on Home is the moment an unsafe app becomes a safe one: no game of
@@ -479,37 +472,25 @@ export function HomeScreen() {
         </View>
 
         <PlayCta stake={stake} busy={connecting} onPress={() => openQuick(2)} height={metrics.cta} />
-
-        {/* Real presence only — invisible (not collapsed) at zero so the layout
-            never reflows and the number is never faked. The budget drops the
-            row entirely on a screen too short to spare it. */}
-        {metrics.presence > 0 && (
-          <View style={{ height: metrics.presence, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, opacity: onlineCount > 0 ? 1 : 0 }}>
-            <View style={{ width: 7, height: 7, borderRadius: 3.5, backgroundColor: "#4ADE80" }} />
-            <Text style={{ fontFamily: font.medium, fontSize: s(13), color: palette.mutedSteel }}>
-              {onlineCount === 1 ? "1 friend online" : `${onlineCount} friends online`}
-            </Text>
-          </View>
-        )}
       </View>
 
       {/* Mode tiles — three across, deliberately equal (hub-only allowance). */}
       <View style={{ flexDirection: "row", gap: space.sm, paddingHorizontal: space.lg, paddingTop: metrics.gap }}>
         <ModeTile
           label={t("home.playVsAi")}
-          glyph={<VsAiGlyph theme={boardTheme} scale={scale * tileK} />}
+          picture="vs"
           onPress={() => setSheetMode("ai")}
           height={metrics.tile}
         />
         <ModeTile
           label={t("home.passAndPlay")}
-          glyph={<CycleGlyph size={Math.round(28 * scale * tileK)} />}
+          picture="pass"
           onPress={() => setSheetMode("pass")}
           height={metrics.tile}
         />
         <ModeTile
           label={t("home.friendsRoom")}
-          glyph={<PeopleGlyph size={Math.round(28 * scale * tileK)} />}
+          picture="room"
           onPress={() => setRoomSheet(true)}
           height={metrics.tile}
         />
@@ -547,7 +528,6 @@ export function HomeScreen() {
           active="home"
           requestCount={requestCount}
           onlineCount={onlineCount}
-          equipped={stillDieColors(diceSkin, boardTheme)}
           height={metrics.dock}
         />
       </View>
@@ -642,21 +622,5 @@ export function HomeScreen() {
         />
       )}
     </SafeAreaView>
-  );
-}
-
-/** Two pawns squaring off — the vs-AI tile art, in the equipped theme. */
-function VsAiGlyph({ theme, scale = 1 }: { theme: BoardTheme; scale?: number }) {
-  return (
-    <Canvas style={{ width: 44 * scale, height: 32 * scale }}>
-      <Group transform={[{ scale }]}>
-        <Group transform={[{ translateX: 30 }, { translateY: 20 }]}>
-          <PawnShape r={9} color={theme.team.blue} />
-        </Group>
-        <Group transform={[{ translateX: 14 }, { translateY: 22 }]}>
-          <PawnShape r={11} color={theme.team.red} />
-        </Group>
-      </Group>
-    </Canvas>
   );
 }

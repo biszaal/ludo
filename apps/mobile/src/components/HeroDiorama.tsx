@@ -1,22 +1,28 @@
 /**
- * The hub's centerpiece: the player's EQUIPPED board, pawns and die staged in
- * the table's lamplight — a showcase of real cosmetics, never stock art. Pure
- * still-life on one Canvas; the parent measures and passes the box.
+ * The hub's centerpiece: the player's EQUIPPED board, pawns and die staged in the
+ * table's lamplight — a showcase of real cosmetics, never stock art. The board and
+ * pawns are a still-life on one Canvas; the die on the near corner is the game's
+ * own, lying on a 6, so it is the one this player rolls (2D, if they chose that).
+ * The parent measures and passes the box; lib/homeArt.ts says where things stand.
  */
 
-import { Canvas, Circle, Group } from "@shopify/react-native-skia";
-import { BoardSurface, PawnShape } from "./Board";
-import { DieStill, stillDieColors } from "./DieStill";
+import { View } from "react-native";
+import { BlurMask, Canvas, Group, RoundedRect } from "@shopify/react-native-skia";
+import { BoardSurface, PawnShape, plateRadius } from "./Board";
+import { Dice } from "./Dice";
+import { heroLayout } from "../lib/homeArt";
 import type { BoardTheme } from "../render/boardThemes";
 import type { DiceSkin } from "../render/diceSkins";
+
+/** The casual angle the board was put down at. */
+const TILT = -0.05;
 
 interface HeroDioramaProps {
   theme: BoardTheme;
   diceSkin: DiceSkin;
   width: number;
   height: number;
-  /** >1 on tablets: lets the board fill more of the box and the pieces grow,
-   *  so a big screen shows a substantial still-life rather than a tiny one. */
+  /** >1 on tablets, where the board fills more of the box. */
   scale?: number;
 }
 
@@ -24,46 +30,28 @@ export function HeroDiorama({ theme, diceSkin, width, height, scale = 1 }: HeroD
   // Skia canvases at zero size on the first frame are a known trap.
   if (width <= 0 || height <= 0) return null;
 
-  const big = scale > 1;
-  const board = Math.min(width * (big ? 0.72 : 0.62), height * 0.82);
-  const cx = width / 2;
-  const cy = height / 2;
-  const die = stillDieColors(diceSkin, theme);
-  const dieSize = Math.max(30, Math.min(44 * scale, board * 0.26));
-  const pawnR = Math.max(16, Math.min(26 * scale, board * 0.15));
-
+  const { board, cx, cy, pawns, die } = heroLayout(width, height, scale > 1);
+  const r = plateRadius(board);
+  const soft = board / 262; // the shadow was drawn for a board this size
   return (
-    <Canvas style={{ width, height }}>
-      {/* Table shadow pooling under the board. */}
-      <Group transform={[{ translateX: cx }, { translateY: cy + board * 0.5 }, { scaleY: 0.22 }]}>
-        <Circle cx={0} cy={0} r={board * 0.62} color="rgba(0,0,0,0.22)" />
-      </Group>
-
-      {/* The equipped board, dealt onto the felt at a casual angle. */}
-      <Group
-        origin={{ x: cx, y: cy }}
-        transform={[{ translateX: cx - board / 2 }, { translateY: cy - board / 2 }, { rotate: -0.05 }]}
-      >
-        <BoardSurface size={board} theme={theme} />
-      </Group>
-
-      {/* Opponents' pawns peeking from behind the far corner… */}
-      <Group transform={[{ translateX: cx + board * 0.42 }, { translateY: cy - board * 0.34 }]}>
-        <PawnShape r={pawnR * 0.55} color={theme.team.green} />
-      </Group>
-      <Group transform={[{ translateX: cx + board * 0.52 }, { translateY: cy - board * 0.18 }]}>
-        <PawnShape r={pawnR * 0.68} color={theme.team.blue} />
-      </Group>
-
-      {/* …your pawn up front, biggest piece on the table… */}
-      <Group transform={[{ translateX: cx - board * 0.52 }, { translateY: cy + board * 0.36 }]}>
-        <PawnShape r={pawnR} color={theme.team.red} />
-      </Group>
-
-      {/* …and your die, freshly landed on 6. */}
-      <Group transform={[{ translateX: cx + board * 0.48 }, { translateY: cy + board * 0.34 }, { rotate: 0.16 }]}>
-        <DieStill size={dieSize} face={die.face} pip={die.pip} />
-      </Group>
-    </Canvas>
+    // Decoration: nothing here is pressed, and the die would read as a button.
+    <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width, height }}>
+      <Canvas style={{ width, height }}>
+        <Group transform={[{ translateX: cx }, { translateY: cy }, { rotate: TILT }, { translateX: -board / 2 }, { translateY: -board / 2 }]}>
+          <RoundedRect x={2 * soft} y={10 * soft} width={board - 4 * soft} height={board - 2 * soft} r={r} color="rgba(3,6,24,0.62)">
+            <BlurMask blur={11 * soft} style="normal" />
+          </RoundedRect>
+          <BoardSurface size={board} theme={theme} />
+        </Group>
+        {pawns.map((p) => (
+          <Group key={p.team} transform={[{ translateX: p.x }, { translateY: p.y }]}>
+            <PawnShape r={p.r} color={theme.team[p.team]} />
+          </Group>
+        ))}
+      </Canvas>
+      <View style={{ position: "absolute", left: die.x - die.size / 2, top: die.y - die.size / 2 }}>
+        <Dice value={6} size={die.size} theme={theme} skin={diceSkin} still muted />
+      </View>
+    </View>
   );
 }

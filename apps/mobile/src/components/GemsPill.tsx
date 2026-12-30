@@ -12,13 +12,13 @@
 import { Pressable, Text, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { GemGlyph } from "./GemGlyph";
-import { PILL_SLOP, PillPlaceholder } from "./CoinsPill";
+import { PILL_ICON, PILL_SLOP, PillFace, PillPlaceholder } from "./CoinsPill";
 import { useWallet } from "../store/walletStore";
 import { useWalletPulse } from "./WalletPulse";
 import { useCosmeticsUI } from "../store/cosmeticsUI";
 import { goToTab } from "./TabDock";
 import { formatCompact } from "../lib/format";
-import { font, palette, radius, space } from "../theme";
+import { font, palette } from "../theme";
 
 export function GemsPill({
   compact = false,
@@ -47,25 +47,12 @@ export function GemsPill({
 
   const body = (pressed: boolean) => (
     <Animated.View style={pulse.style}>
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 5,
-          paddingHorizontal: compact ? space.sm : space.md,
-          paddingVertical: compact ? 4 : 6,
-          borderRadius: radius.pill,
-          backgroundColor: palette.liftedSlate,
-          borderTopWidth: 1,
-          borderTopColor: "rgba(255,255,255,0.10)",
-          opacity: pressed ? 0.75 : 1,
-        }}
-      >
-        <GemGlyph size={compact ? 14 : 16} />
+      <PillFace compact={compact} pressed={pressed}>
+        <GemGlyph size={compact ? 16 : PILL_ICON} />
         <Text style={{ fontFamily: font.mono, fontSize: compact ? 13 : 15, color: palette.porcelain }}>
           {formatCompact(pulse.shown ?? gems)}
         </Text>
-      </View>
+      </PillFace>
     </Animated.View>
   );
 

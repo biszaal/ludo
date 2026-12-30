@@ -74,9 +74,9 @@ describe("tabNavOp", () => {
 
 describe("dockClearance", () => {
   it("reserves the tray, its padding and the home indicator", () => {
-    // 64pt tray + 8 above it + a 34pt indicator, which stands in for the
+    // 68pt tray + 8 above it + a 34pt indicator, which stands in for the
     // bottom pad rather than stacking on top of it.
-    expect(dockClearance(1, 34)).toBe(106);
+    expect(dockClearance(1, 34)).toBe(110);
   });
 
   it("scales the tray with the screen", () => {
@@ -84,6 +84,6 @@ describe("dockClearance", () => {
   });
 
   it("keeps a floor under the padding when there is no inset", () => {
-    expect(dockClearance(1, 0)).toBe(80);
+    expect(dockClearance(1, 0)).toBe(84);
   });
 });

@@ -18,17 +18,12 @@
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { HomeDock } from "./HomeDock";
-import { stillDieColors } from "./DieStill";
 import { incomingRequests, onlineFriendCount } from "../lib/friendship";
 import { activeTabFor, dockClearance, dockTrayHeight, tabNavOp, DOCK_PAD } from "../lib/tabs";
 import type { TabName } from "../lib/tabs";
 import { useLayout } from "../lib/useLayout";
-import { resolveBoardTheme } from "../render/boardThemes";
-import { resolveDiceSkin } from "../render/diceSkins";
 import { useFriends } from "../store/friendsStore";
 import { useNav, type ScreenName } from "../store/navStore";
-import { useProfile } from "../store/profileStore";
-import { useSettings } from "../store/settingsStore";
 import { space } from "../theme";
 
 /**
@@ -62,9 +57,6 @@ export function TabDock({ current }: { current: ScreenName }) {
   const { scale } = useLayout();
   const insets = useSafeAreaInsets();
 
-  const boardTheme = resolveBoardTheme(useSettings((s) => s.boardThemeId));
-  const diceSkin = resolveDiceSkin(useProfile((s) => s.diceSkinId));
-
   const friendships = useFriends((s) => s.friendships);
   const myUserId = useFriends((s) => s.userId);
   const presence = useFriends((s) => s.presence);
@@ -93,7 +85,6 @@ export function TabDock({ current }: { current: ScreenName }) {
         onAccount={() => go(current, "account")}
         requestCount={requestCount}
         onlineCount={onlineCount}
-        equipped={stillDieColors(diceSkin, boardTheme)}
         height={dockTrayHeight(scale)}
         active={activeTabFor(current)}
       />
