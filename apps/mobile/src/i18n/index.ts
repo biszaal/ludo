@@ -84,6 +84,14 @@ export function isRtl(locale: Locale): boolean {
   return RTL.has(locale);
 }
 
+const LATIN: ReadonlySet<Locale> = new Set<Locale>(["en", "es", "pt-BR"]);
+
+/** Scripts that join their letters. Letter spacing pulls them apart, so it has to be 0,
+ *  and on Android they need taller lines. */
+export function joinsLetters(locale: Locale): boolean {
+  return !LATIN.has(locale);
+}
+
 /**
  * Pick a locale from the device's preferences.
  *
@@ -233,4 +241,16 @@ export function plural(
  */
 export function colorLabel(color: "red" | "green" | "yellow" | "blue"): string {
   return t(`color.${color}` as StringKey);
+}
+
+type Place = 1 | 2 | 3 | 4;
+
+/** A finishing place inside a sentence: "You finished 2nd". */
+export function placeWord(place: number): string {
+  return t(`place.${place as Place}`);
+}
+
+/** A finishing place on its own, in a narrow column. */
+export function placeShort(place: number): string {
+  return t(`place.short${place as Place}`);
 }

@@ -35,6 +35,7 @@ import { useOnlineStore } from "../store/onlineStore";
 import { useNav } from "../store/navStore";
 import { useSettings } from "../store/settingsStore";
 import { PushPrompt } from "./pushPrompt";
+import { t } from "../i18n";
 
 /**
  * One report per process. Friends, the invite sheet, and the settings toggle
@@ -111,7 +112,7 @@ export async function registerForPush(): Promise<boolean> {
     if (Platform.OS === "android") {
       step = "channel";
       await N.setNotificationChannelAsync("default", {
-        name: "Invites and friends",
+        name: t("settings.notificationsInvites"),
         importance: N.AndroidImportance.DEFAULT,
       });
     }

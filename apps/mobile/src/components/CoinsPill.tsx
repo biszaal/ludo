@@ -13,6 +13,7 @@ import { Slab } from "./Slab";
 import { useWalletPulse } from "./WalletPulse";
 import { formatCompact } from "../lib/format";
 import { font, palette, radius, space } from "../theme";
+import { useT } from "../i18n";
 
 /** Pass `onPress` to make the pill a doorway to the Get Coins sheet. A dot
  *  marks an unclaimed daily bonus so the balance itself is the entry point. */
@@ -33,10 +34,12 @@ export function CoinsPill({
   /** Keep the old number while the coins that raised it are still on their way. */
   wait?: boolean;
 }) {
+  const t = useT();
   const balance = useWallet((s) => s.balance);
   const bonusClaimable = useWallet((s) => s.bonusClaimable);
   const pulse = useWalletPulse(balance, nudge, wait);
   if (balance === null) return placeholder ? <PillPlaceholder compact={compact} width={compact ? 64 : 88} /> : null;
+  const coins = t("coins.count", { count: balance });
 
   const body = (pressed: boolean) => (
     <Animated.View style={pulse.style}>
@@ -62,12 +65,12 @@ export function CoinsPill({
   );
 
   if (!onPress) {
-    return <View accessibilityLabel={`${balance} coins`}>{body(false)}</View>;
+    return <View accessibilityLabel={coins}>{body(false)}</View>;
   }
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={bonusClaimable ? `${balance} coins, daily bonus ready` : `${balance} coins, get more`}
+      accessibilityLabel={`${coins}, ${bonusClaimable ? t("home.dailyBonusReady") : t("coins.getCoins")}`}
       onPress={onPress}
       hitSlop={PILL_SLOP}
     >

@@ -33,7 +33,7 @@ import { formatCompact } from "../lib/format";
 import { potFor } from "../lib/economy";
 import { useLayout } from "../lib/useLayout";
 import { font, palette, radius, space, teamColor } from "../theme";
-import { colorLabel, useT } from "../i18n";
+import { colorLabel, plural, useT } from "../i18n";
 
 
 export function LobbyScreen() {
@@ -84,7 +84,7 @@ export function LobbyScreen() {
           ? t("lobby.closeRoomBody")
           : t("lobby.leaveRoomBody"),
         confirmLabel: isHost ? t("lobby.closeRoom") : t("lobby.leave"),
-        cancelLabel: "Stay",
+        cancelLabel: t("common.stay"),
         destructive: true,
       });
       if (ok) leave();
@@ -211,15 +211,15 @@ export function LobbyScreen() {
                 <Text style={{ fontFamily: font.mono, fontSize: 18, color: "#F5C542" }}>
                   {formatCompact(potFor(stake, Math.max(lobby.length, 2)))}
                 </Text>
-                <Text style={{ fontFamily: font.regular, fontSize: 13, color: palette.mutedSteel }}>pot</Text>
+                <Text style={{ fontFamily: font.regular, fontSize: 13, color: palette.mutedSteel }}>{t("lobby.pot")}</Text>
               </View>
               <Text style={{ fontFamily: font.regular, fontSize: 12, color: palette.mutedSteel }}>
-                Everyone pays {formatCompact(stake)} when the game starts.
+                {t("lobby.everyonePays", { coins: formatCompact(stake) })}
               </Text>
             </>
           ) : (
             <Text style={{ fontFamily: font.regular, fontSize: 13, color: palette.mutedSteel }}>
-              Friendly game — no coins at stake.
+              {t("lobby.friendlyGame")}
             </Text>
           )}
         </View>
@@ -227,7 +227,7 @@ export function LobbyScreen() {
         {/* Players */}
         <View style={[{ gap: space.sm }, isTablet ? { marginVertical: space.xxl } : { flexGrow: 1, justifyContent: "center" }]}>
           <Text style={{ fontFamily: font.medium, fontSize: 13, color: palette.mutedSteel }}>
-            PLAYERS ({lobby.length}/4)
+            {t("game.players").toUpperCase()} ({lobby.length}/4)
           </Text>
           {lobby.map((p, i) => {
             const color = previewColors[i] ?? p.color;
@@ -255,10 +255,10 @@ export function LobbyScreen() {
                     <Text style={{ fontFamily: font.regular, fontSize: 12, color: palette.mutedSteel }}>{colorLabel(color)}</Text>
                   ) : null}
                 </View>
-                {p.is_bot ? <Tag label="Bot" /> : null}
-                {!p.is_bot && !p.is_connected && p.user_id !== userId ? <Tag label="Away" /> : null}
-                {p.user_id === userId ? <Tag label="You" /> : null}
-                {p.is_host ? <Tag label="Host" /> : null}
+                {p.is_bot ? <Tag label={t("lobby.bot")} /> : null}
+                {!p.is_bot && !p.is_connected && p.user_id !== userId ? <Tag label={t("lobby.away")} /> : null}
+                {p.user_id === userId ? <Tag label={t("lobby.you")} /> : null}
+                {p.is_host ? <Tag label={t("lobby.host")} /> : null}
                 {/* No friend request to a bot. */}
                 {p.user_id !== userId && !p.is_bot ? <AddFriendButton userId={p.user_id} /> : null}
               </Surface3D>
@@ -288,7 +288,7 @@ export function LobbyScreen() {
                   read as a stranger walking in. */}
               {canFill ? (
                 <SettingRow
-                  label={`Fill ${emptySlots === 1 ? "the empty seat" : `${emptySlots} empty seats`} with bots`}
+                  label={plural("lobby.fill_one", "lobby.fill_other", emptySlots)}
                   hint={t("lobby.botsVisibleHint")}
                   value={fillWithBots}
                   onChange={setFillWithBots}
@@ -299,10 +299,10 @@ export function LobbyScreen() {
                   starting || full
                     ? t("common.starting")
                     : fill
-                      ? `Start with ${lobby.length} + ${emptySlots} ${emptySlots === 1 ? "bot" : "bots"}`
+                      ? plural("lobby.startWithBots_one", "lobby.startWithBots_other", emptySlots, { people: lobby.length })
                       : lobby.length < 2
                         ? t("lobby.needTwoPlayers")
-                        : `Start with ${lobby.length}`
+                        : t("lobby.startWith", { count: lobby.length })
                 }
                 onPress={() => void start(fill)}
                 disabled={!canStart}
@@ -317,7 +317,7 @@ export function LobbyScreen() {
             </>
           ) : (
             <Text style={{ fontFamily: font.medium, fontSize: 15, color: palette.porcelain, textAlign: "center" }}>
-              Waiting for the host to start…
+              {t("lobby.waitingHostStart")}
             </Text>
           )}
         </View>

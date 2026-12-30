@@ -138,12 +138,12 @@ export function PauseMenu({ onResume, onLeave, confirmLeave = false, forfeitCoin
           <View style={{ gap: space.sm }}>
             <Text style={{ fontFamily: font.medium, fontSize: 15, color: palette.porcelain, textAlign: "center" }}>
               {forfeitCoins > 0
-                ? `Leave now and your ${forfeitCoins}-coin entry is gone — you can't win it back. The others keep playing.`
+                ? t("game.leaveForfeitBody", { coins: forfeitCoins })
                 : t("game.leaveMatchBody")}
             </Text>
             <View style={{ flexDirection: "row", gap: space.sm }}>
               <View style={{ flex: 1 }}>
-                <Button label="Stay" variant="ghost" onPress={() => setConfirming(false)} />
+                <Button label={t("common.stay")} variant="ghost" onPress={() => setConfirming(false)} />
               </View>
               <View style={{ flex: 1 }}>
                 <Button label={t("lobby.leave")} color={teamColor.red} textColor={palette.porcelain} onPress={onLeave} />

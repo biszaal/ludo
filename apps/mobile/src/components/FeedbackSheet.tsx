@@ -89,8 +89,7 @@ export function FeedbackSheet({ onClose }: { onClose: () => void }) {
     return (
       <Sheet onClose={onClose} title={t("feedback.thanks")}>
         <Text style={{ fontFamily: font.regular, fontSize: 14, color: palette.porcelain }}>
-          That's with us. A person reads every one of these
-          {email.trim() ? ", and we'll reply to " + email.trim() + " if there's anything to say" : ""}.
+          {email.trim() ? t("feedback.sentReply", { email: email.trim() }) : t("feedback.sent")}
         </Text>
         <Button label={t("common.done")} onPress={onClose} />
       </Sheet>
@@ -100,7 +99,7 @@ export function FeedbackSheet({ onClose }: { onClose: () => void }) {
   return (
     <Sheet onClose={onClose} title={t("settings.sendFeedback")} keyboardAvoiding>
       <Text style={{ fontFamily: font.regular, fontSize: 13, color: palette.mutedSteel }}>
-        A bug, an idea, or a game that went wrong — tell us what happened and we'll read it.
+        {t("feedback.intro")}
       </Text>
 
       <Field
@@ -119,7 +118,7 @@ export function FeedbackSheet({ onClose }: { onClose: () => void }) {
       />
       {message.length >= COUNTER_FROM ? (
         <Text style={{ fontFamily: font.mono, fontSize: 11, color: palette.mutedSteel, textAlign: "right" }}>
-          {MESSAGE_MAX - message.length} left
+          {t("feedback.charsLeft", { n: MESSAGE_MAX - message.length })}
         </Text>
       ) : null}
 
@@ -143,7 +142,7 @@ export function FeedbackSheet({ onClose }: { onClose: () => void }) {
 
       <View style={{ paddingTop: space.xs }}>
         <Text style={{ fontFamily: font.regular, fontSize: 11, color: palette.mutedSteel }}>
-          Your app version and phone model are attached, so we can tell which build a bug came from.
+          {t("feedback.attached")}
         </Text>
       </View>
     </Sheet>

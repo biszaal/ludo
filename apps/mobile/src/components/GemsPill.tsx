@@ -19,6 +19,7 @@ import { useCosmeticsUI } from "../store/cosmeticsUI";
 import { goToTab } from "./TabDock";
 import { formatCompact } from "../lib/format";
 import { font, palette } from "../theme";
+import { plural, useT } from "../i18n";
 
 export function GemsPill({
   compact = false,
@@ -36,10 +37,12 @@ export function GemsPill({
   /** Keep the old number while the gems that raised it are still on their way. */
   wait?: boolean;
 }) {
+  const t = useT();
   const gems = useWallet((s) => s.gems);
   const setTab = useCosmeticsUI((s) => s.setTab);
   const pulse = useWalletPulse(gems, nudge, wait);
   if (gems === null) return placeholder ? <PillPlaceholder compact={compact} width={compact ? 56 : 88} /> : null;
+  const label = plural("gems.count_one", "gems.count_other", gems);
 
   const press =
     onPress ??
@@ -60,10 +63,10 @@ export function GemsPill({
   );
 
   if (press === undefined) {
-    return <View accessibilityLabel={`${gems} gems`}>{body(false)}</View>;
+    return <View accessibilityLabel={label}>{body(false)}</View>;
   }
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${gems} gems, get more`} onPress={press} hitSlop={PILL_SLOP}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${label}, ${t("gems.getGems")}`} onPress={press} hitSlop={PILL_SLOP}>
       {({ pressed }) => body(pressed)}
     </Pressable>
   );

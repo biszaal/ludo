@@ -6,6 +6,8 @@
  * of these states.
  */
 
+import { plural } from "../i18n";
+
 export interface FriendshipRow {
   id: string;
   requester_user_id: string;
@@ -100,5 +102,5 @@ export const MIN_GAMES_FOR_RECORD = 5;
 
 export function formatRecord(gamesPlayed: number, gamesWon: number): string | null {
   if (gamesPlayed < MIN_GAMES_FOR_RECORD) return null;
-  return `${gamesPlayed} played · ${gamesWon} ${gamesWon === 1 ? "win" : "wins"}`;
+  return plural("friends.record_one", "friends.record_other", gamesWon, { played: gamesPlayed });
 }
