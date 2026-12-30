@@ -24,6 +24,11 @@ const SIZES = {
   small: { height: 94, area: 58, top: 6, avatar: 55, board: 59, dice: 49, price: 12.5, note: 12 },
 } as const;
 
+/** Holds a tile's place until it is drawn. */
+export function TilePlace({ width, scale, small = false }: { width: number; scale: number; small?: boolean }) {
+  return <View style={{ width, height: SIZES[small ? "small" : "shop"].height * scale, borderRadius: TILE_RAD, backgroundColor: "rgba(40,48,61,0.75)" }} />;
+}
+
 interface ShopTileProps {
   category: CosmeticCategory;
   item: CosmeticItem;

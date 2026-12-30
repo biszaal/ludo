@@ -80,7 +80,7 @@ export function BuyWindow({ category, item, shop, withSet, onWithSet, onClose, o
       footer={
         <View style={{ gap }}>
           {problem ? (
-            <Text accessibilityLiveRegion="polite" style={{ fontFamily: font.medium, fontSize: 13.5 * scale, color: PROBLEM, textAlign: "center" }}>
+            <Text maxFontSizeMultiplier={1.4} accessibilityLiveRegion="polite" style={{ fontFamily: font.medium, fontSize: 13.5 * scale, color: PROBLEM, textAlign: "center" }}>
               {problem}
             </Text>
           ) : null}
@@ -90,7 +90,7 @@ export function BuyWindow({ category, item, shop, withSet, onWithSet, onClose, o
               <MoneyKey quote={q} busy={busy} height={keyHeight} scale={scale} onUnlock={() => void unlock()} onGet={() => onGet(q.currency)} />
             </View>
           </View>
-          <Text style={{ fontFamily: font.medium, fontSize: 12.5 * scale, color: palette.mutedSteel, textAlign: "center", marginHorizontal: 6 }}>
+          <Text maxFontSizeMultiplier={1.3} style={{ fontFamily: font.medium, fontSize: 12.5 * scale, color: palette.mutedSteel, textAlign: "center", marginHorizontal: 6 }}>
             {t("shop.onlyLooks")}
           </Text>
         </View>

@@ -8,7 +8,7 @@ import { View } from "react-native";
 import { Canvas } from "@shopify/react-native-skia";
 import { AvatarGlyph } from "./Avatar";
 import { BoardSurface, plateRadius } from "./Board";
-import { Dice } from "./Dice";
+import { LyingDie } from "./Dice";
 import { resolveBoardTheme } from "../render/boardThemes";
 import { resolveDiceSkin } from "../render/diceSkins";
 import { DIE_SHAPE } from "../render/dieRoll";
@@ -84,7 +84,7 @@ function StillDie({ id, size }: { id: string; size: number }) {
   const edge = Math.round((size * 0.86) / width);
   return (
     <View collapsable={false} pointerEvents="none" style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
-      <Dice value={6} size={edge} theme={resolveBoardTheme(board)} skin={resolveDiceSkin(id)} still muted />
+      <LyingDie value={6} size={edge} theme={resolveBoardTheme(board)} skin={resolveDiceSkin(id)} />
     </View>
   );
 }

@@ -83,7 +83,6 @@ export const en = {
   "home.manageFriends": "Manage friends",
   "home.howToPlay": "How to play",
   "home.settings": "Settings",
-  "home.shop": "Shop",
   "home.stats": "Stats",
   "home.dailyBonus": "Daily bonus",
   "event.doubleClaim": "Double Daily Bonus weekend! Claim 2× coins today — then try your Free Spin.",
@@ -97,7 +96,6 @@ export const en = {
   "event.friendsPlay": "New Year weekend: finish a game with a friend today for {coins} coins.",
   "event.friendsTomorrow": "Friend bonus collected. Play a friend again tomorrow for {coins} more coins.",
   "home.dailyBonusReady": "Daily bonus ready",
-  "home.claimNow": "Claim now",
   "home.claiming": "Claiming…",
   "home.backTomorrow": "Back tomorrow",
   "home.openToClaim": "Open to claim your first day",
@@ -577,7 +575,6 @@ export const en = {
   "common.done": "Done",
   "feedback.stillWaiting": "Still waiting on the network. If it doesn't arrive we'd rather have it twice than not at all.",
   "home.home": "Home",
-  "shop.notEnough": "Not enough {unit}",
 
   "account.savedFollows": "Saved. Your coins, gems and looks now follow this account to any phone.",
   "account.confirmLinkEmail": "Almost there — tap the link in your email to confirm, then you can sign in on any device.",

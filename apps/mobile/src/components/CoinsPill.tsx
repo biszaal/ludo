@@ -43,7 +43,7 @@ export function CoinsPill({
       <PillFace compact={compact} pressed={pressed}>
         <CoinGlyph size={compact ? 16 : PILL_ICON} />
         {/* Compact form here; the sheet this opens shows the exact number. */}
-        <Text style={{ fontFamily: font.mono, fontSize: compact ? 13 : 15, color: palette.porcelain }}>
+        <Text maxFontSizeMultiplier={1.2} style={{ fontFamily: font.mono, fontSize: compact ? 13 : 15, color: palette.porcelain }}>
           {formatCompact(pulse.shown ?? balance)}
         </Text>
         {onPress && bonusClaimable ? (

@@ -7,7 +7,7 @@
  * once, at its largest, and then only moved and made smaller.
  */
 
-import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, Text, View, type ScrollViewInstance } from "react-native";
 import Animated, { Easing, FadeInDown, FadeOut, interpolate, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -19,7 +19,7 @@ import { ItemPicture } from "./ItemPicture";
 import { SetSwitch } from "./SetSwitch";
 import { PROBLEM } from "./SetupParts";
 import { CloseGlyph, usePresented } from "./Sheet";
-import { ShopTile } from "./ShopTile";
+import { ShopTile, TilePlace } from "./ShopTile";
 import { Slab } from "./Slab";
 import { TableBackground } from "./TableBackground";
 import { cosmeticItems, itemStatus, quote, sellableItems, type CosmeticCategory, type CosmeticItem, type PriceCurrency } from "../lib/cosmetics";
@@ -27,6 +27,7 @@ import { heroLayout } from "../lib/homeArt";
 import { DICE_LANDING_MS, DICE_SETTLE_MS } from "../lib/moveTiming";
 import { AVATAR_MOST, DIE_MOST, SCENE, tableScene, type Place } from "../lib/tableScene";
 import type { Cosmetics, Equipped } from "../lib/useCosmetics";
+import { useFilling } from "../lib/useFilling";
 import { useLayout } from "../lib/useLayout";
 import { useEffectsTier } from "../lib/useMotion";
 import { resolveBoardTheme } from "../render/boardThemes";
@@ -39,12 +40,10 @@ const SIDE = 16;
 const COLS = 4;
 const GAP = 8;
 const TILE = 94;
-/** Tiles drawn at once; the rest follow while the page is already on screen. */
-const FIRST = 16;
 /** Shorter screens than this get a smaller table. */
 const SHORT = 700;
-/** The felt behind the last tiles, which fade into it above the key. */
-const FELT = "26,36,67";
+/** The last tiles fade into the table above the key: its own colours that far down. */
+const FELT_FADE = "linear-gradient(rgba(22,28,42,0), #161C2A 24px, #14171C)";
 
 const PARTS: { key: CosmeticCategory; label: StringKey }[] = [
   { key: "avatar", label: "shop.avatars" },
@@ -177,11 +176,12 @@ export function PreviewTable({ shop, start, withSet, onWithSet, onTry, onBought,
             onPress={onPress}
             room={(tried ? footHeight + 34 : 20) + insets.bottom}
           />
-
-          {tried && q ? (
-            <View pointerEvents="box-none" style={{ position: "absolute", left: 0, right: 0, bottom: 0, paddingTop: slim ? 20 : 26, paddingHorizontal: SIDE, paddingBottom: insets.bottom + (slim ? 8 : 6), backgroundImage: `linear-gradient(rgba(${FELT},0), rgb(${FELT}) 24px, rgb(${FELT}))` }}>
+        </ContentColumn>
+        {tried && q ? (
+          <View pointerEvents="box-none" style={{ position: "absolute", left: 0, right: 0, bottom: 0, paddingTop: slim ? 20 : 26, paddingBottom: insets.bottom + (slim ? 8 : 6), backgroundImage: FELT_FADE }}>
+            <ContentColumn style={{ paddingHorizontal: SIDE }}>
               {problem ? (
-                <Text accessibilityLiveRegion="polite" style={{ fontFamily: font.medium, fontSize: 13.5 * scale, color: PROBLEM, textAlign: "center", marginBottom: 8 }}>
+                <Text maxFontSizeMultiplier={1.4} accessibilityLiveRegion="polite" style={{ fontFamily: font.medium, fontSize: 13.5 * scale, color: PROBLEM, textAlign: "center", marginBottom: 8 }}>
                   {problem}
                 </Text>
               ) : null}
@@ -195,9 +195,9 @@ export function PreviewTable({ shop, start, withSet, onWithSet, onTry, onBought,
                   <MoneyKey quote={q} busy={buying} height={footHeight} scale={scale} leaves onUnlock={() => void unlock()} onGet={() => onGet(q.currency)} />
                 </View>
               </View>
-            </View>
-          ) : null}
-        </ContentColumn>
+            </ContentColumn>
+          </View>
+        ) : null}
       </SafeAreaView>
     </Animated.View>,
     onClose,
@@ -365,7 +365,7 @@ interface TilesProps {
 function Tiles({ category, items, shop, chosen, tile, scale, room, onPress }: TilesProps) {
   const list = useRef<ScrollViewInstance>(null);
   const row = Math.floor(Math.max(0, items.findIndex((it) => it.id === chosen)) / COLS);
-  const all = useDeferredValue(true, false);
+  const drawn = useFilling(items.length, row * COLS, COLS, COLS);
   const inUse = shop.equipped[category];
   const { catalog } = shop;
   const tiles = useMemo(() => items.map((item) => ({ item, status: itemStatus(item, inUse, catalog) })), [items, inUse, catalog]);
@@ -385,7 +385,7 @@ function Tiles({ category, items, shop, chosen, tile, scale, room, onPress }: Ti
       showsVerticalScrollIndicator={false}
       contentContainerStyle={{ flexDirection: "row", flexWrap: "wrap", gap: GAP, paddingHorizontal: SIDE, paddingTop: 2, paddingBottom: room }}
       onContentSizeChange={() => {
-        if (!all || placed.current) return;
+        if (placed.current) return;
         placed.current = true;
         if (row > 0) list.current?.scrollTo({ y: row * step - 6, animated: false });
       }}
@@ -397,9 +397,13 @@ function Tiles({ category, items, shop, chosen, tile, scale, room, onPress }: Ti
         at.current.seen = e.nativeEvent.layout.height;
       }}
     >
-      {(all ? tiles : tiles.slice(0, FIRST)).map(({ item, status }) => (
-        <ShopTile key={item.id} category={category} item={item} status={status} chosen={item.id === chosen} width={tile} scale={scale} small onPress={onPress} />
-      ))}
+      {tiles.map(({ item, status }, i) =>
+        drawn(i) ? (
+          <ShopTile key={item.id} category={category} item={item} status={status} chosen={item.id === chosen} width={tile} scale={scale} small onPress={onPress} />
+        ) : (
+          <TilePlace key={item.id} width={tile} scale={scale} small />
+        ),
+      )}
     </ScrollView>
   );
 }

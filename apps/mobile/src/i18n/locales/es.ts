@@ -70,7 +70,6 @@ export const es: Strings = {
   "home.manageFriends": "Gestionar amigos",
   "home.howToPlay": "Cómo se juega",
   "home.settings": "Ajustes",
-  "home.shop": "Tienda",
   "home.stats": "Estadísticas",
   "home.dailyBonus": "Bono diario",
   "event.doubleClaim": "¡Fin de semana de Bono Diario Doble! Reclama 2× monedas hoy y luego prueba tu Giro Gratis.",
@@ -84,7 +83,6 @@ export const es: Strings = {
   "event.friendsPlay": "Fin de semana de Año Nuevo: termina una partida con un amigo hoy y gana {coins} monedas.",
   "event.friendsTomorrow": "Bono de amigo conseguido. Juega con un amigo mañana y gana {coins} monedas más.",
   "home.dailyBonusReady": "Bono diario listo",
-  "home.claimNow": "Reclamar",
   "home.claiming": "Reclamando…",
   "home.backTomorrow": "Vuelve mañana",
   "home.openToClaim": "Ábrelo para reclamar tu primer día",
@@ -547,7 +545,6 @@ export const es: Strings = {
   "common.done": "Listo",
   "feedback.stillWaiting": "Todavía esperando la red. Preferimos recibirlo dos veces que no recibirlo.",
   "home.home": "Inicio",
-  "shop.notEnough": "No tienes {unit} suficientes",
 
   "account.savedFollows": "Guardado. Tus monedas, gemas y artículos ahora acompañan a esta cuenta en cualquier teléfono.",
   "account.confirmLinkEmail": "Casi listo — toca el enlace de tu correo para confirmar y ya podrás iniciar sesión en cualquier dispositivo.",

@@ -96,6 +96,7 @@ function DockItem({ picture, label, spoken, onPress, badge = null, active, k }: 
       </View>
       <Text
         numberOfLines={1}
+        maxFontSizeMultiplier={1.2}
         style={{
           fontFamily: active ? font.semibold : font.medium,
           fontSize: Math.max(9.5, Math.min(15, 11.5 * k)),

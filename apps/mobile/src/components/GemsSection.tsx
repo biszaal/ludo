@@ -192,7 +192,7 @@ export function GemsSection() {
   return (
     <View>
       {note ? (
-        <Text accessibilityLiveRegion="polite" style={{ fontFamily: font.semibold, fontSize: 15 * scale, color: palette.porcelain, textAlign: "center", marginBottom: 10 }}>
+        <Text maxFontSizeMultiplier={1.4} accessibilityLiveRegion="polite" style={{ fontFamily: font.semibold, fontSize: 15 * scale, color: palette.porcelain, textAlign: "center", marginBottom: 10 }}>
           {note}
         </Text>
       ) : null}
@@ -230,7 +230,7 @@ export function GemsSection() {
         </Tile>
       ) : null}
 
-      <Text style={{ fontFamily: font.semibold, fontSize: 15 * scale, color: "#DCE2EC", marginTop: 15, marginBottom: 8, marginLeft: 4 }}>
+      <Text maxFontSizeMultiplier={1.3} style={{ fontFamily: font.semibold, fontSize: 15 * scale, color: "#DCE2EC", marginTop: 15, marginBottom: 8, marginLeft: 4 }}>
         {t("gems.exchangeForCoins")}
       </Text>
       <View style={{ flexDirection: "row", gap: GAP }}>
@@ -259,7 +259,7 @@ export function GemsSection() {
         })}
       </View>
 
-      <Text style={{ fontFamily: font.medium, fontSize: 12.5 * scale, color: palette.mutedSteel, marginTop: 14, marginHorizontal: 4 }}>
+      <Text maxFontSizeMultiplier={1.6} style={{ fontFamily: font.medium, fontSize: 12.5 * scale, color: palette.mutedSteel, marginTop: 14, marginHorizontal: 4 }}>
         {t("gems.neverBack")} {t("gems.neverAffectsPlay")}
       </Text>
     </View>

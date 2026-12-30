@@ -68,7 +68,6 @@ export const ptBR: Strings = {
   "home.manageFriends": "Gerenciar amigos",
   "home.howToPlay": "Como jogar",
   "home.settings": "Configurações",
-  "home.shop": "Loja",
   "home.stats": "Estatísticas",
   "home.dailyBonus": "Bônus diário",
   "event.doubleClaim": "Fim de semana do Bônus Diário em Dobro! Resgate 2× moedas hoje e depois tente seu Giro Grátis.",
@@ -82,7 +81,6 @@ export const ptBR: Strings = {
   "event.friendsPlay": "Fim de semana de Ano-Novo: termine uma partida com um amigo hoje e ganhe {coins} moedas.",
   "event.friendsTomorrow": "Bônus de amigo recebido. Jogue com um amigo amanhã e ganhe mais {coins} moedas.",
   "home.dailyBonusReady": "Bônus diário pronto",
-  "home.claimNow": "Resgatar",
   "home.claiming": "Resgatando…",
   "home.backTomorrow": "Volte amanhã",
   "home.openToClaim": "Abra para resgatar o primeiro dia",
@@ -545,7 +543,6 @@ export const ptBR: Strings = {
   "common.done": "Pronto",
   "feedback.stillWaiting": "Ainda esperando a rede. Melhor chegar duas vezes do que não chegar.",
   "home.home": "Início",
-  "shop.notEnough": "{unit} insuficientes",
 
   "account.savedFollows": "Salvo. Suas moedas, gemas e itens agora acompanham esta conta em qualquer celular.",
   "account.confirmLinkEmail": "Quase lá — toque no link do seu e-mail para confirmar e você já poderá entrar em qualquer aparelho.",

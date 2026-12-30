@@ -72,7 +72,6 @@ export const ur: Strings = {
   "home.manageFriends": "دوست سنبھالیں",
   "home.howToPlay": "کیسے کھیلیں",
   "home.settings": "ترتیبات",
-  "home.shop": "دکان",
   "home.stats": "اعداد و شمار",
   "home.dailyBonus": "روزانہ بونس",
   "event.doubleClaim": "ڈبل روزانہ بونس ویک اینڈ! آج 2× سکے لیں — پھر اپنا مفت اسپن آزمائیں۔",
@@ -86,7 +85,6 @@ export const ur: Strings = {
   "event.friendsPlay": "نیو ایئر ویک اینڈ: آج کسی دوست کے ساتھ ایک گیم مکمل کریں اور {coins} سکے پائیں۔",
   "event.friendsTomorrow": "دوست بونس مل گیا۔ کل پھر کسی دوست کے ساتھ کھیلیں اور مزید {coins} سکے پائیں۔",
   "home.dailyBonusReady": "روزانہ بونس تیار",
-  "home.claimNow": "ابھی لیں",
   "home.claiming": "لیا جا رہا ہے…",
   "home.backTomorrow": "کل پھر آئیں",
   "home.openToClaim": "پہلا دن لینے کے لیے کھولیں",
@@ -548,7 +546,6 @@ export const ur: Strings = {
   "common.done": "ہو گیا",
   "feedback.stillWaiting": "ابھی نیٹ ورک کا انتظار ہے۔ نہ پہنچنے سے بہتر ہے دو بار پہنچے۔",
   "home.home": "ہوم",
-  "shop.notEnough": "{unit} کم ہیں",
 
   "account.savedFollows": "محفوظ ہو گیا۔ اب آپ کے سکے، جواہر اور سجاوٹ اس اکاؤنٹ کے ساتھ کسی بھی فون پر جائیں گے۔",
   "account.confirmLinkEmail": "بس تھوڑا اور — اپنے ای میل کے لنک پر دبا کر تصدیق کریں، پھر کسی بھی ڈیوائس پر سائن اِن کر سکتے ہیں۔",

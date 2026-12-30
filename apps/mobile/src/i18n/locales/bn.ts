@@ -68,7 +68,6 @@ export const bn: Strings = {
   "home.manageFriends": "বন্ধু সামলান",
   "home.howToPlay": "কীভাবে খেলবেন",
   "home.settings": "সেটিংস",
-  "home.shop": "দোকান",
   "home.stats": "পরিসংখ্যান",
   "home.dailyBonus": "দৈনিক বোনাস",
   "event.doubleClaim": "ডাবল দৈনিক বোনাস উইকেন্ড! আজ 2× কয়েন নিন — তারপর আপনার ফ্রি স্পিন চেষ্টা করুন।",
@@ -82,7 +81,6 @@ export const bn: Strings = {
   "event.friendsPlay": "নিউ ইয়ার উইকেন্ড: আজ কোনো বন্ধুর সাথে একটি গেম শেষ করুন, {coins}টি কয়েন পান।",
   "event.friendsTomorrow": "বন্ধু বোনাস পেয়েছেন। কাল আবার বন্ধুর সাথে খেলুন, আরও {coins}টি কয়েন পান।",
   "home.dailyBonusReady": "দৈনিক বোনাস তৈরি",
-  "home.claimNow": "এখনই নিন",
   "home.claiming": "নেওয়া হচ্ছে…",
   "home.backTomorrow": "কাল আবার আসুন",
   "home.openToClaim": "প্রথম দিনটি নিতে খুলুন",
@@ -544,7 +542,6 @@ export const bn: Strings = {
   "common.done": "হয়ে গেছে",
   "feedback.stillWaiting": "এখনও নেটওয়ার্কের অপেক্ষায়। না পৌঁছানোর চেয়ে দুবার পৌঁছানো ভালো।",
   "home.home": "হোম",
-  "shop.notEnough": "{unit} যথেষ্ট নয়",
 
   "account.savedFollows": "সেভ হয়েছে। এখন আপনার কয়েন, রত্ন ও সাজ এই অ্যাকাউন্টের সাথে যেকোনো ফোনে যাবে।",
   "account.confirmLinkEmail": "প্রায় হয়ে গেছে — আপনার ইমেলের লিঙ্কে চাপ দিয়ে নিশ্চিত করুন, তারপর যেকোনো ডিভাইসে সাইন ইন করতে পারবেন।",

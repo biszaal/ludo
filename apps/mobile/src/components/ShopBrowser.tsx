@@ -6,7 +6,7 @@
  * What is owned, worn and for sale comes from lib/useCosmetics.
  */
 
-import { useCallback, useDeferredValue, useMemo, useState, type ComponentProps, type ReactNode } from "react";
+import { useCallback, useMemo, useState, type ComponentProps, type ReactNode } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { BuyWindow } from "./BuyWindow";
 import { GemsSection } from "./GemsSection";
@@ -15,7 +15,7 @@ import { ItemPicture } from "./ItemPicture";
 import { LoadFailed } from "./LoadFailed";
 import { ChosenRim } from "./PictureTile";
 import { PreviewTable, type Tried } from "./PreviewTable";
-import { ShopTile, TILE_RAD } from "./ShopTile";
+import { ShopTile, TILE_RAD, TilePlace } from "./ShopTile";
 import { SkeletonBlock, SkeletonGroup } from "./Skeleton";
 import { SquarePiece } from "./HomePiece";
 import { Slab } from "./Slab";
@@ -23,6 +23,7 @@ import { itemStatus, sellableItems, type CosmeticCategory, type CosmeticItem, ty
 import { heroLayout } from "../lib/homeArt";
 import { SCENE } from "../lib/tableScene";
 import { useCosmetics, type Cosmetics, type Equipped } from "../lib/useCosmetics";
+import { useFilling } from "../lib/useFilling";
 import { useLayout } from "../lib/useLayout";
 import { resolveBoardTheme } from "../render/boardThemes";
 import { useCosmeticsUI, type ShopTab } from "../store/cosmeticsUI";
@@ -33,8 +34,6 @@ import { useT, type StringKey } from "../i18n";
 export const SHOP_SIDE = 16;
 const GAP = 10;
 const COLS = 3;
-/** Rows drawn at once; the rest follow while the tab is already on screen. */
-const FIRST = 12;
 /** Shorter screens than this get slimmer tabs. */
 const SHORT = 700;
 
@@ -147,13 +146,13 @@ function Shelf({ category, shop, tile, scale, slim, bottomInset, onPick, onPrevi
   const t = useT();
   const { catalog, equipped, equip, view, refresh } = shop;
   const { owned, prices } = catalog;
-  const all = useDeferredValue(true, false);
   const inUse = equipped[category];
 
   const items = useMemo(
     () => sellableItems(category, owned, prices).map((item) => ({ item, status: itemStatus(item, inUse, catalog) })),
     [category, owned, prices, inUse, catalog],
   );
+  const drawn = useFilling(items.length, 0, COLS * 2, COLS * 2);
   const mine = items.filter(({ item }) => isUnlocked(owned, prices, item.sku)).length;
 
   const onPress = useCallback(
@@ -175,7 +174,7 @@ function Shelf({ category, shop, tile, scale, slim, bottomInset, onPick, onPrevi
   return (
     <>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: (slim ? 36 : 40) * scale, marginLeft: SHOP_SIDE + 4, marginRight: SHOP_SIDE, marginBottom: slim ? 6 : 8 }}>
-        <Text style={{ flex: 1, fontFamily: font.medium, fontSize: 14 * scale, color: "#C3CBD8" }}>
+        <Text maxFontSizeMultiplier={1.3} style={{ flex: 1, fontFamily: font.medium, fontSize: 14 * scale, color: "#C3CBD8" }}>
           {loading ? "" : t("shop.count", { owned: mine, total: items.length })}
         </Text>
         {loading ? null : <SetKey equipped={equipped} height={(slim ? 36 : 40) * scale} scale={scale} onPress={() => onPreview(category)} />}
@@ -189,9 +188,13 @@ function Shelf({ category, shop, tile, scale, slim, bottomInset, onPick, onPrevi
           </SkeletonGroup>
         ) : (
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: GAP }}>
-            {(all ? items : items.slice(0, FIRST)).map(({ item, status }) => (
-              <ShopTile key={item.id} category={category} item={item} status={status} chosen={status === "inUse"} width={tile} scale={scale} onPress={onPress} />
-            ))}
+            {items.map(({ item, status }, i) =>
+              drawn(i) ? (
+                <ShopTile key={item.id} category={category} item={item} status={status} chosen={status === "inUse"} width={tile} scale={scale} onPress={onPress} />
+              ) : (
+                <TilePlace key={item.id} width={tile} scale={scale} />
+              ),
+            )}
           </View>
         )}
       </ShopScroll>

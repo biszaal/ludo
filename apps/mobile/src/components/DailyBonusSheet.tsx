@@ -220,7 +220,7 @@ export function DailyBonusSheet({ onClose, pills, onPaying, onArrive }: DailyBon
       footer={
         <View style={{ gap: fit.gap }}>
           {note ? (
-            <Text accessibilityLiveRegion="polite" style={{ fontFamily: font.medium, fontSize: 13.5 * scale, color: road.claim ? PROBLEM : palette.mutedSteel, textAlign: "center" }}>
+            <Text maxFontSizeMultiplier={1.4} accessibilityLiveRegion="polite" style={{ fontFamily: font.medium, fontSize: 13.5 * scale, color: road.claim ? PROBLEM : palette.mutedSteel, textAlign: "center" }}>
               {note}
             </Text>
           ) : null}
@@ -245,7 +245,7 @@ export function DailyBonusSheet({ onClose, pills, onPaying, onArrive }: DailyBon
         </View>
       }
     >
-      <Text style={{ fontFamily: font.medium, fontSize: 13.5 * scale, color: "#B4BCC8", textAlign: "center", marginHorizontal: 6 }}>
+      <Text maxFontSizeMultiplier={1.4} style={{ fontFamily: font.medium, fontSize: 13.5 * scale, color: "#B4BCC8", textAlign: "center", marginHorizontal: 6 }}>
         {road.home ? t("bonus.howHome", { coins: road.days.at(-1)!.coins }) : t("bonus.how")}
       </Text>
       <View ref={roadView} collapsable={false} style={{ height: fit.roadHeight }}>
@@ -351,7 +351,7 @@ function Tomorrow({ prize, height, scale }: { prize: Prize; height: number; scal
       accessibilityLabel={`${t("bonus.tomorrow")} ${spokenPrize(prize)}`}
       style={{ minHeight: height, flexDirection: "row", flexWrap: "wrap", alignItems: "center", alignContent: "center", justifyContent: "center", columnGap: 7 }}
     >
-      <Text style={{ fontFamily: font.semibold, fontSize: size, color: "#D6DCE6" }}>{t("bonus.tomorrow")}</Text>
+      <Text maxFontSizeMultiplier={1.2} style={{ fontFamily: font.semibold, fontSize: size, color: "#D6DCE6" }}>{t("bonus.tomorrow")}</Text>
       <Price amount={prize.coins} size={size} />
       {prize.gems > 0 ? <Price amount={prize.gems} currency="gems" size={size} /> : null}
     </View>

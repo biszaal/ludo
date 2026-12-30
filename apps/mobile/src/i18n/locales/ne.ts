@@ -69,7 +69,6 @@ export const ne: Strings = {
   "home.manageFriends": "साथीहरू व्यवस्थापन",
   "home.howToPlay": "कसरी खेल्ने",
   "home.settings": "सेटिङ",
-  "home.shop": "पसल",
   "home.stats": "तथ्याङ्क",
   "home.dailyBonus": "दैनिक बोनस",
   "event.doubleClaim": "डबल दैनिक बोनस सप्ताहन्त! आज 2× सिक्का लिनुहोस् — त्यसपछि निःशुल्क स्पिन चलाउनुहोस्।",
@@ -83,7 +82,6 @@ export const ne: Strings = {
   "event.friendsPlay": "नयाँ वर्ष 2027 सप्ताहान्त: आज कुनै साथीसँग एउटा खेल पूरा गर्नुहोस् र {coins} सिक्का पाउनुहोस्।",
   "event.friendsTomorrow": "साथी बोनस पाइयो। भोलि फेरि साथीसँग खेल्नुहोस् र थप {coins} सिक्का पाउनुहोस्।",
   "home.dailyBonusReady": "दैनिक बोनस तयार",
-  "home.claimNow": "अहिले लिनुहोस्",
   "home.claiming": "लिँदै…",
   "home.backTomorrow": "भोलि फेरि आउनुहोस्",
   "home.openToClaim": "पहिलो दिन लिन खोल्नुहोस्",
@@ -545,7 +543,6 @@ export const ne: Strings = {
   "common.done": "भयो",
   "feedback.stillWaiting": "अझै नेटवर्क पर्खँदै। नआउनुभन्दा दुई पटक आउनु निको।",
   "home.home": "गृह",
-  "shop.notEnough": "{unit} पुगेन",
 
   "account.savedFollows": "सेभ भयो। अब तपाईंका सिक्का, रत्न र सजावट यो खातासँगै जुनसुकै फोनमा जान्छन्।",
   "account.confirmLinkEmail": "अलिकति बाँकी — आफ्नो इमेलको लिङ्क थिचेर पुष्टि गर्नुहोस्, अनि जुनसुकै डिभाइसमा साइन इन गर्न सक्नुहुन्छ।",

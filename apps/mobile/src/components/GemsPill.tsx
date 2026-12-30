@@ -52,7 +52,7 @@ export function GemsPill({
     <Animated.View style={pulse.style}>
       <PillFace compact={compact} pressed={pressed}>
         <GemGlyph size={compact ? 16 : PILL_ICON} />
-        <Text style={{ fontFamily: font.mono, fontSize: compact ? 13 : 15, color: palette.porcelain }}>
+        <Text maxFontSizeMultiplier={1.2} style={{ fontFamily: font.mono, fontSize: compact ? 13 : 15, color: palette.porcelain }}>
           {formatCompact(pulse.shown ?? gems)}
         </Text>
       </PillFace>

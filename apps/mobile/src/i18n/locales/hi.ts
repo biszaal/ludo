@@ -73,7 +73,6 @@ export const hi: Strings = {
   "home.manageFriends": "दोस्त संभालें",
   "home.howToPlay": "कैसे खेलें",
   "home.settings": "सेटिंग",
-  "home.shop": "दुकान",
   "home.stats": "आँकड़े",
   "home.dailyBonus": "रोज़ का बोनस",
   "event.doubleClaim": "डबल रोज़ाना बोनस वीकेंड! आज 2× सिक्के लें — फिर अपना मुफ़्त स्पिन आज़माएँ।",
@@ -87,7 +86,6 @@ export const hi: Strings = {
   "event.friendsPlay": "न्यू ईयर वीकेंड: आज किसी दोस्त के साथ एक गेम पूरा करें और {coins} सिक्के पाएँ।",
   "event.friendsTomorrow": "दोस्त बोनस मिल गया। कल फिर किसी दोस्त के साथ खेलें और {coins} सिक्के और पाएँ।",
   "home.dailyBonusReady": "रोज़ का बोनस तैयार",
-  "home.claimNow": "अभी लें",
   "home.claiming": "लिया जा रहा है…",
   "home.backTomorrow": "कल फिर आएँ",
   "home.openToClaim": "पहला दिन लेने के लिए खोलें",
@@ -549,7 +547,6 @@ export const hi: Strings = {
   "common.done": "हो गया",
   "feedback.stillWaiting": "अभी नेटवर्क का इंतज़ार है। न पहुँचे उससे बेहतर है दो बार पहुँचे।",
   "home.home": "होम",
-  "shop.notEnough": "{unit} कम हैं",
 
   "account.savedFollows": "सेव हो गया। अब आपके सिक्के, रत्न और सजावट इस अकाउंट के साथ किसी भी फ़ोन पर चलेंगे।",
   "account.confirmLinkEmail": "बस थोड़ा और — अपने ईमेल के लिंक पर टैप करके पुष्टि करें, फिर आप किसी भी डिवाइस पर साइन इन कर सकते हैं।",
