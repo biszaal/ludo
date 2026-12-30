@@ -20,6 +20,8 @@ const LIFT = 46;
 /** The box the pawn is drawn in, against its width, and how far down it the foot is. */
 const TALL = 130 / 90;
 const FOOT = 80 / 90;
+/** Room at each side for its shadow, against its width. */
+const SIDE = 0.35;
 
 export interface Stand {
   /** The pawn's foot. */
@@ -96,8 +98,8 @@ export function RoadPawn({ width, at, hops, hidden = false, onLand, onRest }: Ro
         style,
       ]}
     >
-      <Canvas style={{ width, height }}>
-        <Group transform={[{ translateX: width / 2 }, { translateY: width * FOOT }]}>
+      <Canvas style={{ position: "absolute", left: -width * SIDE, width: width * (1 + 2 * SIDE), height }}>
+        <Group transform={[{ translateX: width * (0.5 + SIDE) }, { translateY: width * FOOT }]}>
           <PawnShape r={width * 0.4} color={RED} />
         </Group>
       </Canvas>

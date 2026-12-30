@@ -30,6 +30,8 @@ what it sells: locked boards are greyed out and price tags cover faces and dice.
 - **A road of seven squares.** The player's pawn stands on the last day they claimed. Claimed
   days are red with a tick, today is gold, the rest are white with a pile of coins that
   grows each day. Day 7 is a wide square with the chest: home.
+- **A pipe joins the days,** with arrows for the way it goes, because the second row runs from
+  right to left. It is red behind the pawn and steel ahead of it.
 - **Claiming is a move.** The pawn hops to today's square and the coins fly to the counter on
   Home. Then the window says what tomorrow brings.
 - **Before day 1, or after a missed day,** the pawn waits in a small yard circle at the top

@@ -12,7 +12,7 @@
  * What the road shows is decided in lib/dailyRoad.ts.
  */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { useSafeAreaFrame } from "react-native-safe-area-context";
 import { centreOf, type PrizePoints, type ViewRef } from "./GiftNoteSheet";
@@ -26,7 +26,7 @@ import { WhiteKey } from "./WhiteKey";
 import { useWallet } from "../store/walletStore";
 import { isTimeout } from "../net/api";
 import { useConfig } from "../store/configStore";
-import { dailyRoad, roadFit, type DailyRoad, type Prize, type RoadFit } from "../lib/dailyRoad";
+import { dailyRoad, roadFit, type DailyRoad, type Prize, type RoadFit, type RoadLeg } from "../lib/dailyRoad";
 import type { Currency } from "../lib/gifts";
 import { PushPromptOffer } from "../lib/pushPromptOffer";
 import { playSound } from "../lib/sound";
@@ -313,30 +313,62 @@ function Yard({ scale, slim }: { scale: number; slim: boolean }) {
   );
 }
 
-/** The road under the squares: dark, and red as far as the pawn has come. */
-function Road({ fit: { path, scale }, reached }: { fit: RoadFit; reached: number }) {
-  const bar = (i: number, thick: number, color: string) => {
-    const [a, b] = [path[i - 1]!, path[i]!];
-    return (
-      <View
-        key={`${color}${i}`}
-        style={{
-          position: "absolute",
-          left: Math.min(a.x, b.x) - thick / 2,
-          top: Math.min(a.y, b.y) - thick / 2,
-          width: Math.abs(a.x - b.x) + thick,
-          height: Math.abs(a.y - b.y) + thick,
-          borderRadius: thick / 2,
-          backgroundColor: color,
-        }}
-      />
-    );
-  };
-  const legs = path.slice(1).map((_, i) => i + 1);
+/** The pipe behind the pawn is the road's red, and ahead of it steel. */
+const PIPE = {
+  walked: { body: "#E8506B", light: "#FF9FB0", arrow: "#FFFFFF" },
+  ahead: { body: "#93A0BA", light: "#C6D0E2", arrow: "#2A3342" },
+  rim: "#0A0D12",
+} as const;
+
+/** The pipe that joins the days, under the squares, with arrows for the way it goes. */
+function Road({ fit: { legs, pipe, arrow, scale }, reached }: { fit: RoadFit; reached: number }) {
+  const bar = (key: string, { from, to }: RoadLeg, thick: number, color: string, shift = 0) => (
+    <View
+      key={key}
+      style={{
+        position: "absolute",
+        left: Math.min(from.x, to.x) - thick / 2 + shift,
+        top: Math.min(from.y, to.y) - thick / 2 + shift,
+        width: Math.abs(from.x - to.x) + thick,
+        height: Math.abs(from.y - to.y) + thick,
+        borderRadius: thick / 2,
+        backgroundColor: color,
+      }}
+    />
+  );
+  // Two edges of a turned box, like Tick: its corner is the tip.
+  const side = arrow * Math.SQRT2;
+  const line = 2.6 * scale;
   return (
     <>
-      {legs.map((i) => bar(i, 30 * scale, "#0E1218"))}
-      {legs.filter((i) => i < reached).map((i) => bar(i, 14 * scale, ROAD_RED))}
+      {legs.map((leg, i) => bar(`rim${i}`, leg, pipe + 5 * scale, PIPE.rim))}
+      {legs.map((leg, i) => {
+        const look = i + 1 < reached ? PIPE.walked : PIPE.ahead;
+        return (
+          <Fragment key={i}>
+            {bar("body", leg, pipe, look.body)}
+            {bar("light", leg, 2.5 * scale, look.light, -pipe * 0.24)}
+            {leg.arrows.map((at, k) => (
+              <View
+                key={k}
+                style={{
+                  position: "absolute",
+                  left: at.x - side / 2,
+                  top: at.y - side / 2,
+                  width: side,
+                  height: side,
+                  borderTopWidth: line,
+                  borderRightWidth: line,
+                  borderColor: look.arrow,
+                  borderRadius: line / 3,
+                  // The tip is a corner, so the box is moved back by half its reach.
+                  transform: [{ rotate: `${leg.turn + 45}deg` }, { translateX: -side / 4 }, { translateY: side / 4 }],
+                }}
+              />
+            ))}
+          </Fragment>
+        );
+      })}
     </>
   );
 }
