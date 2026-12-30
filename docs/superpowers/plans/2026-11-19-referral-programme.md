@@ -1,7 +1,5 @@
 # Referral Programme Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
 **Goal:** Pay a player 200 coins (and their friend 100) when a friend they brought plays 2 online
 games and comes back on a later Nepal day, with an invite card on the Friends screen.
 

@@ -44,11 +44,13 @@ import {
   touchVoice,
   type Slot,
 } from "./soundPool";
+import { clipsFor, touchTone, type DiceClip, type DiceTone } from "./diceSound";
 import { setMeasuredSoundLead } from "./soundSync";
 import { useSettings } from "../store/settingsStore";
 
 export type SoundName =
-  | "hop" | "dice" | "capture" | "finish" | "win" | "tap" | "turn" | "ding" | "pop" | "msg" | "safe" | "six" | "whoosh"
+  | DiceClip
+  | "hop" | "capture" | "finish" | "win" | "tap" | "turn" | "ding" | "pop" | "msg" | "safe" | "six" | "whoosh"
   | "laugh" | "crying" | "angry" | "tease" | "cheer" | "shock" | "thumbs" | "gg"
   | "worried" | "please" | "luckySix" | "fire" | "cool" | "sneaky" | "eyeroll" | "dizzy" | "sleepy" | "love";
 
@@ -68,7 +70,6 @@ export type SoundName =
  */
 const SPECS: Record<SoundName, { source: number; pool: number; volume: number; ms: number }> = {
   hop: { source: require("../../assets/audio/sfx/hop.wav"), pool: 2, volume: 0.5, ms: 56 },
-  dice: { source: require("../../assets/audio/sfx/dice.wav"), pool: 1, volume: 0.6, ms: 360 },
   capture: { source: require("../../assets/audio/sfx/capture.wav"), pool: 1, volume: 0.55, ms: 320 },
   finish: { source: require("../../assets/audio/sfx/finish.wav"), pool: 1, volume: 0.5, ms: 450 },
   win: { source: require("../../assets/audio/sfx/win.wav"), pool: 1, volume: 0.6, ms: 1100 },
@@ -103,6 +104,21 @@ const SPECS: Record<SoundName, { source: number; pool: number; volume: number; m
   dizzy: { source: require("../../assets/audio/reactions/dizzy.mp3"), pool: 1, volume: 0.5, ms: 1080 },
   sleepy: { source: require("../../assets/audio/reactions/sleepy.mp3"), pool: 1, volume: 0.5, ms: 1622 },
   love: { source: require("../../assets/audio/reactions/love.mp3"), pool: 1, volume: 0.5, ms: 1555 },
+  "wood-rattle": { source: require("../../assets/audio/dice/wood-rattle.wav"), pool: 1, volume: 0.6, ms: 318 },
+  "wood-land1": { source: require("../../assets/audio/dice/wood-land1.wav"), pool: 1, volume: 0.6, ms: 322 },
+  "wood-land2": { source: require("../../assets/audio/dice/wood-land2.wav"), pool: 1, volume: 0.6, ms: 322 },
+  "metal-rattle": { source: require("../../assets/audio/dice/metal-rattle.wav"), pool: 1, volume: 0.6, ms: 318 },
+  "metal-land1": { source: require("../../assets/audio/dice/metal-land1.wav"), pool: 1, volume: 0.6, ms: 322 },
+  "metal-land2": { source: require("../../assets/audio/dice/metal-land2.wav"), pool: 1, volume: 0.6, ms: 322 },
+  "glass-rattle": { source: require("../../assets/audio/dice/glass-rattle.wav"), pool: 1, volume: 0.6, ms: 318 },
+  "glass-land1": { source: require("../../assets/audio/dice/glass-land1.wav"), pool: 1, volume: 0.6, ms: 322 },
+  "glass-land2": { source: require("../../assets/audio/dice/glass-land2.wav"), pool: 1, volume: 0.6, ms: 322 },
+  "stone-rattle": { source: require("../../assets/audio/dice/stone-rattle.wav"), pool: 1, volume: 0.6, ms: 318 },
+  "stone-land1": { source: require("../../assets/audio/dice/stone-land1.wav"), pool: 1, volume: 0.6, ms: 322 },
+  "stone-land2": { source: require("../../assets/audio/dice/stone-land2.wav"), pool: 1, volume: 0.6, ms: 322 },
+  "plastic-rattle": { source: require("../../assets/audio/dice/plastic-rattle.wav"), pool: 1, volume: 0.6, ms: 318 },
+  "plastic-land1": { source: require("../../assets/audio/dice/plastic-land1.wav"), pool: 1, volume: 0.6, ms: 322 },
+  "plastic-land2": { source: require("../../assets/audio/dice/plastic-land2.wav"), pool: 1, volume: 0.6, ms: 322 },
 };
 
 /**
@@ -280,20 +296,42 @@ const VOICES: ReadonlySet<SoundName> = new Set<SoundName>([
   "love",
 ]);
 
+/** Every sound with no player at launch: it gets one when it is first wanted. */
+const HELD_BACK: ReadonlySet<SoundName> = new Set<SoundName>([
+  ...VOICES,
+  ...(["wood", "metal", "glass", "stone", "plastic"] as const).flatMap((tone) => clipsFor([tone])),
+]);
+
 /** Voices that have a player now, the one used longest ago first. */
 let voicesKept: SoundName[] = [];
+
+function dropPool(name: SoundName): void {
+  const dropped = pools[name];
+  if (!dropped) return;
+  delete pools[name];
+  delete slots[name];
+  dropped.forEach(freePlayer);
+  if (SOUND_DEBUG) debugLog(`dropped ${name} (${countPlayers()} players total)`);
+}
 
 /** Give a voice its player, and take one back from the voice unused longest. */
 function keepVoice(name: SoundName): void {
   const { kept, drop } = touchVoice(voicesKept, name);
   buildPool(name);
   voicesKept = kept;
-  if (!drop) return;
-  const dropped = pools[drop];
-  delete pools[drop];
-  delete slots[drop];
-  dropped?.forEach(freePlayer);
-  if (SOUND_DEBUG) debugLog(`dropped ${drop} (${countPlayers()} players total)`);
+  if (drop) dropPool(drop);
+}
+
+/** Dice materials that have players now, the one used longest ago first. */
+let tonesKept: DiceTone[] = [];
+
+/** Hold players for these materials and no others. */
+function keepTones(tones: DiceTone[]): void {
+  const wanted = clipsFor(tones);
+  // Freed before any is built, so there is never a moment with both sets.
+  for (const name of clipsFor(tonesKept)) if (!wanted.includes(name)) dropPool(name);
+  tonesKept = tones;
+  wanted.forEach(buildPool);
 }
 
 /**
@@ -306,6 +344,30 @@ export function warmReactionSound(name: SoundName): void {
     keepVoice(name);
   } catch {
     // A reaction that cannot load is silent, not fatal.
+  }
+}
+
+/**
+ * The dice at the table now, by material, so their sounds are loaded before
+ * anybody rolls. Replaces the last table's.
+ */
+export function setDiceTable(tones: readonly DiceTone[]): void {
+  if (!ready) return;
+  try {
+    keepTones([...new Set(tones)]);
+  } catch {
+    // A die that cannot load its sound is silent, not fatal.
+  }
+}
+
+/** Get one die's sounds loading: a die on screen that is not at a table, like the
+ *  one in the shop. */
+export function warmDice(tone: DiceTone): void {
+  if (!ready || tonesKept.includes(tone)) return;
+  try {
+    keepTones(touchTone(tonesKept, tone));
+  } catch {
+    // Silent, not fatal.
   }
 }
 
@@ -330,7 +392,7 @@ export async function initSound(): Promise<void> {
   }
   try {
     for (const name of Object.keys(SPECS) as SoundName[]) {
-      if (VOICES.has(name)) continue;
+      if (HELD_BACK.has(name)) continue;
       buildPool(name);
     }
     music = createAudioPlayer(require("../../assets/audio/music/music.wav"), {
@@ -483,9 +545,10 @@ export function playSound(name: SoundName): void {
   const now = Date.now();
   const index = pickSlot(mine);
   const player = pool[index]!;
-  // A voice is often played for the first time while its file is still loading.
-  // Started now it sounds as soon as it can; a seek has nothing to act on yet.
-  const firstVoice = VOICES.has(name) && neverPlayed(mine[index]!);
+  // A sound held back from launch is often played for the first time while its
+  // file is still loading. Started now it sounds as soon as it can; a seek has
+  // nothing to act on yet.
+  const firstPlay = HELD_BACK.has(name) && neverPlayed(mine[index]!);
   mine[index]!.busyUntil = now + SPECS[name].ms;
   try {
     // Seek unconditionally. All three states a pooled player can be in want a
@@ -499,7 +562,7 @@ export function playSound(name: SoundName): void {
     // adds a JS round trip across a saturated main thread. On iOS the play runs
     // inline and the seek does not, so a fired-and-forgotten seek lands after
     // its own play and the sound is lost.
-    if (firstVoice) {
+    if (firstPlay) {
       player.play();
     } else if (rewindLandsBeforePlay(Platform.OS)) {
       void player.seekTo(0).catch(() => {});
@@ -531,8 +594,20 @@ export function playSound(name: SoundName): void {
 /** A single hop "boing" — call once per cell a token steps through. */
 export const playHop = (): void => playSound("hop");
 
-/** The dice rattle — call when a roll begins. */
-export const playDiceRoll = (): void => playSound("dice");
+/** The die leaving the hand — call when a roll begins. */
+export function playDiceRattle(tone: DiceTone): void {
+  warmDice(tone);
+  playSound(`${tone}-rattle`);
+}
+
+/** The die hitting the table. Takes turns between the material's two landings,
+ *  when it holds both. */
+export function playDiceLanding(tone: DiceTone): void {
+  warmDice(tone);
+  const landings = ([`${tone}-land1`, `${tone}-land2`] as const).filter((name) => slots[name]);
+  if (landings.length === 0) return;
+  playSound(landings[pickSlot(landings.map((name) => slots[name][0]!))]!);
+}
 
 /** Called from the AppState listener: pause music in background, resume in front. */
 export function setMusicActive(active: boolean): void {
