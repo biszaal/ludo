@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { wheelTarget, type Segment } from "../src/lib/spin";
 import { METAL, wedgeColors, wedgePaint } from "../src/render/wheelPaint";
-import { WHEEL_SKSL, wheelUniforms } from "../src/render/wheelShader";
+import { WHEEL_SKSL, wheelLooks, wheelUniforms } from "../src/render/wheelShader";
 import { BULBS, LIGHTS, projectPolar } from "../src/render/wheelView";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -48,7 +48,7 @@ function paintFace(o: { turn?: number; won?: number; lift?: number; segments?: S
   const paint = new CK.Paint();
   const uniforms = wheelUniforms({
     middle: [stage / 2, stage / 2], stage, side: 64, turn: o.turn ?? 0, count: segments.length, gold: -1,
-    won: o.won ?? -1, lift: o.lift ?? 0, glow: 0, samples: 1, density: 1, metal: METAL.gold, paint: wedgePaint(segments),
+    won: o.won ?? -1, lift: o.lift ?? 0, glow: 0, look: { x: 0, y: 0, share: 1 }, metal: METAL.gold, paint: wedgePaint(segments),
   });
   expect(uniforms.length).toBe(effect.getUniformFloatCount());
   paint.setShader(effect.makeShaderWithChildren(uniforms, [labels]));
@@ -120,6 +120,23 @@ describe("the wheel's face, painted", () => {
     const light = (c: RGB) => c[0] + c[1] + c[2];
     for (const deg of [60, 120, 180, 240, 300]) expect(light(after.at(0.45, deg)), `${deg}`).toBeLessThan(light(before.at(0.45, deg)) * 0.85);
     expect(light(after.at(0.45, 0))).toBeGreaterThan(light(before.at(0.45, 0)) * 0.9);
+  });
+});
+
+describe("the looks a frame is made of", () => {
+  it("add up to one whole picture, centred on the pixel", () => {
+    for (const moving of [true, false]) {
+      const looks = wheelLooks(moving, 3);
+      expect(looks).toHaveLength(moving ? 1 : 4);
+      expect(looks.reduce((sum, l) => sum + l.share, 0)).toBe(1);
+      for (const side of ["x", "y"] as const) expect(looks.reduce((sum, l) => sum + l[side], 0)).toBeCloseTo(0);
+    }
+  });
+
+  it("are not a loop in the program, which cheap phones took over a second to build", () => {
+    const main = WHEEL_SKSL.slice(WHEEL_SKSL.indexOf("half4 main"));
+    expect(main).not.toContain("for (");
+    expect(main.match(/look\(/g)).toHaveLength(1);
   });
 });
 

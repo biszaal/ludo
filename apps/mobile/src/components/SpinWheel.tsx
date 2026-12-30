@@ -17,7 +17,7 @@
  * it a 0.02% jackpot would look as likely as a 28% prize.
  */
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Image, PixelRatio, View, type ImageSourcePropType } from "react-native";
 import Animated, {
   cancelAnimation,
@@ -32,13 +32,13 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from "react-native-reanimated";
-import { Canvas, FilterMode, MipmapMode, Picture, Skia, useImage, type SkRuntimeEffect } from "@shopify/react-native-skia";
+import { BlendMode, Canvas, FilterMode, MipmapMode, Picture, Skia, useImage, type SkRuntimeEffect } from "@shopify/react-native-skia";
 import { rimMetal, type RimMetal, type Segment } from "../lib/spin";
 import { SLOW_FILL, useEffectsTier } from "../lib/useMotion";
 import { bulbLevel, finishAt, liftAt, pegPush } from "../lib/wheelMotion";
 import { wheelLabels } from "../render/wheelLabels";
 import { METAL, topWedge, wedgePaint } from "../render/wheelPaint";
-import { WHEEL_SKSL, wheelUniforms } from "../render/wheelShader";
+import { WHEEL_SKSL, wheelLooks, wheelUniforms } from "../render/wheelShader";
 import { BEHIND, BULB_R, BULB_Z, BULBS, FACE_BOX, FACE_R, HALF, LIGHTS, PIVOT, POINTER_BOX, project, projectPolar, TILT } from "../render/wheelView";
 import { useT } from "../i18n";
 
@@ -73,6 +73,10 @@ const wheelProgram = () => (program ??= Skia.RuntimeEffect.Make(WHEEL_SKSL));
 /** On a phone that struggles, or is slow to fill it, the face is drawn this much
  *  smaller and stretched. */
 const LIGHT_SHRINK = 1.4;
+/** How long such a phone gets to bring the window in before it builds the face's
+ *  program, which holds everything else up. Once each time the app runs. */
+const WINDOW_FIRST_MS = 260;
+let faceBuilt = false;
 /** How much closer the wheel comes for the slow finish. */
 const CLOSER = 0.064;
 /** The bulbs of a wheel that holds still: every other one lit. */
@@ -198,43 +202,55 @@ export function SpinWheel({ segments, wheel, rotation, landingFrom, size, winner
   );
 
   // --- The face ----------------------------------------------------------------
-  const shrink = tier === "light" || (tier === "full" && SLOW_FILL) ? LIGHT_SHRINK : 1;
+  const slow = tier === "light" || (tier === "full" && SLOW_FILL);
+  const shrink = slow ? LIGHT_SHRINK : 1;
+  const [faceIn, setFaceIn] = useState(faceBuilt || !slow);
+  useEffect(() => {
+    if (faceIn) {
+      faceBuilt = true;
+      return;
+    }
+    const timer = setTimeout(() => setFaceIn(true), WINDOW_FIRST_MS);
+    return () => clearTimeout(timer);
+  }, [faceIn]);
   const stage = size / shrink;
   const box = { left: FACE_BOX.x * size, top: FACE_BOX.y * size, width: FACE_BOX.width * stage, height: FACE_BOX.height * stage };
   // Built once: the picture below is recorded afresh every frame of a spin.
   const kit = useMemo(() => {
     const labels = wheelLabels(segments, veryRare, ((2 * FACE_R) / (2 * HALF)) * stage * dpr);
     const effect = wheelProgram();
+    const paint = Skia.Paint();
+    paint.setBlendMode(BlendMode.Plus); // the looks of one frame add up
     return effect && labels
-      ? { effect, labels: [labels.shader], side: labels.side, paint: Skia.Paint(), count, gold: topWedge(segments), metal: METAL[metal], colors: wedgePaint(segments) }
+      ? { effect, labels: [labels.shader], side: labels.side, paint, count, gold: topWedge(segments), metal: METAL[metal], colors: wedgePaint(segments) }
       : null;
   }, [segments, veryRare, stage, dpr, count, metal]);
   const face = useDerivedValue(() => {
     const rec = Skia.PictureRecorder();
     const canvas = rec.beginRecording(Skia.XYWHRect(0, 0, box.width, box.height));
-    if (kit) {
-      kit.paint.setShader(
-        kit.effect.makeShaderWithChildren(
-          wheelUniforms({
-            middle: [(0.5 - FACE_BOX.x) * stage, (0.5 - FACE_BOX.y) * stage],
-            stage,
-            side: kit.side,
-            turn: rotation.value,
-            count: kit.count,
-            gold: kit.gold,
-            won,
-            lift: lift.value,
-            glow: glow.value,
-            samples: moving.value ? 1 : 4,
-            density: dpr,
-            metal: kit.metal,
-            paint: kit.colors,
-          }),
-          kit.labels,
-        ),
-      );
-      canvas.drawPaint(kit.paint);
-    }
+    if (kit)
+      for (const look of wheelLooks(moving.value === 1, dpr)) {
+        kit.paint.setShader(
+          kit.effect.makeShaderWithChildren(
+            wheelUniforms({
+              middle: [(0.5 - FACE_BOX.x) * stage, (0.5 - FACE_BOX.y) * stage],
+              stage,
+              side: kit.side,
+              turn: rotation.value,
+              count: kit.count,
+              gold: kit.gold,
+              won,
+              lift: lift.value,
+              glow: glow.value,
+              look,
+              metal: kit.metal,
+              paint: kit.colors,
+            }),
+            kit.labels,
+          ),
+        );
+        canvas.drawPaint(kit.paint);
+      }
     return rec.finishRecordingAsPicture();
   }, [kit, stage, box.width, box.height, dpr, won]);
 
@@ -278,9 +294,11 @@ export function SpinWheel({ segments, wheel, rotation, landingFrom, size, winner
       importantForAccessibility="no-hide-descendants"
       style={[{ width: size, height: size }, closer]}
     >
-      <Canvas style={{ position: "absolute", ...box, transformOrigin: "top left", transform: [{ scale: shrink }] }}>
-        <Picture picture={face} />
-      </Canvas>
+      {faceIn ? (
+        <Canvas style={{ position: "absolute", ...box, transformOrigin: "top left", transform: [{ scale: shrink }] }}>
+          <Picture picture={face} />
+        </Canvas>
+      ) : null}
       <Image source={FRAME[metal]} style={whole} fadeDuration={0} />
       <Animated.Image source={SHADE} style={[whole, shade]} fadeDuration={0} />
       <Canvas style={whole}>
