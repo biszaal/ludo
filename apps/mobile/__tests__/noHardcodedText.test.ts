@@ -13,20 +13,13 @@ import { describe, expect, it } from "vitest";
 const SRC = join(__dirname, "../src");
 
 /** Names and units that are the same everywhere. */
-const SAME_EVERYWHERE = new Set(["Ludo", "s"]);
+const SAME_EVERYWHERE = new Set(["Ludo", "s", "you@example.com"]);
 
 /** Being redrawn, with their text, as part of the friends, account and settings pages.
  *  Take a file out of here once its text is translated. */
 const NOT_YET = new Set([
-  "AccountSheet.tsx",
-  "ProfileChip.tsx",
-  "DiceSwatch.tsx",
-  "ThemeSwatch.tsx",
-  "StatsContent.tsx",
-  "AccountScreen.tsx",
   "FriendsScreen.tsx",
   "PlayerProfileScreen.tsx",
-  "ProfileScreen.tsx",
 ]);
 
 const COMPARES = new Set([ts.SyntaxKind.EqualsEqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsEqualsToken]);
