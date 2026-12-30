@@ -1,7 +1,5 @@
 # Turn Write Fold Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
 **Goal:** Halve the authoritative writes per turn by folding the roll into the move, delivering the die over a cheap broadcast instead of a 2.2 KB state push.
 
 **Architecture:** The die is `HMAC(secret, gameId:state_version:playerId)` — a pure function — so the roll needs no database write. `opTurn("roll")` derives the die, broadcasts ~60 bytes to the room topic, and writes nothing. `opTurn("move"/"pass")` re-derives the identical die at the unchanged `state_version` and applies roll+move as one transition in one write. Every behavior change sits behind a per-game gate (`games.fold_writes`) computed once at deal time, so live clients that predate the broadcast keep today's exact write sequence.
