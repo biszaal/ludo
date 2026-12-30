@@ -14,6 +14,8 @@
  * loaded products the purchase itself cannot start.
  */
 
+import { t } from "../i18n";
+
 export type GemPriceView = {
   /** Row subtitle. A store price string, or a reason there is no price. */
   label: string;
@@ -44,19 +46,19 @@ export function gemPriceView(opts: {
 }): GemPriceView {
   const { purchasesEnabled, storeConfigured, storePrice, pricesLoaded, dev } = opts;
 
-  if (!purchasesEnabled) return { label: "Coming soon", buyable: false, confirmFirst: false };
+  if (!purchasesEnabled) return { label: t("common.comingSoon"), buyable: false, confirmFirst: false };
 
   // No SDK in this build: the server stub is the only path, and it is
   // double-locked server-side. Offer it in dev; in a shipped build there is no
   // price to show and nothing that could succeed, so say it plainly.
   if (!storeConfigured) {
     return dev
-      ? { label: "Test purchase", buyable: true, confirmFirst: true }
-      : { label: "Unavailable", buyable: false, confirmFirst: false };
+      ? { label: t("shop.testPurchase"), buyable: true, confirmFirst: true }
+      : { label: t("common.unavailable"), buyable: false, confirmFirst: false };
   }
 
   if (storePrice) return { label: storePrice, buyable: true, confirmFirst: false };
   return pricesLoaded
-    ? { label: "Unavailable", buyable: false, confirmFirst: false }
+    ? { label: t("common.unavailable"), buyable: false, confirmFirst: false }
     : { label: "…", buyable: false, confirmFirst: false };
 }

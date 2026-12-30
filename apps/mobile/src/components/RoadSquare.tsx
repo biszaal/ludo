@@ -6,12 +6,12 @@
 import { memo } from "react";
 import { Text, View } from "react-native";
 import { HomePiece } from "./HomePiece";
-import { Price } from "./Price";
+import { Price, inWords } from "./Price";
 import { Tick } from "./Tick";
 import { PICTURE_SIZE, dayPicture } from "../lib/homeArt";
 import type { Prize, RoadDay } from "../lib/dailyRoad";
 import { font } from "../theme";
-import { plural, t as say, useT } from "../i18n";
+import { useT } from "../i18n";
 
 export const SQUARE_EDGE = 5;
 /** The road's own red, not the board's: the marks on it can always be read. */
@@ -26,7 +26,7 @@ const LOOK = {
 
 /** What a screen reader says for it. */
 export function spokenPrize({ coins, gems }: Prize): string {
-  return [say("coins.count", { count: coins }), ...(gems > 0 ? [plural("gems.count_one", "gems.count_other", gems)] : [])].join(", ");
+  return [inWords(coins), ...(gems > 0 ? [inWords(gems, "gems")] : [])].join(", ");
 }
 
 interface RoadSquareProps {

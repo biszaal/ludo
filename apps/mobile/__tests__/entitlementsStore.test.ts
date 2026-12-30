@@ -192,6 +192,14 @@ describe("buy", () => {
     expect(useWallet.getState().balance).toBe(200);
   });
 
+  it("grants both parts of a set, as the server does", async () => {
+    // Without them the board and die just paid for stayed locked until the next refresh.
+    vi.mocked(api.shopBuy).mockResolvedValue({ sku: "set.amber", balance: 10, gems: 5 });
+    useEntitlements.setState({ owned: ["theme.night"] });
+    await expect(useEntitlements.getState().buy("set.amber")).resolves.toBeNull();
+    expect(useEntitlements.getState().owned.sort()).toEqual(["dice.amber", "set.amber", "theme.amber", "theme.night"]);
+  });
+
   it("surfaces the server's refusal and grants nothing", async () => {
     useWallet.setState({ balance: 10 });
     vi.mocked(api.shopBuy).mockRejectedValue(new Error("Not enough coins."));

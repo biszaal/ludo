@@ -15,18 +15,21 @@
  *           so this one asks — the only place a prompt earns its place here.
  */
 
-import { useEffect, useState } from "react";
-import { Text, View } from "react-native";
-import { Pressable } from "react-native";
-import { GemRow } from "./GemRow";
-import { GemHoard } from "./GemHoard";
+import { useEffect, useState, type ReactNode } from "react";
+import { Pressable, Text, View, type ViewStyle } from "react-native";
+import { Canvas, Path } from "@shopify/react-native-skia";
+import { HomePiece, SquarePiece } from "./HomePiece";
+import { FitPiece } from "./PictureTile";
+import { Price, inWords } from "./Price";
+import { TILE_RAD } from "./ShopTile";
+import { Slab } from "./Slab";
 import { WorkingSheen } from "./WorkingSheen";
-import { Surface3D } from "./Surface3D";
-import { SectionLabel } from "./SectionLabel";
 import { gemAdRowView } from "../lib/gemAdRow";
 import { gemPriceView } from "../lib/gemPricing";
-import { gemWaysView, hoardTierFor } from "../lib/gemWays";
+import { gemWaysView } from "../lib/gemWays";
+import { gemPicture, type HomePicture } from "../lib/homeArt";
 import { formatCompact } from "../lib/format";
+import { useLayout } from "../lib/useLayout";
 import { playSound } from "../lib/sound";
 import { getGemProducts, isPurchasesConfigured } from "../lib/purchases";
 import { watchForReward } from "../lib/ads/rewarded";
@@ -36,17 +39,20 @@ import { confirm, notice } from "../store/confirmStore";
 import { buyGemsPrompt, exchangeGemsPrompt } from "../lib/gemPrompts";
 import { useWallet } from "../store/walletStore";
 import { useConfig } from "../store/configStore";
-import { font, palette, radius, space, teamColor } from "../theme";
+import { font, palette } from "../theme";
 import { useT } from "../i18n";
 
-const EXCHANGE_PRESETS = [10, 50, 100];
-
-/** Mirrors economy.ts CAP_REACHED, so a player who taps the spent row is never
- *  told a different story than the server would tell them. */
-
+/** What can be exchanged at once, and the pile of coins each is drawn with. */
+const EXCHANGES: { gems: number; pile: HomePicture }[] = [
+  { gems: 10, pile: "day1" },
+  { gems: 50, pile: "day3" },
+  { gems: 100, pile: "day5" },
+];
+const GAP = 10;
 
 export function GemsSection() {
   const t = useT();
+  const { scale } = useLayout();
   const have = useWallet((s) => s.gems) ?? 0;
   const buyGems = useWallet((s) => s.buyGems);
   const exchangeGems = useWallet((s) => s.exchangeGems);
@@ -65,12 +71,12 @@ export function GemsSection() {
   /** Re-read the allowance rather than decrementing locally: only a settled
    *  SSV callback actually spends a slot, and the client cannot know whether
    *  one landed. */
-  const loadQuota = () => void adRewardQuota("gems").then(setQuota);
+  const loadQuota = () => void adRewardQuota("gems").then(setQuota, () => {});
 
   useEffect(() => {
     let live = true;
     void useWallet.getState().refresh();
-    void adRewardQuota("gems").then((q) => live && setQuota(q));
+    void adRewardQuota("gems").then((q) => live && setQuota(q), () => {});
     void getGemProducts(cfg.products.map((p) => p.id))
       .then((products) => {
         if (!live) return;
@@ -108,7 +114,6 @@ export function GemsSection() {
     tierOn: cfg.enabled,
     adsAvailable,
     busy,
-    amount: quota?.amount ?? cfg.adGrant.amount,
     cap: quota?.cap ?? cfg.adGrant.dailyCap,
     remaining: quota?.remaining,
     serverEnabled: quota?.enabled,
@@ -131,195 +136,258 @@ export function GemsSection() {
     adVisible: ad.visible,
   });
 
+  const adGems = quota?.amount ?? cfg.adGrant.amount;
+  const adOff = ad.spent || ad.unavailable;
+
+  const buyPack = async ({ id, gems, view }: (typeof packs)[number]) => {
+    // Normally straight to the store's own sheet: it names the price and takes the
+    // approval, so asking first would confirm one decision twice. The dev stub has no
+    // sheet, and without this a tap would grant a pack with nothing in between, which
+    // is exactly what it looked like.
+    if (busy) return;
+    if (view.confirmFirst && !(await confirm(buyGemsPrompt(gems, prices[id])))) return;
+    await run(
+      `pack:${id}`,
+      async () => {
+        const credited = await buyGems(id);
+        const status = useWallet.getState().gemPurchaseStatus;
+        if (status === "pending") setNote(t("gems.purchasePending"));
+        else if (status === "unavailable" || status === "error") setNote(t("gems.purchaseUnavailable"));
+        return credited;
+      },
+      gained,
+    );
+  };
+
+  const watchAd = () => {
+    // Both greyed states still take the tap, because a dead button explains nothing and
+    // these are the two a player pokes twice.
+    if (ad.unavailable) return void notice({ title: t("coins.adsNotReady"), message: t("coins.adsNotReadyBody") });
+    if (ad.spent) return void notice({ title: t("coins.thatsAllToday"), message: t("coins.capReached") });
+    void run(
+      "ad",
+      async () => {
+        const res = await watchForReward("gems");
+        loadQuota();
+        if (res.status === "granted") return res.coins; // the amount, in gems
+        if (res.status === "pending") setNote(t("coins.rewardOnWay"));
+        if (res.status === "dismissed") setNote(t("coins.watchFullAd"));
+        if (res.status === "unavailable") setNote(res.message ?? t("coins.noAdAvailable"));
+        return 0;
+      },
+      gained,
+      // No `none`: an empty string here overwrote the note the op had just set, so
+      // "reward on its way" and "watch the whole ad" never reached the screen.
+    );
+  };
+
+  const exchange = async (gems: number) => {
+    // The one prompt that earns its place: irreversible, and no system dialog stands
+    // behind it to ask on our behalf.
+    if (busy) return;
+    if (!(await confirm(exchangeGemsPrompt(gems, gems * cfg.exchangeRate)))) return;
+    await run(`exchange:${gems}`, () => exchangeGems(gems), (c) => t("gems.gainedCoins", { coins: formatCompact(c) }), t("gems.exchangeFailed"));
+  };
+
   return (
-    <View style={{ gap: space.sm }}>
+    <View>
       {note ? (
-        <Text accessibilityLiveRegion="polite" style={{ fontFamily: font.medium, fontSize: 14, color: palette.porcelain }}>{note}</Text>
+        <Text accessibilityLiveRegion="polite" style={{ fontFamily: font.semibold, fontSize: 15 * scale, color: palette.porcelain, textAlign: "center", marginBottom: 10 }}>
+          {note}
+        </Text>
       ) : null}
 
-      {ways.visible ? <SectionLabel>{t("gems.getGems")}</SectionLabel> : null}
-
       {ways.showPacks ? (
-        <View style={{ flexDirection: "row", gap: space.sm }}>
-          {packs.map((p, i) => (
-            <PackCard
-              key={p.id}
-              gems={p.gems}
-              price={p.view.label}
-              tier={hoardTierFor(i, packs.length)}
-              disabled={!p.view.buyable || busy}
-              working={doing === `pack:${p.id}`}
-              onPress={async () => {
-                // Normally straight to the store's own sheet: it names the
-                // price and takes the approval, so asking first would confirm
-                // one decision twice. The dev stub has no sheet, and without
-                // this a tap would grant a pack with nothing in between —
-                // which is exactly what it looked like.
-                if (busy) return;
-                if (p.view.confirmFirst && !(await confirm(buyGemsPrompt(p.gems, prices[p.id])))) return;
-                await run(`pack:${p.id}`, async () => {
-                  const credited = await buyGems(p.id);
-                  const status = useWallet.getState().gemPurchaseStatus;
-                  if (status === "pending") setNote(t("gems.purchasePending"));
-                  else if (status === "unavailable" || status === "error") setNote(t("gems.purchaseUnavailable"));
-                  return credited;
-                }, (n) => `+${n} gems`);
-              }}
+        <View style={{ flexDirection: "row", gap: GAP, marginBottom: GAP }}>
+          {packs.map((pack, i) => (
+            <PackTile
+              key={pack.id}
+              gems={pack.gems}
+              price={pack.view.label}
+              picture={gemPicture(i, packs.length)}
+              scale={scale}
+              disabled={!pack.view.buyable || busy}
+              working={doing === `pack:${pack.id}`}
+              onPress={() => void buyPack(pack)}
             />
           ))}
         </View>
       ) : null}
 
       {ways.showAd ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Watch an ad for gems. ${ad.label}`}
-          disabled={busy}
-          onPress={() => {
-            // Both greyed states still take the tap, because a dead button
-            // explains nothing and these are the two a player pokes twice.
-            if (ad.unavailable) {
-              void notice({
-                title: t("coins.adsNotReady"),
-                message: t("coins.adsNotReadyBody"),
-              });
-              return;
-            }
-            if (ad.spent) {
-              void notice({ title: t("coins.thatsAllToday"), message: t("coins.capReached") });
-              return;
-            }
-            void run(
-              "ad",
-              async () => {
-                const res = await watchForReward("gems");
-                loadQuota();
-                if (res.status === "granted") return res.coins; // the amount, in gems
-                if (res.status === "pending") {
-                  setNote(t("coins.rewardOnWay"));
-                  return 0;
-                }
-                if (res.status === "dismissed") setNote(t("coins.watchFullAd"));
-                if (res.status === "unavailable") setNote(res.message ?? t("coins.noAdAvailable"));
-                return 0;
-              },
-              (n) => `+${n} gem${n === 1 ? "" : "s"}`,
-              // No `none`: an empty string here overwrote the note the op had
-              // just set, so "reward on its way" and "watch the whole ad" never
-              // reached the screen.
-            );
-          }}
-        >
-          {({ pressed }) => (
-            <Surface3D
-              pressed={pressed && !ad.spent && !ad.unavailable && !busy}
-              rad={radius.md}
-              style={{ opacity: ad.spent || ad.unavailable || busy ? 0.5 : 1 }}
-              faceStyle={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: space.md,
-                paddingVertical: space.md,
-                paddingHorizontal: space.lg,
-              }}
-            >
-              <GemHoard tier="small" size={44} />
-              <View style={{ flex: 1, gap: 1 }}>
-                <Text style={{ fontFamily: font.semibold, fontSize: 16, color: palette.porcelain }}>
-                  Watch an ad
-                </Text>
-                <Text style={{ fontFamily: font.regular, fontSize: 12, color: palette.mutedSteel }}>
-                  {ad.label}
-                </Text>
-              </View>
-              {/* Marigold, alone on the screen: the one thing here that costs
-                  nothing, and the only place the free-vs-paid split is stated
-                  in colour rather than words. */}
-              <Text style={{ fontFamily: font.display, fontSize: 18, color: teamColor.yellow }}>
-                {ad.spent || ad.unavailable ? "—" : `+${quota?.amount ?? cfg.adGrant.amount}`}
-              </Text>
-            </Surface3D>
+        <Tile label={`${t("coins.watchAd")}, ${adOff ? "" : `${inWords(adGems, "gems")}, `}${ad.label}`} disabled={busy} faded={adOff || busy} working={doing === "ad"} height={74 * scale} row onPress={watchAd}>
+          <HomePiece name="adScreen" width={66 * scale} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Line size={16 * scale} family={font.semibold} left>{t("coins.watchAd")}</Line>
+            <Line size={12.5 * scale} family={font.medium} color={palette.mutedSteel} left>{ad.label}</Line>
+          </View>
+          {adOff ? null : (
+            <Chip scale={scale} pad={13 * scale}>
+              <Text maxFontSizeMultiplier={1.15} style={{ fontFamily: font.display, fontSize: 15 * scale, color: palette.feltCharcoal }}>{`+${adGems}`}</Text>
+              <SquarePiece name="gem" size={18 * scale} />
+            </Chip>
           )}
-        </Pressable>
+        </Tile>
       ) : null}
 
-      <SectionLabel>{t("gems.exchangeForCoins")}</SectionLabel>
-      <Text style={{ fontFamily: font.regular, fontSize: 12, color: palette.mutedSteel, marginTop: -4 }}>
-        1 gem = {cfg.exchangeRate} coins. One-way — coins never turn back into gems.
+      <Text style={{ fontFamily: font.semibold, fontSize: 15 * scale, color: "#DCE2EC", marginTop: 15, marginBottom: 8, marginLeft: 4 }}>
+        {t("gems.exchangeForCoins")}
       </Text>
-      {EXCHANGE_PRESETS.map((n) => (
-        <GemRow
-          key={n}
-          title={`${n} gems`}
-          subtitle={`→ ${formatCompact(n * cfg.exchangeRate)} coins`}
-          coinYield
-          disabled={busy || have < n || n < cfg.exchangeMin}
-          working={doing === `exchange:${n}`}
-          onPress={async () => {
-            // The one prompt that earns its place: irreversible, and no system
-            // dialog stands behind it to ask on our behalf.
-            if (busy) return;
-            if (!(await confirm(exchangeGemsPrompt(n, n * cfg.exchangeRate)))) return;
-            await run(`exchange:${n}`, () => exchangeGems(n), (c) => t("gems.gainedCoins", { coins: formatCompact(c) }), t("gems.exchangeFailed"));
-          }}
-        />
-      ))}
+      <View style={{ flexDirection: "row", gap: GAP }}>
+        {EXCHANGES.map(({ gems, pile }) => {
+          const coins = gems * cfg.exchangeRate;
+          const cant = have < gems || gems < cfg.exchangeMin;
+          return (
+            <Tile
+              key={gems}
+              label={t("gems.exchangeA11y", { gems: inWords(gems, "gems"), coins: inWords(coins) })}
+              disabled={busy || cant}
+              faded={cant || (busy && doing !== `exchange:${gems}`)}
+              working={doing === `exchange:${gems}`}
+              height={112 * scale}
+              onPress={() => void exchange(gems)}
+            >
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 4 * scale, height: 46 * scale, marginTop: 4 * scale }}>
+                <SquarePiece name="gem" size={28 * scale} />
+                <Arrow size={13 * scale} />
+                <FitPiece name={pile} box={{ width: 46 * scale, height: 44 * scale }} />
+              </View>
+              <Line size={14 * scale} family={font.semibold}>{inWords(gems, "gems")}</Line>
+              <Price amount={coins} size={13.5 * scale} />
+            </Tile>
+          );
+        })}
+      </View>
 
-      <Text style={{ fontFamily: font.regular, fontSize: 12, color: palette.mutedSteel }}>
-        {t("gems.neverAffectsPlay")}
+      <Text style={{ fontFamily: font.medium, fontSize: 12.5 * scale, color: palette.mutedSteel, marginTop: 14, marginHorizontal: 4 }}>
+        {t("gems.neverBack")} {t("gems.neverAffectsPlay")}
       </Text>
     </View>
   );
 }
 
-/**
- * One pack, sold by its hoard rather than its number.
- *
- * The art does the comparing — loose stones, a heap, a chest — so the eye picks
- * a tier before it reads a digit. Everything else stays quiet: one count, one
- * price, no badges, no "best value" ribbon. The chest is the loudest thing here
- * and that is the whole point.
- */
-function PackCard({
-  gems,
-  price,
-  tier,
-  disabled,
-  working = false,
-  onPress,
-}: {
-  gems: number;
-  price: string;
-  tier: "small" | "medium" | "large";
+const gained = (gems: number) => `+${inWords(gems, "gems")}`;
+
+interface TileProps {
+  label: string;
   disabled: boolean;
-  /** This pack's purchase is in flight (the store sheet is on its way). */
-  working?: boolean;
+  faded: boolean;
+  /** Its request is on the way. */
+  working: boolean;
+  /** Under-edge included. */
+  height: number;
+  /** The whole width, with its parts side by side. */
+  row?: boolean;
   onPress: () => void;
-}) {
+  children: ReactNode;
+}
+
+const EDGE = 5;
+
+function Tile({ label, disabled, faded, working, height, row = false, onPress, children }: TileProps) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Buy ${gems} gems, ${price}`}
+      accessibilityLabel={label}
       accessibilityState={{ disabled, busy: working }}
       disabled={disabled}
       onPress={onPress}
-      style={{ flex: 1 }}
+      style={{ flex: row ? undefined : 1, opacity: faded && !working ? 0.5 : 1 }}
     >
       {({ pressed }) => (
-        <Surface3D
+        <Slab
+          rad={TILE_RAD}
+          edge={EDGE}
+          tone="tile"
           pressed={pressed && !disabled}
-          rad={radius.md}
-          style={{ opacity: disabled && !working ? 0.5 : 1 }}
-          faceStyle={{ alignItems: "center", paddingVertical: space.md, paddingHorizontal: space.xs, gap: 2 }}
+          faceStyle={{
+            height: height - EDGE,
+            alignItems: "center",
+            overflow: "hidden",
+            ...(row ? { flexDirection: "row", gap: 12, paddingLeft: 10, paddingRight: 14 } : { gap: 3, paddingHorizontal: 5 }),
+          }}
         >
           {working ? <WorkingSheen color={palette.porcelain} /> : null}
-          <GemHoard tier={tier} size={72} />
-          <Text style={{ fontFamily: font.display, fontSize: 20, color: palette.porcelain }}>{gems}</Text>
-          <Text numberOfLines={1} style={{ fontFamily: font.mono, fontSize: 12, color: palette.mutedSteel }}>
-            {price}
-          </Text>
-        </Surface3D>
+          {children}
+        </Slab>
       )}
     </Pressable>
+  );
+}
+
+interface PackTileProps {
+  gems: number;
+  price: string;
+  picture: "gems1" | "gems2" | "gems3";
+  scale: number;
+  disabled: boolean;
+  working: boolean;
+  onPress: () => void;
+}
+
+/**
+ * One pack, sold by its hoard rather than its number: a few stones, a heap, a chest, so
+ * the eye picks a pack before it reads a digit. No badge and no "best value" ribbon.
+ */
+function PackTile({ gems, price, picture, scale, disabled, working, onPress }: PackTileProps) {
+  const t = useT();
+  return (
+    <Tile label={t("gems.buyA11y", { gems: inWords(gems, "gems"), price })} disabled={disabled} faded={disabled} working={working} height={182 * scale} onPress={onPress}>
+      <View style={{ height: 80 * scale, marginTop: 7 * scale, justifyContent: "center" }}>
+        <FitPiece name={picture} box={{ width: 100 * scale, height: 80 * scale }} />
+      </View>
+      <Line size={22 * scale} family={font.display}>{String(gems)}</Line>
+      <Line size={12.5 * scale} family={font.medium} color={palette.mutedSteel}>{t("gems.unit")}</Line>
+      <Chip scale={scale} style={{ alignSelf: "stretch", marginHorizontal: 3 * scale, marginTop: "auto", marginBottom: 9 * scale }}>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} maxFontSizeMultiplier={1.15} style={{ flexShrink: 1, fontFamily: font.display, fontSize: 15 * scale, color: palette.feltCharcoal }}>
+          {price}
+        </Text>
+      </Chip>
+    </Tile>
+  );
+}
+
+/** The white piece a price stands on. The tile it is on takes the press. */
+function Chip({ scale, pad = 6, style, children }: { scale: number; pad?: number; style?: ViewStyle; children: ReactNode }) {
+  return (
+    <View style={[{ borderRadius: 12, backgroundColor: "#97A0B0", paddingBottom: 4 }, style]}>
+      <View
+        style={{
+          height: 32 * scale,
+          borderRadius: 12,
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 5,
+          paddingHorizontal: pad,
+          backgroundImage: "linear-gradient(#FFFFFF, #E9EDF3)",
+        }}
+      >
+        {children}
+      </View>
+    </View>
+  );
+}
+
+function Line({ size, family, color = palette.porcelain, left = false, children }: { size: number; family: string; color?: string; left?: boolean; children: string }) {
+  return (
+    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={1.15} style={{ fontFamily: family, fontSize: size, color, textAlign: left ? "left" : "center" }}>
+      {children}
+    </Text>
+  );
+}
+
+function Arrow({ size }: { size: number }) {
+  return (
+    <Canvas style={{ width: size, height: size }}>
+      <Path
+        path={`M ${size * 0.12} ${size * 0.5} H ${size * 0.86} M ${size * 0.55} ${size * 0.2} L ${size * 0.86} ${size * 0.5} L ${size * 0.55} ${size * 0.8}`}
+        color={palette.mutedSteel}
+        style="stroke"
+        strokeWidth={size * 0.17}
+        strokeCap="round"
+        strokeJoin="round"
+      />
+    </Canvas>
   );
 }

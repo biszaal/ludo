@@ -13,7 +13,6 @@ import { memo } from "react";
 import { Pressable, Text, View } from "react-native";
 import { Canvas } from "@shopify/react-native-skia";
 import { BoardSurface, plateRadius } from "./Board";
-import { PriceTag, type PriceCurrency } from "./PriceTag";
 import type { BoardTheme } from "../render/boardThemes";
 import { font, palette, radius, space } from "../theme";
 
@@ -25,25 +24,20 @@ const THUMB = 64;
 interface ThemeSwatchProps {
   theme: BoardTheme;
   selected: boolean;
-  /** Coins to unlock; 0 (or owned) means selectable. */
-  price?: number;
-  /** Which wallet the price charges (display only). */
-  currency?: PriceCurrency;
-  locked?: boolean;
   onSelect: () => void;
 }
 
 /**
- * Memoized: the shop renders these in an unvirtualized ScrollView, so all of
+ * Memoized: the locker renders these in an unvirtualized ScrollView, so all of
  * them stay mounted, and every one carries its own Skia canvas. A store write
  * anywhere (a wallet refresh, an entitlement landing) re-rendered the lot.
  */
-export const ThemeSwatch = memo(function ThemeSwatch({ theme, selected, price = 0, currency = "coins", locked = false, onSelect }: ThemeSwatchProps) {
+export const ThemeSwatch = memo(function ThemeSwatch({ theme, selected, onSelect }: ThemeSwatchProps) {
   return (
     <Pressable
       accessibilityRole="radio"
       accessibilityState={{ selected }}
-      accessibilityLabel={locked ? `${theme.label} board, locked, ${price} ${currency}` : `${theme.label} board`}
+      accessibilityLabel={`${theme.label} board`}
       onPress={onSelect}
       style={({ pressed }) => ({
         width: "22%",
@@ -61,24 +55,6 @@ export const ThemeSwatch = memo(function ThemeSwatch({ theme, selected, price = 
         <Canvas style={{ width: THUMB, height: THUMB }}>
           <BoardSurface size={THUMB} theme={theme} />
         </Canvas>
-        {/* Dim the preview but never hide it — seeing what you'd get is the
-            whole reason to want it. */}
-        {locked ? (
-          <View
-            style={{
-              position: "absolute",
-              left: 0,
-              right: 0,
-              top: 0,
-              bottom: 0,
-              alignItems: "center",
-              justifyContent: "center",
-              backgroundColor: "rgba(20,23,28,0.45)",
-            }}
-          >
-            <PriceTag price={price} currency={currency} />
-          </View>
-        ) : null}
       </View>
       {/* 12pt like the dice tiles' names. Two lines fit every board name on a
           360pt-wide phone or larger; a long word shrinks the name (to 11pt at

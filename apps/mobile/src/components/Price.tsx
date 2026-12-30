@@ -6,6 +6,12 @@ import { SquarePiece } from "./HomePiece";
 import type { PriceCurrency } from "../lib/cosmetics";
 import { formatCompact, formatExact } from "../lib/format";
 import { font, palette, shade } from "../theme";
+import { plural, t } from "../i18n";
+
+/** "300 coins", in words: for a screen reader, and for a sentence. */
+export function inWords(amount: number, currency: PriceCurrency = "coins"): string {
+  return currency === "gems" ? plural("gems.count_one", "gems.count_other", amount) : t("coins.count", { count: formatExact(amount) });
+}
 
 interface PriceProps {
   amount: number;

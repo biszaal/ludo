@@ -70,7 +70,7 @@ export function ProfileScreen() {
                 Your collection. Dice show to everyone at the table when you roll.
               </Text>
             )}
-            <CosmeticsBrowser mode="locker" bottomInset={space.xxl} />
+            <CosmeticsBrowser bottomInset={space.xxl} />
           </View>
       </ContentColumn>
     </SafeAreaView>

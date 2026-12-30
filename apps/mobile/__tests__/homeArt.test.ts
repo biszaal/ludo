@@ -130,6 +130,8 @@ describe("the choices' pictures", () => {
   it("sells a few gems, a heap, and a chest full", () => {
     expect([0, 1, 2].map((i) => gemPicture(i, 3))).toEqual(["gems1", "gems2", "gems3"]);
     expect([0, 1, 2, 3].map((i) => gemPicture(i, 4))).toEqual(["gems1", "gems2", "gems2", "gems3"]);
+    // A lone pack is the best on offer.
+    expect(gemPicture(0, 1)).toBe("gems3");
   });
 
   it("seats robots against the computer and people on a shared phone", () => {

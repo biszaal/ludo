@@ -1,5 +1,5 @@
 /**
- * What the "Watch an ad" row on the Gems sheet shows, and whether it may be
+ * What the "Watch an ad" row on the Gems tab shows, and whether it may be
  * tapped. Pure, so the three states that are easy to conflate can be tested
  * without mounting a sheet or an ad SDK:
  *
@@ -18,6 +18,8 @@
  * row out because a status call timed out would hide a reward the player can
  * collect right now.
  */
+
+import { t } from "../i18n";
 
 export type GemAdRowView = {
   /** Row subtitle. */
@@ -40,8 +42,6 @@ export function gemAdRowView(opts: {
   adsAvailable: boolean;
   /** A watch is already in flight. */
   busy: boolean;
-  /** Gems one view pays. */
-  amount: number;
   /** Views allowed per day. */
   cap: number;
   /** Views left today per the server; undefined until the quota call lands. */
@@ -50,7 +50,7 @@ export function gemAdRowView(opts: {
    *  servers, which is not a reason to hide anything. */
   serverEnabled?: boolean;
 }): GemAdRowView {
-  const { flagOn, tierOn, adsAvailable, busy, amount, cap, remaining, serverEnabled } = opts;
+  const { flagOn, tierOn, adsAvailable, busy, cap, remaining, serverEnabled } = opts;
 
   // Switched OFF hides the offer; CANNOT SERVE keeps its place and says so.
   // A hole where a row was reads as a bug, and the offer is real either way —
@@ -58,17 +58,16 @@ export function gemAdRowView(opts: {
   const visible = flagOn && tierOn && serverEnabled !== false;
   const unavailable = !adsAvailable;
   const spent = remaining === 0;
-  const gems = (n: number) => `${n} gem${n === 1 ? "" : "s"}`;
 
   const label = unavailable
-    ? "Not available right now"
+    ? t("coins.notAvailable")
     : busy
-    ? "Loading…"
-    : spent
-      ? "None left today"
-      : remaining === undefined
-        ? `${gems(amount)} · ${cap} a day`
-        : `${gems(amount)} · ${remaining} of ${cap} left today`;
+      ? t("common.loading")
+      : spent
+        ? t("coins.noneLeftToday")
+        : remaining === undefined
+          ? t("gems.adPerDay", { n: cap })
+          : t("gems.adLeft", { n: remaining });
 
   return { label, visible, spent, unavailable };
 }

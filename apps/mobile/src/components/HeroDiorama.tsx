@@ -10,7 +10,7 @@ import { View } from "react-native";
 import { BlurMask, Canvas, Group, RoundedRect } from "@shopify/react-native-skia";
 import { BoardSurface, PawnShape, plateRadius } from "./Board";
 import { Dice } from "./Dice";
-import { heroLayout } from "../lib/homeArt";
+import { heroLayout, type HeroLayout } from "../lib/homeArt";
 import type { BoardTheme } from "../render/boardThemes";
 import type { DiceSkin } from "../render/diceSkins";
 
@@ -30,28 +30,37 @@ export function HeroDiorama({ theme, diceSkin, width, height, scale = 1 }: HeroD
   // Skia canvases at zero size on the first frame are a known trap.
   if (width <= 0 || height <= 0) return null;
 
-  const { board, cx, cy, pawns, die } = heroLayout(width, height, scale > 1);
-  const r = plateRadius(board);
-  const soft = board / 262; // the shadow was drawn for a board this size
+  const layout = heroLayout(width, height, scale > 1);
+  const { die } = layout;
   return (
     // Decoration: nothing here is pressed, and the die would read as a button.
     <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width, height }}>
-      <Canvas style={{ width, height }}>
-        <Group transform={[{ translateX: cx }, { translateY: cy }, { rotate: TILT }, { translateX: -board / 2 }, { translateY: -board / 2 }]}>
-          <RoundedRect x={2 * soft} y={10 * soft} width={board - 4 * soft} height={board - 2 * soft} r={r} color="rgba(3,6,24,0.62)">
-            <BlurMask blur={11 * soft} style="normal" />
-          </RoundedRect>
-          <BoardSurface size={board} theme={theme} />
-        </Group>
-        {pawns.map((p) => (
-          <Group key={p.team} transform={[{ translateX: p.x }, { translateY: p.y }]}>
-            <PawnShape r={p.r} color={theme.team[p.team]} />
-          </Group>
-        ))}
-      </Canvas>
+      <BoardScene theme={theme} width={width} height={height} layout={layout} />
       <View style={{ position: "absolute", left: die.x - die.size / 2, top: die.y - die.size / 2 }}>
         <Dice value={6} size={die.size} theme={theme} skin={diceSkin} still muted />
       </View>
     </View>
+  );
+}
+
+/** The board and the pawns round it, without the die: Preview rolls and moves its own. */
+export function BoardScene({ theme, width, height, layout }: { theme: BoardTheme; width: number; height: number; layout: HeroLayout }) {
+  const { board, cx, cy, pawns } = layout;
+  const r = plateRadius(board);
+  const soft = board / 262; // the shadow was drawn for a board this size
+  return (
+    <Canvas style={{ width, height }}>
+      <Group transform={[{ translateX: cx }, { translateY: cy }, { rotate: TILT }, { translateX: -board / 2 }, { translateY: -board / 2 }]}>
+        <RoundedRect x={2 * soft} y={10 * soft} width={board - 4 * soft} height={board - 2 * soft} r={r} color="rgba(3,6,24,0.62)">
+          <BlurMask blur={11 * soft} style="normal" />
+        </RoundedRect>
+        <BoardSurface size={board} theme={theme} />
+      </Group>
+      {pawns.map((p) => (
+        <Group key={p.team} transform={[{ translateX: p.x }, { translateY: p.y }]}>
+          <PawnShape r={p.r} color={theme.team[p.team]} />
+        </Group>
+      ))}
+    </Canvas>
   );
 }

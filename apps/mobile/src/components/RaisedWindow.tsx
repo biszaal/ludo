@@ -27,6 +27,8 @@ const RIM = 2;
 
 interface RaisedWindowProps {
   title: string;
+  /** A quieter line under it. */
+  subtitle?: string;
   onClose: () => void;
   /** Tablets draw everything larger. */
   scale: number;
@@ -49,7 +51,7 @@ interface RaisedWindowProps {
 }
 
 export function RaisedWindow(props: RaisedWindowProps) {
-  const { title, onClose, scale, gap, padTop, padBottom, art, corner, over, footer, keyboardAvoiding = false, scrollRef, children } = props;
+  const { title, subtitle, onClose, scale, gap, padTop, padBottom, art, corner, over, footer, keyboardAvoiding = false, scrollRef, children } = props;
   const t = useT();
   const { insets, maxWidth } = useLayout();
   const { height } = useSafeAreaFrame();
@@ -150,6 +152,11 @@ export function RaisedWindow(props: RaisedWindowProps) {
                 >
                   {title}
                 </Text>
+                {subtitle ? (
+                  <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={{ fontFamily: font.medium, fontSize: 14 * scale, color: palette.mutedSteel, textAlign: "center", marginTop: 2 }}>
+                    {subtitle}
+                  </Text>
+                ) : null}
               </View>
               {/* Runs to the card's sides and pads itself, so no tile's shadow or edge is cut. */}
               <View style={{ flexShrink: 1, marginHorizontal: -CARD_PAD, marginBottom: -TAIL }}>

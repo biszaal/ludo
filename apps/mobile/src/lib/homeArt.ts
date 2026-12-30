@@ -84,10 +84,14 @@ export function dayPicture(day: number): DayPicture {
   return `day${Math.max(1, Math.min(6, day)) as 1 | 2 | 3 | 4 | 5 | 6}`;
 }
 
-/** The gems for sale in one of `count` packs, smallest first: a few, a heap, a chest full. */
+/**
+ * The gems for sale in one of `count` packs, smallest first: a few, a heap, a chest full.
+ * By place in the line and never by number of gems, because the packs come from the
+ * server and their sizes change. A lone pack is the best on offer, so it gets the chest.
+ */
 export function gemPicture(index: number, count: number): "gems1" | "gems2" | "gems3" {
-  if (index <= 0) return "gems1";
-  return index >= count - 1 ? "gems3" : "gems2";
+  if (index >= count - 1) return "gems3";
+  return index <= 0 ? "gems1" : "gems2";
 }
 
 /** Who sits down: you and robots, or people sharing the phone. */
