@@ -27,7 +27,6 @@ const NOT_YET = new Set([
   "FriendsScreen.tsx",
   "PlayerProfileScreen.tsx",
   "ProfileScreen.tsx",
-  "SettingsScreen.tsx",
 ]);
 
 const COMPARES = new Set([ts.SyntaxKind.EqualsEqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsEqualsToken]);
