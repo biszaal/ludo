@@ -13,6 +13,7 @@ import { GemsSection } from "./GemsSection";
 import { BoardScene } from "./HeroDiorama";
 import { ItemPicture } from "./ItemPicture";
 import { LoadFailed } from "./LoadFailed";
+import { PAGE_SIDE } from "./PageHead";
 import { ChosenRim } from "./PictureTile";
 import { PreviewTable, type Tried } from "./PreviewTable";
 import { ShopTile, TILE_RAD, TilePlace } from "./ShopTile";
@@ -31,7 +32,6 @@ import { isUnlocked } from "../store/entitlementsStore";
 import { font, palette } from "../theme";
 import { useT, type StringKey } from "../i18n";
 
-export const SHOP_SIDE = 16;
 const GAP = 10;
 const COLS = 3;
 /** Shorter screens than this get slimmer tabs. */
@@ -51,7 +51,7 @@ export function ShopBrowser({ bottomInset, onGetCoins }: { bottomInset: number; 
   const setTab = useCosmeticsUI((s) => s.setTab);
   const shop = useCosmetics();
   const slim = height < SHORT;
-  const across = Math.min(width, maxWidth ?? width) - SHOP_SIDE * 2;
+  const across = Math.min(width, maxWidth ?? width) - PAGE_SIDE * 2;
   const tile = Math.floor((across - GAP * (COLS - 1)) / COLS);
 
   /** What the buy window is selling. */
@@ -83,7 +83,7 @@ export function ShopBrowser({ bottomInset, onGetCoins }: { bottomInset: number; 
 
   return (
     <View style={{ flex: 1 }}>
-      <View accessibilityRole="tablist" style={{ flexDirection: "row", gap: 8, marginHorizontal: SHOP_SIDE, marginBottom: 10 }}>
+      <View accessibilityRole="tablist" style={{ flexDirection: "row", gap: 8, marginHorizontal: PAGE_SIDE, marginBottom: 10 }}>
         {TABS.map(({ key, label }) => (
           <TabKey key={key} label={t(label)} chosen={key === tab} height={(slim ? 58 : 68) * scale} scale={scale} onPress={() => setTab(key)}>
             <TabPicture tab={key} equipped={shop.equipped} size={(slim ? 30 : 36) * scale} />
@@ -122,7 +122,7 @@ export function ShopBrowser({ bottomInset, onGetCoins }: { bottomInset: number; 
 
 function ShopScroll({ bottomInset, children }: { bottomInset: number; children: ReactNode }) {
   return (
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: SHOP_SIDE, paddingTop: 4, paddingBottom: bottomInset }} showsVerticalScrollIndicator={false}>
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: PAGE_SIDE, paddingTop: 4, paddingBottom: bottomInset }} showsVerticalScrollIndicator={false}>
       {children}
     </ScrollView>
   );
@@ -173,7 +173,7 @@ function Shelf({ category, shop, tile, scale, slim, bottomInset, onPick, onPrevi
   const loading = view === "skeleton";
   return (
     <>
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: (slim ? 36 : 40) * scale, marginLeft: SHOP_SIDE + 4, marginRight: SHOP_SIDE, marginBottom: slim ? 6 : 8 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: (slim ? 36 : 40) * scale, marginLeft: PAGE_SIDE + 4, marginRight: PAGE_SIDE, marginBottom: slim ? 6 : 8 }}>
         <Text maxFontSizeMultiplier={1.3} style={{ flex: 1, fontFamily: font.medium, fontSize: 14 * scale, color: "#C3CBD8" }}>
           {loading ? "" : t("shop.count", { owned: mine, total: items.length })}
         </Text>

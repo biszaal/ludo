@@ -1028,6 +1028,8 @@ export interface MyProfile {
   nameChangedAt: string | null;
   /** Whether my flag is shown to other players (0083); null = unknown (old server). */
   countryShown?: boolean | null;
+  /** The country other players see beside my name; null = none, or hidden. */
+  country?: string | null;
 }
 
 /**
@@ -1055,7 +1057,7 @@ export async function getMyProfile(): Promise<MyProfile | null> {
   }
   const wide = await supabase
     .from("profiles")
-    .select("display_name, name_changed_at, country_hidden")
+    .select("display_name, name_changed_at, country_hidden, country")
     .eq("user_id", userId)
     .maybeSingle();
   // An older server has no country_hidden column (0083): read what it has.
@@ -1068,6 +1070,7 @@ export async function getMyProfile(): Promise<MyProfile | null> {
     displayName: (data.display_name as string) ?? "",
     nameChangedAt: (data.name_changed_at as string | null) ?? null,
     countryShown: typeof hidden === "boolean" ? !hidden : null,
+    country: (data as { country?: string | null }).country ?? null,
   };
 }
 

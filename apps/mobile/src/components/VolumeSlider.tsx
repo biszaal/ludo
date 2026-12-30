@@ -1,5 +1,5 @@
 /**
- * A volume track, for the two channel masters in Settings.
+ * How loud: the slider on the sound and music keys in Settings.
  *
  * Built on RN core's PanResponder rather than a slider package. The two
  * candidates (@react-native-community/slider, react-native-gesture-handler)
@@ -7,7 +7,7 @@
  * against a scarce EAS quota to ship a control that is a rectangle, a circle
  * and one subtraction.
  *
- * The gesture tracks `locationX at grant + dx` rather than the absolute
+ * The gesture tracks `where the grip was taken + dx` rather than the absolute
  * `moveX`. Both describe the same finger, but the absolute one has to be
  * turned into a track-relative offset by measuring the view's position on the
  * page, and `measure()` is async — so the first frames of every drag would use
@@ -17,16 +17,18 @@
 
 import { useRef, useState } from "react";
 import { PanResponder, Text, View, type LayoutChangeEvent } from "react-native";
-import { stepVolume, trackFraction, valueFromTouch, volumePercent } from "../lib/sliderMath";
+import { gripAt, stepVolume, trackFraction, valueFromTouch, volumePercent } from "../lib/sliderMath";
 import * as haptics from "../lib/haptics";
-import { font, palette, radius, space } from "../theme";
+import { font, palette, radius } from "../theme";
 
-const TRACK_H = 6;
-const KNOB = 20;
-/** Vertical padding around the track. The track itself is 6pt tall, which is a
- *  fine thing to look at and an impossible thing to hit; this brings the touch
- *  target to the 44pt both platforms ask for. */
-const TOUCH_PAD = (44 - KNOB) / 2;
+const TRACK_H = 12;
+/** The grip, and its under-edge below it. */
+const KNOB = 28;
+const KNOB_H = 23;
+const EDGE = 3;
+/** Room above and below the grip, so that a finger has the 44pt both platforms
+ *  ask for. */
+const TOUCH_PAD = (44 - KNOB_H - EDGE) / 2;
 
 interface VolumeSliderProps {
   /** What this adjusts, for screen readers — the visible label is the row's. */
@@ -46,6 +48,7 @@ export function VolumeSlider({ label, value, onChange, onCommit, disabled = fals
   // Refs, not state: the responder callbacks below are created once and would
   // otherwise close over the first render's values forever.
   const widthRef = useRef(0);
+  /** The grip's left edge when the finger landed. */
   const startXRef = useRef(0);
   const lastRef = useRef(value);
   lastRef.current = value;
@@ -74,11 +77,11 @@ export function VolumeSlider({ label, value, onChange, onCommit, disabled = fals
       // scroll, and the slider lets go mid-adjustment.
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: (evt) => {
-        startXRef.current = evt.nativeEvent.locationX;
-        applyTouch(valueFromTouch(startXRef.current, widthRef.current));
+        startXRef.current = gripAt(evt.nativeEvent.locationX, lastRef.current, widthRef.current, KNOB);
+        applyTouch(valueFromTouch(startXRef.current, widthRef.current - KNOB));
       },
       onPanResponderMove: (_evt, gesture) => {
-        applyTouch(valueFromTouch(startXRef.current + gesture.dx, widthRef.current));
+        applyTouch(valueFromTouch(startXRef.current + gesture.dx, widthRef.current - KNOB));
       },
       onPanResponderRelease: () => onCommitRef.current?.(),
     }),
@@ -97,7 +100,7 @@ export function VolumeSlider({ label, value, onChange, onCommit, disabled = fals
   const knobLeft = width > 0 ? fraction * (width - KNOB) : 0;
 
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, opacity: disabled ? 0.4 : 1 }}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 6, opacity: disabled ? 0.4 : 1 }}>
       <View
         accessible
         accessibilityRole="adjustable"
@@ -111,58 +114,29 @@ export function VolumeSlider({ label, value, onChange, onCommit, disabled = fals
           applyTouch(stepVolume(lastRef.current, dir));
         }}
         // Stretch the responder over the padding as well as the track, so the
-        // whole 44pt is live and not just the visible 6.
+        // whole 44pt is live and not just what is drawn.
         style={{ flex: 1, paddingVertical: TOUCH_PAD, justifyContent: "center" }}
         {...responder.panHandlers}
       >
-        <View onLayout={onLayout} style={{ height: KNOB, justifyContent: "center" }}>
-          <View
-            style={{
-              height: TRACK_H,
-              borderRadius: radius.pill,
-              backgroundColor: palette.liftedSlate,
-              borderWidth: 1,
-              borderColor: palette.hairline,
-              overflow: "hidden",
-            }}
-          >
-            {/* Porcelain, per the dynamic-accent rule the toggle follows: the
-                chrome stays neutral and never borrows a team colour. */}
-            <View
-              style={{
-                width: `${fraction * 100}%`,
-                height: "100%",
-                backgroundColor: palette.porcelain,
-              }}
-            />
+        <View onLayout={onLayout} pointerEvents="none" style={{ height: KNOB_H + EDGE, justifyContent: "center" }}>
+          <View style={{ height: TRACK_H, borderRadius: radius.pill, backgroundColor: "#1A2A70", borderTopWidth: 1.5, borderTopColor: "rgba(0,0,0,0.35)", overflow: "hidden" }}>
+            <View style={{ width: knobLeft + KNOB / 2, height: "100%", backgroundColor: palette.porcelain }} />
           </View>
-          <View
-            pointerEvents="none"
-            style={{
-              position: "absolute",
-              left: knobLeft,
-              width: KNOB,
-              height: KNOB,
-              borderRadius: radius.pill,
-              backgroundColor: palette.porcelain,
-              borderWidth: 1,
-              borderColor: palette.hairline,
-            }}
-          />
+          <View style={{ position: "absolute", left: knobLeft, width: KNOB, borderRadius: 9, backgroundColor: "#97A0B0", paddingBottom: EDGE }}>
+            <View style={{ height: KNOB_H, borderRadius: 9, backgroundImage: "linear-gradient(#FFFFFF, #D9DFEA)" }} />
+          </View>
         </View>
       </View>
       <Text
+        // The slider says it already.
+        accessibilityElementsHidden
+        importantForAccessibility="no"
         // Mono and fixed-width: a proportional face reflows the row as the
         // number goes 9 → 10 → 100, and the track would breathe under the finger.
-        style={{
-          fontFamily: font.mono,
-          fontSize: 12,
-          color: palette.mutedSteel,
-          width: 38,
-          textAlign: "right",
-        }}
+        maxFontSizeMultiplier={1.1}
+        style={{ fontFamily: font.mono, fontSize: 13, color: palette.porcelain, width: 28, textAlign: "right" }}
       >
-        {percent}%
+        {percent}
       </Text>
     </View>
   );

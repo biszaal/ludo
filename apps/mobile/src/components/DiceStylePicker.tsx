@@ -10,30 +10,36 @@ import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { SolidDie } from "./Dice";
 import { FlatDie } from "./FlatDie";
+import { PANEL_EDGE, PANEL_RAD } from "./PanelKey";
+import { ChosenRim } from "./PictureTile";
+import { Slab } from "./Slab";
 import { useT } from "../i18n";
 import { DIE_SHAPE, type DiceStyle } from "../render/dieRoll";
 import { resolveDiceSkin } from "../render/diceSkins";
 import { useProfile } from "../store/profileStore";
 import { useSettings } from "../store/settingsStore";
-import { font, palette, radius, space } from "../theme";
+import { font, palette } from "../theme";
 
-const DIE = 48;
-/** Room for the taller of the two, so that both labels sit on one line. */
-const DIE_ROOM = Math.round(DIE * (1 + 2 * DIE_SHAPE["3d"].overhang));
+interface Size {
+  height: number;
+  die: number;
+  gap: number;
+  scale: number;
+}
 
-export function DiceStylePicker() {
+export function DiceStylePicker({ gap, ...size }: Size) {
   const chosen = useSettings((s) => s.diceStyle);
   const choose = useSettings((s) => s.setDiceStyle);
   return (
-    <View accessibilityRole="radiogroup" style={{ flexDirection: "row", gap: space.md, paddingVertical: space.md }}>
+    <View accessibilityRole="radiogroup" style={{ flexDirection: "row", gap }}>
       {(["3d", "2d"] as const).map((style) => (
-        <Tile key={style} style={style} selected={style === chosen} onPick={() => choose(style)} />
+        <Tile key={style} style={style} selected={style === chosen} onPick={() => choose(style)} {...size} />
       ))}
     </View>
   );
 }
 
-function Tile({ style, selected, onPick }: { style: DiceStyle; selected: boolean; onPick: () => void }) {
+function Tile({ style, selected, onPick, height, die, scale }: Omit<Size, "gap"> & { style: DiceStyle; selected: boolean; onPick: () => void }) {
   const t = useT();
   const skin = resolveDiceSkin(useProfile((s) => s.diceSkinId));
   const [roll, setRoll] = useState({ value: 5, seq: 0 });
@@ -49,27 +55,30 @@ function Tile({ style, selected, onPick }: { style: DiceStyle; selected: boolean
         // Never the number it already shows, or the roll looks like nothing.
         setRoll((r) => ({ value: ((r.value + Math.floor(Math.random() * 5)) % 6) + 1, seq: r.seq + 1 }));
       }}
-      style={({ pressed }) => ({
-        flex: 1,
-        alignItems: "center",
-        gap: space.xs,
-        paddingVertical: space.md,
-        borderRadius: radius.md,
-        backgroundColor: selected ? palette.liftedSlate : "transparent",
-        borderWidth: 1.5,
-        borderColor: selected ? palette.porcelain : palette.hairline,
-        transform: [{ scale: pressed ? 0.97 : 1 }],
-      })}
+      style={{ flex: 1 }}
     >
-      <View
-        pointerEvents="none"
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        style={{ height: DIE_ROOM, justifyContent: "center" }}
-      >
-        <Die value={roll.value} spinSeq={roll.seq} size={DIE} skin={skin} />
-      </View>
-      <Text style={{ fontFamily: font.semibold, fontSize: 15, color: selected ? palette.porcelain : palette.mutedSteel }}>{name}</Text>
+      {({ pressed }) => (
+        <Slab
+          rad={PANEL_RAD}
+          edge={PANEL_EDGE}
+          tone={selected ? "chosen" : "tile"}
+          pressed={pressed}
+          faceStyle={{ minHeight: height - PANEL_EDGE, alignItems: "center", justifyContent: "flex-end", paddingTop: 5 * scale, paddingBottom: 9 * scale }}
+        >
+          <View
+            pointerEvents="none"
+            collapsable={false}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            // Room for the taller of the two, so that both names sit on one line.
+            style={{ height: Math.round(die * (1 + 2 * DIE_SHAPE["3d"].overhang)), justifyContent: "center" }}
+          >
+            <Die value={roll.value} spinSeq={roll.seq} size={die} skin={skin} />
+          </View>
+          <Text maxFontSizeMultiplier={1.4} style={{ fontFamily: font.semibold, fontSize: 16 * scale, color: palette.porcelain }}>{name}</Text>
+          {selected ? <ChosenRim rad={PANEL_RAD} /> : null}
+        </Slab>
+      )}
     </Pressable>
   );
 }
