@@ -234,6 +234,8 @@ export function HomeScreen() {
   const gemsPill = useRef<ViewRef>(null);
   const [flight, setFlight] = useState<Flight | null>(null);
   const [landed, setLanded] = useState<Record<Currency, number>>({ coin: 0, gem: 0 });
+  /** Where collected coins and gems fly to. */
+  const pillPoints = (): PrizePoints => ({ coin: centreOf(coinsPill.current) ?? undefined, gem: centreOf(gemsPill.current) ?? undefined });
   const land = useCallback((kind: Currency) => setLanded((n) => ({ ...n, [kind]: n[kind] + 1 })), []);
   useEffect(() => {
     void useGifts.getState().load();
@@ -251,7 +253,7 @@ export function HomeScreen() {
     setGiftOpen(null);
     useGifts.getState().close(note.id);
     void refreshWallet();
-    const trip: Flight = { from, to: { coin: centreOf(coinsPill.current) ?? undefined, gem: centreOf(gemsPill.current) ?? undefined } };
+    const trip: Flight = { from, to: pillPoints() };
     if (fullMotion && flying(trip).length > 0) return setFlight(trip);
     if (note.coins > 0) land("coin");
     if (note.gems > 0) land("gem");
@@ -564,7 +566,7 @@ export function HomeScreen() {
         />
       )}
       {coinsSheet && <GetCoinsSheet onClose={() => setCoinsSheet(false)} onDailyBonus={() => { setCoinsSheet(false); setBonusSheet(true); }} />}
-      {bonusSheet && <DailyBonusSheet onClose={() => setBonusSheet(false)} />}
+      {bonusSheet && <DailyBonusSheet onClose={() => setBonusSheet(false)} pills={pillPoints} onArrive={land} />}
       {spinSheet && (
         <SpinSheet
           onClose={() => {

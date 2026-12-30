@@ -12,6 +12,7 @@ import { DICE_SKINS } from "../render/diceSkins";
 import { avatarSku, diceSku, inCatalog, isUnlocked, themeSku } from "../store/entitlementsStore";
 
 export type CosmeticCategory = "avatar" | "board" | "dice";
+export type PriceCurrency = "coins" | "gems";
 
 export interface CosmeticItem {
   id: string;
