@@ -1,6 +1,6 @@
 # Friends, account and settings in 3D
 
-Bishal picked the looks on 2026-12-30 from Chrome previews: "Your table" for friends, "Player
+Approved by Bishal on 2026-12-30. He picked the looks that day from Chrome previews: "Your table" for friends, "Player
 card" for account, "Control panel" for settings. He asked for two changes: Delete account
 moves from Account to Settings, and Account shows the last games as a list, as in design A.
 
@@ -22,6 +22,7 @@ inviting the other from inside it.
    shown on your Account screen". The friend code is on Friends.
 3. **Many lines are English in every language,** such as "You're playing as a guest" and
    "No matches yet".
+4. **A new password needs 8 characters, but the box says 6.**
 
 ## What players get
 
@@ -141,7 +142,7 @@ law asks for it. Holding the version still shows the ad report.
 
 **Deleting the account** (`DeleteAccountWindow`). The rules of today (`deleteGuard`): a guest sees what
 they lose, is offered to save the account, and is asked twice. New: if it fails, the window
-stays open and says that nothing was deleted. When it works, the player lands on Home as a
+stays open and says so. If the answer got lost, the app first asks whether the account still exists. When it works, the player lands on Home as a
 new guest. Until step 2 is in, Delete account is in both places.
 
 **Pictures.** 20 new ones made by `scripts/home3d`: the keys, the doors, the seats. About 390 KB
