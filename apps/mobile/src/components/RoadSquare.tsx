@@ -9,11 +9,10 @@ import { HomePiece } from "./HomePiece";
 import { Price, inWords } from "./Price";
 import { Tick } from "./Tick";
 import { PICTURE_SIZE, dayPicture } from "../lib/homeArt";
-import type { Prize, RoadDay } from "../lib/dailyRoad";
+import { CHEST, SQUARE_EDGE, type Prize, type RoadDay } from "../lib/dailyRoad";
 import { font } from "../theme";
 import { useT } from "../i18n";
 
-export const SQUARE_EDGE = 5;
 /** The road's own red, not the board's: the marks on it can always be read. */
 export const ROAD_RED = "#DE4A63";
 
@@ -98,10 +97,11 @@ function HomeFace({ day, look, scale, slim, home }: FaceProps & { home: boolean 
   const t = useT();
   const chest = day.state === "later" ? "chestShut" : "chestOpen";
   const [w, h] = PICTURE_SIZE[chest];
-  const tall = (slim ? 70 : 88) * scale;
+  const stands = slim ? CHEST.slim : CHEST.full;
+  const tall = stands.tall * scale;
   return (
     <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 8 * scale, paddingLeft: 8 * scale, paddingRight: 14 * scale }}>
-      <HomePiece name={chest} width={(tall * w) / h} style={{ marginTop: -(slim ? 14 : 20) * scale }} />
+      <HomePiece name={chest} width={(tall * w) / h} style={{ marginTop: -stands.up * scale }} />
       <View style={{ flex: 1, gap: 4 * scale }}>
         <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={1.15} style={{ fontFamily: font.display, fontSize: 16 * scale, color: look.amount }}>
           {home ? t("bonus.home") : t("bonus.dayHome", { day: day.day })}

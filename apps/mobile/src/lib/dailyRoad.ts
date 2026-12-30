@@ -53,6 +53,16 @@ interface Point {
   y: number;
 }
 
+/** The pipe from one day to the next. */
+export interface RoadLeg {
+  from: Point;
+  to: Point;
+  /** The way the pawn goes, clockwise from the right, in degrees. */
+  turn: 0 | 90 | 180;
+  /** The middles of the arrows on it, where nothing covers them. */
+  arrows: Point[];
+}
+
 export interface RoadFit {
   slim: boolean;
   scale: number;
@@ -61,8 +71,10 @@ export interface RoadFit {
   square: { w: number; h: number };
   /** The middle of each day's square, in the road's box. The last one is as wide as the road. */
   spots: Point[];
-  /** The corners the road is drawn through. */
-  path: Point[];
+  legs: RoadLeg[];
+  /** How thick the pipe is, and half of an arrow's height. */
+  pipe: number;
+  arrow: number;
   roadHeight: number;
   gap: number;
   /** The Claim key, under-edge included. */
@@ -74,13 +86,23 @@ export interface RoadFit {
   room: number;
 }
 
-const FULL = { w: 88, h: 84, pitch: 106, tail: 8, gap: 9, key: 69, padTop: 20, padBottom: 18 };
-const SLIM = { w: 88, h: 68, pitch: 88, tail: 6, gap: 6, key: 62, padTop: 18, padBottom: 12 };
+/** The dark edge under a square. */
+export const SQUARE_EDGE = 5;
+/** The chest's height on the last square, and how far it is pushed up. */
+export const CHEST = { full: { tall: 88, up: 20 }, slim: { tall: 70, up: 14 } };
+
+const FULL = { w: 88, h: 84, pitch: 114, tail: 8, gap: 9, key: 69, padTop: 20, padBottom: 18, chest: CHEST.full };
+const SLIM = { w: 88, h: 68, pitch: 94, tail: 6, gap: 6, key: 62, padTop: 18, padBottom: 12, chest: CHEST.slim };
 /** The chest stands taller than its square. */
 const CHEST_AIR = 4;
 /** How it works takes three lines, and four on a narrow card. */
 const words = (inner: number, scale: number) => (inner < 300 * scale ? 76 : 58);
 const PER_ROW = 3;
+const PIPE = 14;
+const ARROW = 5.3;
+/** Room for one more arrow on a level stretch, up to this many. */
+const ARROW_STEP = 13;
+const ARROWS = 3;
 
 export function roadFit(screen: { width: number; height: number; top: number; bottom: number; scale: number; days: number }): RoadFit {
   const { width, height, top, bottom, scale, days } = screen;
@@ -100,14 +122,36 @@ export function roadFit(screen: { width: number; height: number; top: number; bo
     const end = squares.at(-1);
     const homeY = end ? end.y + n(s.pitch + CHEST_AIR) : h / 2;
     const roadHeight = homeY + h / 2 + n(s.tail);
+    const spots = [...squares, { x: inner / 2, y: homeY }];
+    // The chest stands on the last square, off its top edge.
+    const lid = s.chest.up * scale - (h - (s.chest.tall - s.chest.up) * scale) / 2;
+    const legs = squares.map((from, i): RoadLeg => {
+      const last = i === squares.length - 1;
+      const to = last ? { x: from.x, y: homeY } : squares[i + 1]!;
+      if (from.x === to.x) {
+        const top = from.y + h / 2 + SQUARE_EDGE;
+        const bottom = to.y - h / 2 - (last ? lid : 0);
+        return { from, to, turn: 90, arrows: [{ x: from.x, y: (top + bottom) / 2 }] };
+      }
+      const way = Math.sign(to.x - from.x);
+      const open = Math.abs(to.x - from.x) - w;
+      const count = Math.max(1, Math.min(ARROWS, Math.floor(open / (ARROW_STEP * scale))));
+      const arrows = Array.from({ length: count }, (_, k): Point => {
+        const aside = Math.min(open / (count + 1), ARROW_STEP * scale) * (k - (count - 1) / 2);
+        return { x: (from.x + to.x) / 2 + way * aside, y: from.y };
+      });
+      return { from, to, turn: way > 0 ? 0 : 180, arrows };
+    });
     const [gap, key, padTop, padBottom] = [n(s.gap), n(s.key), n(s.padTop), n(s.padBottom)];
     return {
       slim: s === SLIM,
       scale,
       inner,
       square: { w, h },
-      spots: [...squares, { x: inner / 2, y: homeY }],
-      path: [...squares, { x: end?.x ?? inner / 2, y: homeY }],
+      spots,
+      legs,
+      pipe: PIPE * scale,
+      arrow: ARROW * scale,
       roadHeight,
       gap,
       key,

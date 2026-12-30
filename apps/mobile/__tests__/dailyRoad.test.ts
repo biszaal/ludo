@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { dailyRoad, roadFit } from "../src/lib/dailyRoad";
+import { CHEST, SQUARE_EDGE, dailyRoad, roadFit } from "../src/lib/dailyRoad";
 import { nextDailyBonus, tomorrowsBonus } from "../src/lib/economy";
 import { SCREENS, type Screen } from "./mocks/screens";
 
@@ -83,7 +83,7 @@ describe("roadFit", () => {
   });
 
   it("is full size on an ordinary phone", () => {
-    expect(fit("iPhone 15 Pro")).toMatchObject({ slim: false, square: { w: 88, h: 84 }, roadHeight: 308 });
+    expect(fit("iPhone 15 Pro")).toMatchObject({ slim: false, square: { w: 88, h: 84 }, roadHeight: 324 });
     expect(fit("iPhone SE (1st gen)").slim).toBe(true);
     expect(fit("iPad 10.9").square.w).toBeGreaterThan(88);
   });
@@ -102,11 +102,40 @@ describe("roadFit", () => {
     expect(home.y + square.h / 2).toBeLessThanOrEqual(roadHeight);
   });
 
-  it("runs the road from square to square, never across the card", () => {
+  it("runs the pipe from each day to the next, never across the card", () => {
     for (const n of [5, 7, 10]) {
-      const { path } = fit("iPhone 15 Pro", n);
-      expect(path).toHaveLength(n);
-      path.slice(1).forEach((p, i) => expect(p.x === path[i]!.x || p.y === path[i]!.y).toBe(true));
+      const { legs, spots } = fit("iPhone 15 Pro", n);
+      expect(legs).toHaveLength(n - 1);
+      legs.forEach(({ from, to }, i) => {
+        expect(from).toEqual(spots[i]);
+        expect(from.x === to.x || from.y === to.y).toBe(true);
+        // Home is as wide as the road, so the pipe reaches it straight below the day before.
+        expect(to.y).toBe(spots[i + 1]!.y);
+        if (i < n - 2) expect(to.x).toBe(spots[i + 1]!.x);
+      });
     }
+  });
+
+  it("points along the way the pawn goes: right, down, left, down", () => {
+    expect(fit("iPhone 15 Pro").legs.map((l) => l.turn)).toEqual([0, 0, 90, 180, 180, 90]);
+  });
+
+  it.each(all.flatMap((s) => [5, 7, 10].map((n) => [s, n] as const)))("shows at least one whole arrow between any two days on %s with %i days", (s, n) => {
+    const { legs, spots, square, inner, arrow, slim, scale } = fit(s, n);
+    const chest = CHEST[slim ? "slim" : "full"];
+    legs.forEach(({ arrows, turn }) => {
+      expect(arrows.length).toBeGreaterThan(0);
+      for (const at of arrows) {
+        const [halfW, halfH] = turn === 90 ? [arrow, arrow / 2] : [arrow / 2, arrow];
+        spots.forEach((spot, i) => {
+          const w = i === n - 1 ? inner : square.w;
+          const clear = Math.abs(at.x - spot.x) >= w / 2 + halfW - 0.01 || at.y + halfH <= spot.y - square.h / 2 + 0.01 || at.y - halfH >= spot.y + square.h / 2 + SQUARE_EDGE - 0.01;
+          expect(clear, `day ${i + 1}`).toBe(true);
+        });
+        // The chest stands taller than its square.
+        const lid = spots[n - 1]!.y - square.h / 2 - (chest.up - (square.h / scale - chest.tall + chest.up) / 2) * scale;
+        expect(at.y + halfH).toBeLessThanOrEqual(lid + 1);
+      }
+    });
   });
 });
