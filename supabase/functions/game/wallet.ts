@@ -8,7 +8,7 @@
  * game defensible once coins are real-money purchasable.
  */
 
-import type { SupabaseClient } from "./lib.ts";
+import { utcDay, type SupabaseClient } from "./lib.ts";
 
 /** Returns the new balance, or null when a debit would overdraw (or the RPC failed). */
 export async function walletApply(
@@ -73,6 +73,16 @@ export async function readWallet(admin: SupabaseClient, userId: string): Promise
     streak_day: row?.streak_day ?? 0,
     last_pity_at: row?.last_pity_at ?? null,
   };
+}
+
+/**
+ * Days in a row that still count: 0 once a day has been missed. The stored
+ * number only changes on the next claim (daily_bonus_claim, 0057), which counts
+ * a streak as alive on exactly this rule, so what the app shows is what it pays.
+ */
+export function liveStreak(w: Pick<WalletRow, "last_bonus_on" | "streak_day">, today: string): number {
+  const yesterday = utcDay(new Date(Date.parse(today) - 86_400_000));
+  return w.last_bonus_on !== null && w.last_bonus_on >= yesterday ? w.streak_day : 0;
 }
 
 /** A broke player is never hard-stuck: one small grant a day, only at zero.

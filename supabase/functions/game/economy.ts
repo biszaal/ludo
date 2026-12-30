@@ -23,7 +23,7 @@ import {
   type Json,
   type SupabaseClient,
 } from "./lib.ts";
-import { gemApply, pityReady, readWallet, walletApply } from "./wallet.ts";
+import { gemApply, liveStreak, pityReady, readWallet, walletApply } from "./wallet.ts";
 
 /** Gem products. Fallback only — gems.products in server config wins. Kept
  *  minimal on purpose: three places carry these (migration seed, this const,
@@ -114,12 +114,13 @@ export async function opWalletState(admin: SupabaseClient, userId: string): Prom
     eventStatus(admin, "event_weekend_streak_status", userId),
     eventStatus(admin, "event_friends_weekend_status", userId),
   ]);
+  const today = utcDay();
   return json({
     balance: w.balance,
     purchasedBalance: w.purchased_balance,
     gems: w.gems,
-    streakDay: w.streak_day,
-    bonusClaimable: w.last_bonus_on !== utcDay(),
+    streakDay: liveStreak(w, today),
+    bonusClaimable: w.last_bonus_on !== today,
     pityAvailable: pityReady(w),
     // Double Daily Bonus weekend (0091). Absent when the read fails, which the
     // app treats as "no event": a banner must never promise 2x the server won't pay.
