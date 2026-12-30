@@ -237,6 +237,39 @@ float map(vec3 p){
  {vec3 q=p-vec3(0,1.06,0);q.xz=rot(-.34)*q.xz;P(extr(rbox2(q.xy,vec2(1.30,.86),.26),q.z,.20,.12),PORC,.10) P(extr(rbox2(q.xy,vec2(1.10,.66),.16),q.z-.17,.07,.04),VIO,.10)
  {vec2 g=q.xy;float t=max(-g.x-.24,dot(vec2(g.x,abs(g.y))-vec2(.44,0.),normalize(vec2(.42,.68))));P(extr(t-.05,q.z-.28,.10,.06),vec3(1.,.78,.20),.10)}
  vec3 f=p;f.xz=rot(-.34)*f.xz;P(disc(vec2(length(f.xz*vec2(.62,1.)),f.y),.07,.42,.07,.04),SLATE*1.6,.2) P(cap(f,vec3(0,.1,0),vec3(0,.3,0),.12),SLATE*1.6,.2)}
+#elif ID==SOUND // sound: a loudspeaker and two waves
+ {vec3 q=p-vec3(-.12,1.02,0);q.xz=rot(-.42)*q.xz;P(rbox(q-vec3(-.66,0,0),vec3(.30,.36,.34),.12),PORC,.12)
+ {float r=length(q.yz),x=q.x;float w=.32+.50*sat((x+.50)/.74);float c=smax((r-w)*.82,abs(x+.13)-.37,.05);c=smax(c,-ell(q-vec3(.30,0,0),vec3(.24,.66,.66)),.04);P(c,VIO,.12) ME(length(vec2(r-.79,x-.22))-.075,GOLD,.16) P(length(q-vec3(.10,0,0))-.20,PORC,.10)}
+ for(int i=0;i<2;i++){float R=.80+.34*float(i);vec2 e=vec2(q.x-.16,q.y);float a=clamp(atan(e.y,e.x),-.72,.72);P(length(vec3(e-R*vec2(cos(a),sin(a)),q.z))-.095,vec3(1.,.72,.20),.12)}}
+#elif ID==MUSIC // music: two notes tied together
+ {vec3 q=p-vec3(-.10,1.05,0);q.xz=rot(-.30)*q.xz;const vec3 C=vec3(.98,.28,.50);
+ {vec3 e=q-vec3(-.50,-.62,0);e.xy=rot(.38)*e.xy;P(ell(e,vec3(.36,.26,.24)),C,.10) e=q-vec3(.52,-.42,0);e.xy=rot(.38)*e.xy;P(ell(e,vec3(.36,.26,.24)),C,.10)}
+ P(cap(q,vec3(-.23,-.55,0),vec3(-.23,.66,0),.085),C,.10) P(cap(q,vec3(.79,-.35,0),vec3(.79,.86,0),.085),C,.10)
+ {vec2 e=q.xy-vec2(.28,.74);e.y-=e.x*.196;P(extr(rbox2(e,vec2(.595,.19),.06),q.z,.15,.07)*.94,C,.10)}}
+#elif ID==BUZZ // vibration: a phone that shakes
+ {vec3 q=p-vec3(0,1.05,0);q.xz=rot(-.22)*q.xz;vec3 f=q;f.xy=rot(-.16)*f.xy;P(extr(rbox2(f.xy,vec2(.50,.86),.17),f.z,.13,.07),SLATE*1.3,.14) ME(extr(abs(rbox2(f.xy,vec2(.49,.85),.16))-.03,f.z,.135,.03),vec3(.86,.90,.98),.16)
+ {float z=extr(rbox2(f.xy,vec2(.42,.77),.10),f.z-.128,.012,.006);if(z<d){d=z;gM=2;gR=.1;gC=length(f.xy-vec2(0,.10))<.20?vec3(1.,.74,.22):mix(vec3(.18,.38,.90),vec3(.34,.60,1.),sat(f.y+.5));}}
+ {vec3 g=q;g.x=abs(g.x);for(int i=0;i<2;i++){float R=.86+.30*float(i);float a=clamp(atan(g.y,g.x),-.42+.06*float(i),.42-.06*float(i));P(length(vec3(g.xy-R*vec2(cos(a),sin(a))-vec2(.03,0),g.z))-.082,vec3(1.,.72,.20),.12)}}}
+#elif ID==MOVES // movement: a pawn in the middle of a hop
+ {float r=length((p-vec3(-.80,0,.05)).xz);P(extr(r-.46,p.y-.07,.07,.04),PORC,.14) r=length((p-vec3(.86,0,.05)).xz);P(extr(r-.46,p.y-.07,.07,.04),PORC,.14)
+ vec3 q=p-vec3(.34,.92,0);q.xy=rot(-.26)*q.xy;P(pawn(q/.98)*.98,CG,.09)
+ for(int i=0;i<4;i++){float f=float(i);vec3 c=vec3(-.82+.27*f,.34+.42*f-.055*f*f,.05);P(length(p-c)-(.075+.028*f),vec3(1.,.72,.20),.12)}}
+#elif ID==BELL // the bell
+ {vec3 q=p-vec3(0,1.10,0);q.xy=rot(.20)*q.xy;float r=length(q.xz),y=q.y;float b=smin(ell(q-vec3(0,.26,0),vec3(.47,.50,.47)),max((r-(.44+.40*pow(sat((.32-y)/.84),2.3)))*.72,abs(y+.12)-.44),.10);b=smax(b,-ell(q-vec3(0,-.62,0),vec3(.70,.42,.70)),.04);ME(b,GOLD,.20) ME(length(vec2(r-.82,y+.54))-.095,vec3(1.,.83,.42),.16)
+ ME(length(vec2(length(q.xy-vec2(0,.86))-.15,q.z))-.060,GOLD,.16) P(length(q-vec3(0,-.70,0))-.20,VIO,.10)}
+#elif ID==GLOBE // languages: a globe on a stand
+ {vec3 q=p-vec3(0,1.16,0);vec3 s=q;s.xy=rot(-.36)*s.xy;s.xz=rot(.5)*s.xz;vec3 u=normalize(s);float l=noise(u.xy*2.3+u.z*1.7+3.1)*.6+noise(u.yz*4.6+u.x*2.1+9.)*.4;float k=smoothstep(.47,.53,l);P((length(s)-.74-.035*k)*.8,k>.5?vec3(.20,.74,.42):vec3(.20,.46,.98),.12)
+ {vec3 e=q;e.xy=rot(-.36)*e.xy;e.xz=rot(-.35)*e.xz;float R=length(e.xy);float g=length(vec2(R-.94,e.z))-.055;ME(e.x<-.35&&false?9.:g,GOLD,.16) ME(length(vec3(e.x,abs(e.y)-.92,e.z))-.09,GOLD,.16)}
+ vec2 t=vec2(length(p.xz),p.y);P(smin(disc(t,.08,.56,.08,.06),disc(t,.20,.18,.14,.05),.10),VIO2,.14)}
+#elif ID==BOOK // how to play: a book with a question mark
+ {vec3 q=p-vec3(0,1.02,0);q.xz=rot(-.46)*q.xz;q.yz=rot(.10)*q.yz;P(rbox(q-vec3(.05,0,0),vec3(.66,.84,.19),.04),vec3(.97,.95,.90),.4) {vec3 e=q;e.z=abs(e.z)-.23;P(rbox(e,vec3(.76,.95,.055),.05),CR,.12)} P(rbox(q-vec3(-.70,0,0),vec3(.10,.95,.27),.09),CR*.92,.12)
+ {vec2 e=q.xy-vec2(.04,.20);float a=atan(e.x,e.y);a=clamp(a,-1.75,2.30);float g=length(vec3(e-.28*vec2(sin(a),cos(a)),(q.z-.29)))-.085;vec2 k=.28*vec2(sin(2.30),cos(2.30));vec3 h=vec3(e,q.z-.29);g=smin(g,cap(h,vec3(k,0),vec3(.01,-.44,0),.085),.03);g=min(g,length(h-vec3(.01,-.70,0))-.105);ME(g,GOLD,.16)}}
+#elif ID==WRITE // write to us
+ {vec3 q=p-vec3(0,1.16,0);q.xz=rot(-.30)*q.xz;float b=extr(rbox2(q.xy,vec2(.98,.64),.46),q.z,.25,.18);b=smin(b,extr(tri2(q.xy,vec2(-.62,-.40),vec2(-.02,-.52),vec2(-.70,-1.06))-.05,q.z,.18,.12),.10);P(b,PORC,.12) {vec3 e=q;e.x=abs(e.x)>.21?abs(e.x)-.42:e.x;P(length(e-vec3(0,.0,.23))-.135,VIO,.12)}}
+#elif ID==BARS // numbers: three bars
+ {vec3 q=p;q.xz=rot(-.34)*q.xz;P(rbox(q-vec3(0,.07,0),vec3(1.12,.07,.46),.05),PORC,.14) P(rbox(q-vec3(-.68,.48,0),vec3(.27,.38,.27),.09),CB,.10) P(rbox(q-vec3(0,.76,0),vec3(.27,.66,.27),.09),CY,.10) P(rbox(q-vec3(.68,1.06,0),vec3(.27,.96,.27),.09),CR,.10)}
+#elif ID==LETTER // a request: a letter with a seal
+ {vec3 q=p-vec3(0,1.0,0);q.xz=rot(-.30)*q.xz;q.xy=rot(.10)*q.xy;float b=extr(rbox2(q.xy,vec2(1.10,.74),.12),q.z,.13,.07);vec2 e=vec2(abs(q.x),q.y);float l=abs(dot(e-vec2(0,-.10),normalize(vec2(-.80,1.06))));float g=max(l-.028,-(q.z-.02));P(smax(b,-max(g,q.z>0.?-1.:1.),.03),PORC,.14) P(extr(length(q.xy-vec2(0,-.06))-.27,q.z-.14,.08,.05),CR,.10) {vec2 h=(q.xy-vec2(0,-.19))/.30;P(extr(heart2(h)*.30,q.z-.215,.03,.02),PORC,.14)}}
 #endif
  return d;}
 
