@@ -117,7 +117,7 @@ describe("isUnlocked", () => {
 
   it("offers nothing unowned before the catalog has loaded", () => {
     // The bug this closes: an empty price map read as "everything is free", so
-    // the locker offered every dice skin. Equipping one looked fine locally and
+    // every dice skin was on offer. Equipping one looked fine locally and
     // was then silently stripped server-side — owner saw it, opponents didn't.
     expect(isUnlocked([], {}, "dice.gold")).toBe(false);
   });

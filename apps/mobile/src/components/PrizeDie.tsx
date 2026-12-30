@@ -1,7 +1,7 @@
 /**
  * A dice design held up as a prize: the die the game itself rolls
  * (render/dieShader.ts), turning slowly on the spot so that all its sides are
- * seen. The shop's DieCube is drawn for a small square, and looks flat this big.
+ * seen.
  */
 
 import { useEffect, useMemo } from "react";

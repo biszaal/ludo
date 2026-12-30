@@ -23,7 +23,6 @@ import { FrenzyGameScreen } from "../screens/FrenzyGameScreen";
 import { LobbyScreen } from "../screens/LobbyScreen";
 import { OnlineGameScreen } from "../screens/OnlineGameScreen";
 import { SettingsScreen } from "../screens/SettingsScreen";
-import { ProfileScreen } from "../screens/ProfileScreen";
 import { ShopScreen } from "../screens/ShopScreen";
 import { HowToPlayScreen } from "../screens/HowToPlayScreen";
 import { AccountScreen } from "../screens/AccountScreen";
@@ -42,7 +41,6 @@ const SCREENS: Partial<Record<ScreenName, ComponentType>> = {
   lobby: LobbyScreen,
   onlineGame: OnlineGameScreen,
   settings: SettingsScreen,
-  profile: ProfileScreen,
   shop: ShopScreen,
   howToPlay: HowToPlayScreen,
   account: AccountScreen,

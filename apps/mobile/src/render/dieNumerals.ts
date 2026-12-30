@@ -49,7 +49,7 @@ export const NUMERAL_KEYLINE = 1.5;
 
 /**
  * Cap-height radius for a numeral filling a die face, in FACE-LOCAL units —
- * the coordinate space Dice.tsx's projected faces and DiceSwatch's cube both
+ * the coordinate space Dice.tsx's projected faces
  * draw in, where a face spans [-1, 1]. In pixels on a flat die that is the
  * same figure as `size * 0.29`, since a face there spans `size` across two
  * local units.

@@ -22,6 +22,7 @@ import { DailyChestTile } from "../components/DailyChestTile";
 import { RoomSheet } from "../components/RoomSheet";
 import { QuickSetupSheet } from "../components/QuickSetupSheet";
 import { PlaySetupSheet, type PlayMode } from "../components/PlaySetupSheet";
+import { LookWindow } from "../components/LookWindow";
 import { ProfileChip } from "../components/ProfileChip";
 import { CoinsPill } from "../components/CoinsPill";
 import { GemsPill } from "../components/GemsPill";
@@ -84,6 +85,8 @@ export function HomeScreen() {
   const [sheetMode, setSheetMode] = useState<PlayMode | null>(null);
   const [coinsSheet, setCoinsSheet] = useState(false);
   const [roomSheet, setRoomSheet] = useState(false);
+  /** The window that changes the look. */
+  const [look, setLook] = useState(false);
   const [quickSheet, setQuickSheet] = useState(false);
   const [quickSize, setQuickSize] = useState<2 | 4>(2);
   const [bonusSheet, setBonusSheet] = useState(false);
@@ -250,7 +253,7 @@ export function HomeScreen() {
   const giftMustWait =
     flight !== null || !atHome || connecting || invitePending || sheetRequested !== null || intro.show ||
     firstStage === "reward" || firstReward !== null || savePrompt.reason !== null ||
-    sheetMode !== null || coinsSheet || roomSheet || quickSheet || bonusSheet || spinSheet;
+    sheetMode !== null || coinsSheet || roomSheet || quickSheet || bonusSheet || spinSheet || look;
   useEffect(() => {
     if (gift && !giftOpen && !giftMustWait) setGiftOpen(gift);
   }, [gift, giftOpen, giftMustWait]);
@@ -410,7 +413,7 @@ export function HomeScreen() {
             <GemsPill placeholder nudge={landed.gem} wait={flyingUp.gem} />
           </View>
         </View>
-        <ProfileChip />
+        <ProfileChip onLook={() => setLook(true)} />
       </View>
 
       {/* Event banner, only inside an event's window. A waiting claim (the
@@ -591,6 +594,7 @@ export function HomeScreen() {
         />
       )}
       {roomSheet && <RoomSheet onClose={() => setRoomSheet(false)} />}
+      {look && <LookWindow category="avatar" onClose={() => setLook(false)} />}
       {referralNotice &&
         referralData &&
         !giftTurn &&
@@ -599,6 +603,7 @@ export function HomeScreen() {
         !coinsSheet &&
         !roomSheet &&
         !quickSheet &&
+        !look &&
         !sheetMode &&
         !intro.show &&
         !savePrompt.reason && (

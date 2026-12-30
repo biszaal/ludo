@@ -55,4 +55,7 @@ export const HOME_IMAGES: Record<HomePicture, ImageSourcePropType> = {
   globe: require("../../assets/images/home/globe.webp"),
   book: require("../../assets/images/home/book.webp"),
   write: require("../../assets/images/home/write.webp"),
+  cup: require("../../assets/images/home/cup.webp"),
+  safe: require("../../assets/images/home/safe.webp"),
+  clock: require("../../assets/images/home/clock.webp"),
 };

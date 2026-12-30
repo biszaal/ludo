@@ -1,5 +1,6 @@
 /** The second thing a window or a page can do, under or beside the white key. */
 
+import type { ReactNode } from "react";
 import { Pressable, Text } from "react-native";
 import { Slab } from "./Slab";
 import { WorkingSheen } from "./WorkingSheen";
@@ -14,21 +15,24 @@ interface DarkKeyProps {
   height: number;
   scale: number;
   color?: string;
+  /** A mark before the words. */
+  icon?: ReactNode;
   disabled?: boolean;
   /** Its request is on the way. */
   working?: boolean;
   onPress: () => void;
 }
 
-export function DarkKey({ label, height, scale, color = palette.porcelain, disabled = false, working = false, onPress }: DarkKeyProps) {
+export function DarkKey({ label, height, scale, color = palette.porcelain, icon, disabled = false, working = false, onPress }: DarkKeyProps) {
   const inert = disabled || working;
   const edge = 5;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: inert, busy: working }} disabled={inert} onPress={onPress}>
       {({ pressed }) => (
-        <Slab rad={18} edge={edge} tone="tile" pressed={pressed} faceStyle={{ minHeight: height - edge, alignItems: "center", justifyContent: "center", paddingHorizontal: 10, overflow: "hidden" }}>
+        <Slab rad={18} edge={edge} tone="tile" pressed={pressed} faceStyle={{ minHeight: height - edge, flexDirection: "row", gap: 9, alignItems: "center", justifyContent: "center", paddingHorizontal: 10, overflow: "hidden" }}>
           {working ? <WorkingSheen color={color} /> : null}
-          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={1.3} style={{ fontFamily: font.semibold, fontSize: 16 * scale, color, opacity: disabled && !working ? 0.5 : 1 }}>
+          {icon}
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={1.3} style={{ flexShrink: 1, fontFamily: font.semibold, fontSize: 16 * scale, color, opacity: disabled && !working ? 0.5 : 1 }}>
             {label}
           </Text>
         </Slab>

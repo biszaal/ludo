@@ -60,10 +60,10 @@ export function panelHeight(fit: PanelFit, { keys, doors }: { keys: number; door
 }
 
 /** A window with one picture on its top edge: how tall it is, and how it sits on the card. */
-export function windowArt({ height, scale }: { height: number; scale: number }) {
+export function windowArt({ height, scale }: { height: number; scale: number }, tall = 132) {
   const slim = height < 700;
-  const art = Math.round((slim ? 104 : 132) * scale);
+  const art = Math.round((slim ? tall * 0.79 : tall) * scale);
   // 56% of it stands above the card, like what is being bought in the shop.
   const inside = Math.round(art * 0.44);
-  return { art, inside, gap: (slim ? 8 : 10) * scale, padTop: inside + (slim ? 12 : 16) * scale, padBottom: (slim ? 13 : 16) * scale };
+  return { slim, art, inside, gap: (slim ? 8 : 10) * scale, padTop: inside + (slim ? 12 : 16) * scale, padBottom: (slim ? 13 : 16) * scale };
 }

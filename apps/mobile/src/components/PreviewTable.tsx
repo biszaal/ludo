@@ -19,8 +19,9 @@ import { ItemPicture } from "./ItemPicture";
 import { SetSwitch } from "./SetSwitch";
 import { PROBLEM } from "./SetupParts";
 import { CloseGlyph, usePresented } from "./Sheet";
-import { ShopTile, TilePlace } from "./ShopTile";
+import { ShopTile, TILE_SMALL, TilePlace } from "./ShopTile";
 import { Slab } from "./Slab";
+import { SlideSwitch } from "./SlideSwitch";
 import { TableBackground } from "./TableBackground";
 import { cosmeticItems, itemStatus, quote, sellableItems, type CosmeticCategory, type CosmeticItem, type PriceCurrency } from "../lib/cosmetics";
 import { heroLayout } from "../lib/homeArt";
@@ -39,7 +40,6 @@ import { useT, type StringKey } from "../i18n";
 const SIDE = 16;
 const COLS = 4;
 const GAP = 8;
-const TILE = 94;
 /** Shorter screens than this get a smaller table. */
 const SHORT = 700;
 /** The last tiles fade into the table above the key: its own colours that far down. */
@@ -164,7 +164,14 @@ export function PreviewTable({ shop, start, withSet, onWithSet, onTry, onBought,
             </Text>
           </View>
 
-          <Track part={part} shown={shown} width={across - SIDE * 2} scale={scale} onPart={(next) => (setNear(true), setPart(next))} />
+          <SlideSwitch
+            options={PARTS.map(({ key, label }) => ({ key, label: t(label), picture: <ItemPicture category={key} id={shown[key]} size={Math.round(22 * scale)} /> }))}
+            chosen={part}
+            width={across - SIDE * 2}
+            scale={scale}
+            onChoose={(next) => (setNear(true), setPart(next))}
+            style={{ marginHorizontal: SIDE, marginBottom: 10 }}
+          />
 
           <Tiles
             key={part}
@@ -307,48 +314,7 @@ function TableDie({ at, most, skinId, boardId }: { at: Place; most: number; skin
   );
 }
 
-/* ----------------------------------------------------------- the parts and tiles */
-
-/** Which of the three is looked at: a blue key sliding in a groove. */
-function Track({ part, shown, width, scale, onPart }: { part: CosmeticCategory; shown: Equipped; width: number; scale: number; onPart: (part: CosmeticCategory) => void }) {
-  const t = useT();
-  const still = useEffectsTier() === "still";
-  const at = PARTS.findIndex((p) => p.key === part);
-  const each = (width - 8) / PARTS.length;
-  const slide = useSharedValue(at);
-  useEffect(() => {
-    slide.value = still ? at : withTiming(at, { duration: 280, easing: Easing.bezier(0.3, 1.35, 0.5, 1) });
-  }, [at, still, slide]);
-  const key = useAnimatedStyle(() => ({ transform: [{ translateX: slide.value * each }] }));
-  const pic = Math.round(22 * scale);
-  return (
-    <View
-      accessibilityRole="tablist"
-      style={{ height: 46 * scale, marginHorizontal: SIDE, marginBottom: 10, borderRadius: 16, backgroundColor: "#0F1318", borderTopWidth: 1.5, borderTopColor: "#080A0E", borderBottomWidth: 1, borderBottomColor: "rgba(255,255,255,0.1)" }}
-    >
-      <Animated.View style={[{ position: "absolute", left: 4, top: 3, bottom: 3, width: each, borderRadius: 12, backgroundColor: "#1A2963", paddingBottom: 3 }, key]}>
-        <View style={{ flex: 1, borderRadius: 12, backgroundImage: "linear-gradient(#5B7BF0, #3551BE)", borderTopWidth: 1.5, borderTopColor: "rgba(255,255,255,0.35)" }} />
-      </Animated.View>
-      <View style={{ flex: 1, flexDirection: "row", paddingHorizontal: 4, paddingBottom: 3 }}>
-        {PARTS.map(({ key: k, label }) => (
-          <Pressable
-            key={k}
-            accessibilityRole="tab"
-            accessibilityLabel={t(label)}
-            accessibilityState={{ selected: k === part }}
-            onPress={() => onPart(k)}
-            style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5, paddingHorizontal: 3 }}
-          >
-            <ItemPicture category={k} id={shown[k]} size={pic} />
-            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={1.15} style={{ flexShrink: 1, fontFamily: font.semibold, fontSize: 13.5 * scale, color: k === part ? palette.porcelain : palette.mutedSteel }}>
-              {t(label)}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-    </View>
-  );
-}
+/* ----------------------------------------------------------------- the tiles */
 
 interface TilesProps {
   category: CosmeticCategory;
@@ -373,7 +339,7 @@ function Tiles({ category, items, shop, chosen, tile, scale, room, onPress }: Ti
   const { catalog } = shop;
   const tiles = useMemo(() => items.map((item) => ({ item, status: itemStatus(item, inUse, catalog) })), [items, inUse, catalog]);
   const at = useRef({ y: 0, seen: 0 });
-  const step = TILE * scale + GAP;
+  const step = TILE_SMALL * scale + GAP;
   // Before it is first seen, so the list does not jump. After that it is where the player left it.
   const settled = useRef(false);
   useLayoutEffect(() => {
@@ -404,7 +370,7 @@ function Tiles({ category, items, shop, chosen, tile, scale, room, onPress }: Ti
         drawn(i) ? (
           <ShopTile key={item.id} category={category} item={item} status={status} chosen={item.id === chosen} width={tile} scale={scale} small onPress={onPress} />
         ) : (
-          <TilePlace key={item.id} width={tile} scale={scale} small />
+          <TilePlace key={item.id} width={tile} scale={scale} size="small" />
         ),
       )}
     </ScrollView>

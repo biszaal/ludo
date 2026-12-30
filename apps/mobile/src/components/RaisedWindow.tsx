@@ -12,6 +12,7 @@ import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { Pressable, ScrollView, Text, View, type ScrollViewInstance, type ViewStyle } from "react-native";
 import Animated, { Easing, ZoomIn, ZoomOut } from "react-native-reanimated";
 import { useSafeAreaFrame } from "react-native-safe-area-context";
+import { BackChevron } from "./ScreenHeader";
 import { CloseGlyph, Overlay, usePresented } from "./Sheet";
 import { Slab } from "./Slab";
 import { useLayout } from "../lib/useLayout";
@@ -30,6 +31,8 @@ interface RaisedWindowProps {
   /** A quieter line under it. */
   subtitle?: string;
   onClose: () => void;
+  /** Back to the step before this one. The same round key as the close, on the left. */
+  onBack?: () => void;
   /** Tablets draw everything larger. */
   scale: number;
   /** Between the lines of the card, above the title, and below the last line. */
@@ -51,7 +54,7 @@ interface RaisedWindowProps {
 }
 
 export function RaisedWindow(props: RaisedWindowProps) {
-  const { title, subtitle, onClose, scale, gap, padTop, padBottom, art, corner, over, footer, keyboardAvoiding = false, scrollRef, children } = props;
+  const { title, subtitle, onClose, onBack, scale, gap, padTop, padBottom, art, corner, over, footer, keyboardAvoiding = false, scrollRef, children } = props;
   const t = useT();
   const { insets, maxWidth } = useLayout();
   const { height } = useSafeAreaFrame();
@@ -140,7 +143,8 @@ export function RaisedWindow(props: RaisedWindowProps) {
                 gap,
               }}
             >
-              <View style={{ minHeight: LINE.title * scale, justifyContent: "center", paddingHorizontal: 34 }}>
+              {/* The way back hangs lower than the title, over the first line under it. */}
+              <View style={{ minHeight: LINE.title * scale, justifyContent: "center", paddingHorizontal: 34, marginBottom: onBack ? 6 : 0 }}>
                 {/* No line height: with one, Android drops the last word of a Hindi, Nepali or Bengali title. */}
                 <Text
                   accessibilityRole="header"
@@ -177,19 +181,14 @@ export function RaisedWindow(props: RaisedWindowProps) {
                 {below ? <Fade style={{ bottom: 0, height: 34, backgroundImage: "linear-gradient(rgba(27,32,42,0), #1B202A)" }} /> : null}
               </View>
               {footer}
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t("common.close")}
-                onPress={onClose}
-                hitSlop={4}
-                style={{ position: "absolute", right: 14, top: 12 }}
-              >
-                {({ pressed }) => (
-                  <Slab rad={19} edge={3} tone="tile" pressed={pressed} faceStyle={{ width: 38, height: 38, alignItems: "center", justifyContent: "center" }}>
-                    <CloseGlyph size={14} color="#C3CBD8" />
-                  </Slab>
-                )}
-              </Pressable>
+              {onBack ? (
+                <CornerKey label={t("common.back")} side="left" onPress={onBack}>
+                  <BackChevron size={15} />
+                </CornerKey>
+              ) : null}
+              <CornerKey label={t("common.close")} side="right" onPress={onClose}>
+                <CloseGlyph size={14} color="#C3CBD8" />
+              </CornerKey>
             </View>
             {corner ? (
               <View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, elevation: 20 }}>
@@ -204,6 +203,19 @@ export function RaisedWindow(props: RaisedWindowProps) {
     onClose,
   );
   return null;
+}
+
+/** The round keys in the card's top corners. */
+function CornerKey({ label, side, onPress, children }: { label: string; side: "left" | "right"; onPress: () => void; children: ReactNode }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={4} style={{ position: "absolute", [side]: 14, top: 12 }}>
+      {({ pressed }) => (
+        <Slab rad={19} edge={3} tone="tile" pressed={pressed} faceStyle={{ width: 38, height: 38, alignItems: "center", justifyContent: "center", paddingRight: side === "left" ? 2 : 0 }}>
+          {children}
+        </Slab>
+      )}
+    </Pressable>
+  );
 }
 
 /** Lines leaving the scrolling part fade into the card. */

@@ -1,9 +1,10 @@
 /**
  * Draws the ready-made pieces of Home, of the windows that start a game, of the daily
- * bonus, of the shop and of Settings: the chest, the mode tiles' pictures, the bottom bar,
- * the coin, the gem, the gear, the pictures on the choices (mode, entry, who is playing),
- * the daily coins, the gem packs, the ad screen and the keys of Settings. Our own models (shader.glsl, one block
- * each), path-traced in headless Chrome like the reaction emojis.
+ * bonus, of the shop, of Settings and of Account: the chest, the mode tiles' pictures, the
+ * bottom bar, the coin, the gem, the gear, the pictures on the choices (mode, entry, who is
+ * playing), the daily coins, the gem packs, the ad screen, the keys of Settings and the
+ * doors of Account. Our own models (shader.glsl, one block each), path-traced in headless
+ * Chrome like the reaction emojis.
  *
  *   node scripts/home3d/render.mjs             all of them (under a minute on an M-series Mac)
  *   node scripts/home3d/render.mjs coin gem    just these
@@ -43,7 +44,8 @@ const PIECES = {
   home: { width: 150, yaw: 26, half: 1.45, tgt: [0, 0.92, 0] },
   shop: { width: 150, yaw: -22, half: 1.35, tgt: [0, 0.98, 0] },
   friends: { width: 150, half: 1.25, tgt: [0.05, 0.9, 0] },
-  you: { width: 150, half: 1.25, tgt: [0, 1, 0] },
+  // The bottom bar's pawn also stands on the window that asks for a name.
+  you: { width: 410, size: 760, half: 1.25, tgt: [0, 1, 0] },
   coin: { width: 140, yaw: -24, pitch: 12, half: 1.15, tgt: [0, 1, 0], ...loose },
   gem: { width: 120, yaw: 12, pitch: 24, half: 1.25, tgt: [0, 1, 0], ...loose },
   gear: { width: 100, yaw: -22, pitch: 14, half: 1.2, tgt: [0, 1, 0], ...loose },
@@ -83,6 +85,10 @@ const PIECES = {
   globe: { width: 166, ...key },
   book: { width: 180, ...key },
   write: { width: 194, half: 1.42, tgt: [0, 1.02, 0] },
+  // Account: games won and the account kept safe also stand on their windows; games played.
+  cup: { width: 440, half: 1.42, tgt: [0, 1.02, 0], size: 760 },
+  safe: { width: 400, ...key, size: 760 },
+  clock: { width: 190, half: 1.4, tgt: [0, 1.02, 0] },
 };
 
 const all = Object.keys(PIECES);
