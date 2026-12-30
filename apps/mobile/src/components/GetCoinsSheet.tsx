@@ -29,6 +29,7 @@ import { useWalletPulse } from "./WalletPulse";
 import { adRewardQuota, type AdRewardQuota } from "../net/api";
 import { useConfig } from "../store/configStore";
 import { useCosmeticsUI } from "../store/cosmeticsUI";
+import { useFriends } from "../store/friendsStore";
 import { useReferrals } from "../store/referralStore";
 import { useSpin } from "../store/spinStore";
 import { useWallet } from "../store/walletStore";
@@ -79,14 +80,20 @@ export function GetCoinsSheet({ onClose, onDailyBonus, onSpin }: GetCoinsSheetPr
     void useWallet.getState().refresh();
     void useSpin.getState().refresh();
     void useReferrals.getState().load();
+    void useFriends.getState().loadMyCode();
     loadQuota();
   }, []);
+
+  /** The way being paid, from the press until its coins are home. */
+  const [taking, setTaking] = useState<CoinWayId | null>(null);
+  const [flight, setFlight] = useState<Flight | null>(null);
 
   const wheel = spin?.next?.wheel ?? spin?.tier ?? "silver";
   const rows = coinRows(
     coinWays({
       known: balance !== null,
-      rescue: pityAvailable ? economy.quickStake : null,
+      // Its tile stays until the coins have left it: the window would jump under them.
+      rescue: pityAvailable || taking === "rescue" ? economy.quickStake : null,
       road: dailyRoad({ streakDay, bonusClaimable }, economy, gems.enabled),
       spin: tileView(spin, Date.now()),
       wheel,
@@ -98,23 +105,18 @@ export function GetCoinsSheet({ onClose, onDailyBonus, onSpin }: GetCoinsSheetPr
   const fit = useCoinsFit(rows);
   const { scale } = fit;
 
-  /** The way whose request is in flight. */
-  const [doing, setDoing] = useState<CoinWayId | null>(null);
   const [note, setNote] = useState<{ text: string; problem: boolean } | null>(null);
   const say = (text: string, problem = false) => setNote({ text, problem });
   /** The coins are paid and still on their way up: the balance waits for them. */
   const [paying, setPaying] = useState(false);
-  const [flight, setFlight] = useState<Flight | null>(null);
   const pulse = useWalletPulse(balance, 0, paying);
   const counter = useRef<ViewRef>(null);
   const tiles = useRef<Partial<Record<CoinWayId, ViewRef | null>>>({});
 
   /** Take the coins `claim` answers with, and fly them from its tile to the balance. */
   const collect = async (id: CoinWayId, claim: () => Promise<number>) => {
-    if (doing || flight) return;
-    // Before the claim, because the rescue coins' tile goes away once they are taken.
-    const from = centreOf(tiles.current[id] ?? null) ?? undefined;
-    setDoing(id);
+    if (taking) return;
+    setTaking(id);
     setNote(null);
     setPaying(true);
     let got = 0;
@@ -123,14 +125,14 @@ export function GetCoinsSheet({ onClose, onDailyBonus, onSpin }: GetCoinsSheetPr
     } catch {
       say(t("coins.notAvailable"), true);
     }
-    setDoing(null);
     if (got > 0) {
       playSound("ding");
       say(t("gems.gainedCoins", { coins: got }));
-      const trip: Flight = { from: { coin: from }, to: { coin: centreOf(counter.current) ?? undefined } };
+      const trip: Flight = { from: { coin: centreOf(tiles.current[id] ?? null) ?? undefined }, to: { coin: centreOf(counter.current) ?? undefined } };
       if (!still && flying(trip).length > 0) return setFlight(trip);
     }
     setPaying(false);
+    setTaking(null);
   };
 
   const watchAd = async () => {
@@ -151,7 +153,7 @@ export function GetCoinsSheet({ onClose, onDailyBonus, onSpin }: GetCoinsSheetPr
     return got;
   };
 
-  const press: Record<CoinWayId, () => void> = {
+  const press: Record<CoinWayId, () => void | Promise<void>> = {
     rescue: () => void collect("rescue", rescue),
     bonus: onDailyBonus,
     spin: onSpin,
@@ -166,7 +168,14 @@ export function GetCoinsSheet({ onClose, onDailyBonus, onSpin }: GetCoinsSheetPr
       useCosmeticsUI.getState().setTab("gems");
       goToTab("shop");
     },
-    invite: () => void shareFriendCode(),
+    invite: async () => {
+      if (!(await shareFriendCode())) say(t("coins.notAvailable"), true);
+    },
+  };
+
+  const landed = () => {
+    setFlight(null);
+    setTaking(null);
   };
 
   return (
@@ -182,18 +191,21 @@ export function GetCoinsSheet({ onClose, onDailyBonus, onSpin }: GetCoinsSheetPr
         height: HOARD.h * fit.art * scale,
         inside: (HOARD.h - HOARD.up) * fit.art * scale,
       }}
-      over={flight ? <RewardFlight flight={flight} onLand={() => setPaying(false)} onDone={() => setFlight(null)} /> : null}
+      over={flight ? <RewardFlight flight={flight} onLand={() => setPaying(false)} onDone={landed} /> : null}
       footer={
-        <Text
-          accessibilityLiveRegion={note ? "polite" : "none"}
-          numberOfLines={2}
-          adjustsFontSizeToFit
-          minimumFontScale={0.75}
-          maxFontSizeMultiplier={1.3}
-          style={{ fontFamily: note ? font.semibold : font.medium, fontSize: 12.5 * scale, color: note ? (note.problem ? PROBLEM : palette.porcelain) : palette.mutedSteel, textAlign: "center", marginHorizontal: 6 }}
-        >
-          {note?.text ?? t("coins.neverAffectsPlay")}
-        </Text>
+        // Two lines high whatever it says, so that nothing moves when a word replaces it.
+        <View style={{ minHeight: fit.foot, justifyContent: "center" }}>
+          <Text
+            accessibilityLiveRegion={note ? "polite" : "none"}
+            numberOfLines={2}
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}
+            maxFontSizeMultiplier={1.3}
+            style={{ fontFamily: note ? font.semibold : font.medium, fontSize: 12.5 * scale, color: note ? (note.problem ? PROBLEM : palette.porcelain) : palette.mutedSteel, textAlign: "center", marginHorizontal: 6 }}
+          >
+            {note?.text ?? t("coins.neverAffectsPlay")}
+          </Text>
+        </View>
       }
     >
       <Animated.View style={[{ alignSelf: "center" }, pulse.style]}>
@@ -234,8 +246,8 @@ export function GetCoinsSheet({ onClose, onDailyBonus, onSpin }: GetCoinsSheetPr
               wide={row.length === 1}
               scale={scale}
               wheel={wheel}
-              working={doing === way.id}
-              onPress={press[way.id]}
+              working={taking === way.id && !flight}
+              onPress={() => void press[way.id]()}
             />
           ))}
         </View>

@@ -108,6 +108,8 @@ export interface CoinsFit extends Sizes {
   /** The width the tiles share. */
   inner: number;
   padTop: number;
+  /** The place for what it says at the bottom. */
+  foot: number;
   /** The window's height, pile included, and what the screen has for it. */
   estimate: number;
   room: number;
@@ -123,10 +125,11 @@ export function coinsFit(screen: { width: number; height: number; top: number; b
   for (const [sizes, art] of tries) {
     const n = (v: number) => Math.round(v * scale);
     const s = { gap: n(sizes.gap), tile: n(sizes.tile), wide: n(sizes.wide), balance: n(sizes.balance), padBottom: n(sizes.padBottom) };
+    const foot = n(FOOT);
     const padTop = Math.round((HOARD.h - HOARD.up) * art * scale) + ART_AIR;
     const tiles = rows.reduce((sum, row) => sum + s.gap + (row.length > 1 ? s.tile : s.wide), 0);
-    const estimate = Math.round(HOARD.up * art * scale) + padTop + n(LINE.title) + s.gap + s.balance + tiles + s.gap + n(FOOT) + s.padBottom;
-    last = { ...s, slim: sizes === SLIM, scale, art, inner, padTop, estimate, room };
+    const estimate = Math.round(HOARD.up * art * scale) + padTop + n(LINE.title) + s.gap + s.balance + tiles + s.gap + foot + s.padBottom;
+    last = { ...s, slim: sizes === SLIM, scale, art, inner, padTop, foot, estimate, room };
     if (estimate <= room) break;
   }
   return last;
