@@ -32,13 +32,14 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from "react-native-reanimated";
-import { BlendMode, Canvas, FilterMode, MipmapMode, Picture, Skia, useImage, type SkRuntimeEffect } from "@shopify/react-native-skia";
+import { BlendMode, Canvas, FilterMode, MipmapMode, Picture, Skia, useImage } from "@shopify/react-native-skia";
 import { rimMetal, type RimMetal, type Segment } from "../lib/spin";
 import { SLOW_FILL, useEffectsTier } from "../lib/useMotion";
 import { bulbLevel, finishAt, liftAt, pegPush } from "../lib/wheelMotion";
 import { wheelLabels } from "../render/wheelLabels";
 import { METAL, topWedge, wedgePaint } from "../render/wheelPaint";
-import { WHEEL_SKSL, wheelLooks, wheelUniforms } from "../render/wheelShader";
+import { prepareWheel, wheelIsReady, wheelProgram } from "../render/wheelReady";
+import { wheelLooks, wheelUniforms } from "../render/wheelShader";
 import { BEHIND, BULB_R, BULB_Z, BULBS, FACE_BOX, FACE_R, HALF, LIGHTS, PIVOT, POINTER_BOX, project, projectPolar, TILT } from "../render/wheelView";
 import { useT } from "../i18n";
 
@@ -67,16 +68,12 @@ const MINI: Record<Metal | "muted", ImageSourcePropType> = {
 const SHADE: ImageSourcePropType = require("../../assets/images/wheel/shade.webp");
 const RAYS: ImageSourcePropType = require("../../assets/images/wheel/rays.webp");
 
-let program: SkRuntimeEffect | null | undefined;
-const wheelProgram = () => (program ??= Skia.RuntimeEffect.Make(WHEEL_SKSL));
-
 /** On a phone that struggles, or is slow to fill it, the face is drawn this much
  *  smaller and stretched. */
 const LIGHT_SHRINK = 1.4;
-/** How long such a phone gets to bring the window in before it builds the face's
- *  program, which holds everything else up. Once each time the app runs. */
-const WINDOW_FIRST_MS = 260;
-let faceBuilt = false;
+/** Such a phone builds the face's program before it shows the face (render/
+ *  wheelReady), and gives up waiting for it after this long. */
+const READY_WITHIN_MS = 1500;
 /** How much closer the wheel comes for the slow finish. */
 const CLOSER = 0.064;
 /** The bulbs of a wheel that holds still: every other one lit. */
@@ -204,15 +201,18 @@ export function SpinWheel({ segments, wheel, rotation, landingFrom, size, winner
   // --- The face ----------------------------------------------------------------
   const slow = tier === "light" || (tier === "full" && SLOW_FILL);
   const shrink = slow ? LIGHT_SHRINK : 1;
-  const [faceIn, setFaceIn] = useState(faceBuilt || !slow);
+  const [faceIn, setFaceIn] = useState(!slow || wheelIsReady());
   useEffect(() => {
-    if (faceIn) {
-      faceBuilt = true;
-      return;
-    }
-    const timer = setTimeout(() => setFaceIn(true), WINDOW_FIRST_MS);
-    return () => clearTimeout(timer);
-  }, [faceIn]);
+    if (faceIn) return;
+    let here = true;
+    const show = () => here && setFaceIn(true);
+    prepareWheel(dpr, show);
+    const timer = setTimeout(show, READY_WITHIN_MS);
+    return () => {
+      here = false;
+      clearTimeout(timer);
+    };
+  }, [faceIn, dpr]);
   const stage = size / shrink;
   const box = { left: FACE_BOX.x * size, top: FACE_BOX.y * size, width: FACE_BOX.width * stage, height: FACE_BOX.height * stage };
   // Built once: the picture below is recorded afresh every frame of a spin.

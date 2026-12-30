@@ -6,7 +6,7 @@
 
 import { useEffect, useMemo, useRef } from "react";
 import { Easing, useDerivedValue, useSharedValue, withTiming } from "react-native-reanimated";
-import { Canvas, FilterMode, MipmapMode, Picture, Skia } from "@shopify/react-native-skia";
+import { Canvas, FilterMode, MipmapMode, Picture, Skia, type SkCanvas, type SkImage, type SkPaint, type SkPicture, type SkRect } from "@shopify/react-native-skia";
 import { pieceAt, pieceCount, showerTimes, throwPieces, throwSlips } from "../lib/coinShower";
 import { useEffectsTier } from "../lib/useMotion";
 import { pieceImage } from "../render/wheelLabels";
@@ -23,6 +23,43 @@ export interface Shower {
   home: { x: number; y: number };
 }
 
+interface PieceKit {
+  kind: "coin" | "gem";
+  image: SkImage | null;
+  whole: SkRect;
+  paint: SkPaint;
+  edge: SkPaint;
+}
+
+function pieceKit(kind: "coin" | "gem"): PieceKit {
+  const edge = Skia.Paint();
+  edge.setAntiAlias(true);
+  edge.setColor(Skia.Color("#A65F00"));
+  const image = pieceImage(kind);
+  return { kind, image, whole: Skia.XYWHRect(0, 0, image?.width() ?? 1, image?.height() ?? 1), paint: Skia.Paint(), edge };
+}
+
+function drawPiece(canvas: SkCanvas, kit: PieceKit, r: number, at: { x: number; y: number; turn: number }): void {
+  "worklet";
+  if (!kit.image) return;
+  // A coin turning edge-on: narrower, with its edge showing behind it.
+  const face = Math.cos(at.turn);
+  const wide = kit.kind === "gem" ? 0.55 + 0.45 * Math.abs(face) : Math.max(0.12, Math.abs(face));
+  canvas.save();
+  canvas.translate(at.x, at.y);
+  if (kit.kind === "coin") canvas.drawOval(Skia.XYWHRect((face < 0 ? -0.16 : 0.16) * r - r * wide, -r, 2 * r * wide, 2 * r), kit.edge);
+  canvas.scale(wide, 1);
+  canvas.drawImageRectOptions(kit.image, kit.whole, Skia.XYWHRect(-r * 1.2, -r * 1.2, r * 2.4, r * 2.4), FilterMode.Linear, MipmapMode.None, kit.paint);
+  canvas.restore();
+}
+
+/** One coin of it, for SpinWindow to draw ahead of time. */
+export function showerSample(area: SkRect): SkPicture {
+  const rec = Skia.PictureRecorder();
+  drawPiece(rec.beginRecording(area), pieceKit("coin"), 14, { x: 40, y: 24, turn: 0.8 });
+  return rec.finishRecordingAsPicture();
+}
+
 export function CoinShower({ shower, width, height, onLand, onDone }: { shower: Shower; width: number; height: number; onLand: () => void; onDone: () => void }) {
   const light = useEffectsTier() !== "full";
   const clock = useSharedValue(0);
@@ -30,21 +67,12 @@ export function CoinShower({ shower, width, height, onLand, onDone }: { shower: 
   calls.current = { onLand, onDone };
 
   const kit = useMemo(() => {
-    const kind = shower.prize.gems ? ("gem" as const) : ("coin" as const);
     const pieces = throwPieces(pieceCount(shower.prize, shower.jackpot, light), shower.from, shower.jackpot);
     const slips = shower.jackpot ? throwSlips(light ? 24 : 70, width, CONFETTI) : [];
-    const edge = Skia.Paint();
-    edge.setAntiAlias(true);
-    edge.setColor(Skia.Color("#A65F00"));
-    const image = pieceImage(kind);
     return {
-      kind,
+      piece: pieceKit(shower.prize.gems ? "gem" : "coin"),
       pieces,
-      image,
-      whole: Skia.XYWHRect(0, 0, image?.width() ?? 1, image?.height() ?? 1),
       home: shower.home,
-      paint: Skia.Paint(),
-      edge,
       slips: slips.map((s) => {
         const p = Skia.Paint();
         p.setColor(Skia.Color(s.color));
@@ -81,20 +109,10 @@ export function CoinShower({ shower, width, height, onLand, onDone }: { shower: 
       canvas.drawRect(Skia.XYWHRect(-s.side / 2, -s.side / 3, s.side, s.side * 0.66), s.paint);
       canvas.restore();
     }
-    if (kit.image)
-      for (const p of kit.pieces) {
-        const at = pieceAt(p, t, kit.home);
-        if (!at) continue;
-        // A coin turning edge-on: narrower, with its edge showing behind it.
-        const face = Math.cos(at.turn);
-        const wide = kit.kind === "gem" ? 0.55 + 0.45 * Math.abs(face) : Math.max(0.12, Math.abs(face));
-        canvas.save();
-        canvas.translate(at.x, at.y);
-        if (kit.kind === "coin") canvas.drawOval(Skia.XYWHRect((face < 0 ? -0.16 : 0.16) * p.r - p.r * wide, -p.r, 2 * p.r * wide, 2 * p.r), kit.edge);
-        canvas.scale(wide, 1);
-        canvas.drawImageRectOptions(kit.image, kit.whole, Skia.XYWHRect(-p.r * 1.2, -p.r * 1.2, p.r * 2.4, p.r * 2.4), FilterMode.Linear, MipmapMode.None, kit.paint);
-        canvas.restore();
-      }
+    for (const p of kit.pieces) {
+      const at = pieceAt(p, t, kit.home);
+      if (at) drawPiece(canvas, kit.piece, p.r, at);
+    }
     return rec.finishRecordingAsPicture();
   }, [kit, width, height]);
 
