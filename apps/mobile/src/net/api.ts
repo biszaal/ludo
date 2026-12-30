@@ -1027,6 +1027,8 @@ export interface MyProfile {
   nameChangedAt: string | null;
   /** Whether my flag is shown to other players (0083); null = unknown (old server). */
   countryShown?: boolean | null;
+  /** The country other players see beside my name; null = none, or hidden. */
+  country?: string | null;
 }
 
 /**
@@ -1054,7 +1056,7 @@ export async function getMyProfile(): Promise<MyProfile | null> {
   }
   const wide = await supabase
     .from("profiles")
-    .select("display_name, name_changed_at, country_hidden")
+    .select("display_name, name_changed_at, country_hidden, country")
     .eq("user_id", userId)
     .maybeSingle();
   // An older server has no country_hidden column (0083): read what it has.
@@ -1067,6 +1069,7 @@ export async function getMyProfile(): Promise<MyProfile | null> {
     displayName: (data.display_name as string) ?? "",
     nameChangedAt: (data.name_changed_at as string | null) ?? null,
     countryShown: typeof hidden === "boolean" ? !hidden : null,
+    country: (data as { country?: string | null }).country ?? null,
   };
 }
 
@@ -1183,10 +1186,8 @@ export async function getMyFriendCode(): Promise<string | null> {
   } catch {
     // Cosmetic, and there is no loader to retry against: loadMyCode only ever
     // stores a code it got, so a failure here leaves myCode null for the life
-    // of the session. The Add Friend screen simply omits the code line — the
-    // username above it is the thing friends actually search, the card stays
-    // usable, and a block that shimmers forever would be worse than an absent
-    // one.
+    // of the session. The "Add a friend" window then shows the player's name
+    // instead, which friends can search for too.
     return null;
   }
 }

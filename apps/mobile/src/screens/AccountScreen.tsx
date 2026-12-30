@@ -1,482 +1,199 @@
 /**
- * Account — who you are and how your progress is kept: display name, the
- * optional save/sign-in that makes coins/gems/cosmetics survive a reinstall,
- * account deletion, and your play stats below.
- *
- * Reached from the Home dock (where Stats used to be). Play stays guest-first —
- * nothing here forces a login. Your LOOK (avatar/board/dice) is edited on the
- * Profile screen; this screen owns identity + account + stats, and links across
- * to the look rather than duplicating it.
- *
- * The page is a stack of labelled trays, one job each: WHO (avatar, name, the
- * doorway to your look) · USERNAME (only when there is a name to claim or
- * change) · ACCOUNT (save / sign in / sign out) · TOTALS · RECENT · the
- * destructive row, alone at the bottom. Delete used to share a card with Save
- * account and Sign in, which put an irreversible action a thumb-width from the
- * two most-pressed buttons on the screen.
- *
- * The name saves instantly; it falls back to this device's guest handle when
- * cleared. The input is a local draft so the store's fallback never overwrites
- * a field you just cleared. Registered names are unique server-side; a debounced
- * lookup warns when the name is already taken.
- *
- * Usernames change ONCE per account (0030), because they are how other players
- * find you. Three consequences for this screen:
- *
- *  - Availability is only asked about, and only reported, for a name you are
- *    actually trying to claim — a draft that differs from the name you already
- *    hold. Checking an unedited name is what produced a false "already taken"
- *    on open, for anyone whose name sits on an orphaned row from a previous
- *    guest account. "The name you hold" is the SERVER's, since that is what
- *    other players see; the local store only stands in while that read is in
- *    flight, and reading the unknown as "" is how an untouched field used to
- *    look edited.
- *  - Claiming a name off the minted guestNNNNNN handle is free; only a real
- *    rename spends the allowance, and we say so before it is spent.
- *  - Once it is spent there is no field to show. A read-only box holding the
- *    name already printed above it is a control that does nothing — the spent
- *    allowance is a one-line note under the name instead.
+ * Account: the player's card, four doors, and the last games. Everything that can be
+ * changed opens a window over the page: the look, saving the account, the games, the name.
+ * Deleting the account is at the bottom of Settings.
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Pressable, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
-import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
+import { useCallback, useEffect, useState, type ComponentProps } from "react";
+import { ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { TableBackground } from "../components/TableBackground";
-import { ScreenHeader } from "../components/ScreenHeader";
-import { useDockClearance } from "../components/TabDock";
-import { ContentColumn } from "../components/ContentColumn";
-import { SectionLabel } from "../components/SectionLabel";
-import { Surface3D } from "../components/Surface3D";
-import { Field } from "../components/Field";
-import { Button } from "../components/Button";
-import { AvatarGlyph } from "../components/Avatar";
-import { ChevronGlyph } from "../components/HomeGlyphs";
-import { CoinsPill } from "../components/CoinsPill";
-import { GemsPill } from "../components/GemsPill";
 import { AccountSheet } from "../components/AccountSheet";
-import { StatsContent } from "../components/StatsContent";
-import { getMyProfile, isNameTaken, type MyProfile } from "../net/api";
-import { deleteAccount, getIdentity, signOutToGuest, type AuthIdentity } from "../lib/auth";
-import { useNav } from "../store/navStore";
-import { MAX_NAME_LENGTH, useProfile } from "../store/profileStore";
-import { confirm } from "../store/confirmStore";
-import { useWallet } from "../store/walletStore";
-import { deleteGuard } from "../lib/deleteGuard";
-import { SkeletonBlock, SkeletonGroup, SkeletonLine } from "../components/Skeleton";
-import { LoadFailed } from "../components/LoadFailed";
+import { CoinsPill } from "../components/CoinsPill";
+import { ContentColumn } from "../components/ContentColumn";
+import { DoorKey } from "../components/DoorKey";
+import { GameList } from "../components/GameRow";
+import { GamesWindow } from "../components/GamesWindow";
+import { GemsPill } from "../components/GemsPill";
+import { HomePiece } from "../components/HomePiece";
+import { LookWindow } from "../components/LookWindow";
+import { NameWindow } from "../components/NameWindow";
+import { PageHead, PAGE_SIDE } from "../components/PageHead";
+import { PlayerCard } from "../components/PlayerCard";
+import { SignedInWindow } from "../components/SignedInWindow";
+import { WELL } from "../components/Slab";
+import { TableBackground } from "../components/TableBackground";
+import { useDockClearance } from "../components/TabDock";
+import { TextKey } from "../components/TextKey";
+import { accountDoor, gameTotals, nameState } from "../lib/accountCard";
+import { getIdentity, type AuthIdentity } from "../lib/auth";
+import type { CosmeticCategory } from "../lib/cosmetics";
+import { useEquipped } from "../lib/useCosmetics";
+import { useLayout } from "../lib/useLayout";
 import { useLoadPhase } from "../lib/useLoadPhase";
-import { font, palette, radius, space, teamColor } from "../theme";
-import { useT } from "../i18n";
+import { getMyProfile, type MyProfile } from "../net/api";
+import { useNav } from "../store/navStore";
+import { useProfile } from "../store/profileStore";
+import { useStats } from "../store/statsStore";
+import { font, palette, space } from "../theme";
+import { plural, useT } from "../i18n";
 
-const NAME_CHECK_DEBOUNCE_MS = 600;
+/** Shorter screens than this get a smaller card and lower doors. */
+const SHORT = 700;
+/** The rest is behind "See all". */
+const LAST_GAMES = 4;
 
-/** How close to the bottom counts as "reached the end" — one row's worth, so
- *  the next page of history is revealed just before it is needed. */
-const END_REACH_SLOP = 96;
-
-/** Mirrors makeGuestName() and 0030's trigger: renaming off one of these is
- *  the initial pick, not a change, and must not spend the allowance. */
-const GUEST_NAME = /^guest[0-9]{6}$/;
+type Open = "save" | "saved" | "games" | "name" | CosmeticCategory;
 
 export function AccountScreen() {
   const t = useT();
-  const displayName = useProfile((s) => s.displayName);
-  const guestName = useProfile((s) => s.guestName);
-  const avatarId = useProfile((s) => s.avatarId);
-  const setName = useProfile((s) => s.setName);
+  const { height, scale } = useLayout();
+  const slim = height < SHORT;
   const push = useNav((s) => s.push);
-  const [focused, setFocused] = useState(false);
-  const [draft, setDraft] = useState(displayName);
-  /** Whether the player has actually typed in the field. Until they have, the
-   *  draft is only a mirror of the name they hold, so nothing here is a name
-   *  they are "trying to claim" and nothing about availability is asked or
-   *  said. A restored account is the case a plain draft-vs-name comparison
-   *  misses: the local store is back to a fresh guest handle while the server
-   *  still holds the real name, so the two differ with nobody having typed. */
-  const [edited, setEdited] = useState(false);
-  const [taken, setTaken] = useState(false);
+  const displayName = useProfile((s) => s.displayName);
+  const equipped = useEquipped();
+  const totals = useStats((s) => s.totals);
+  const recent = useStats((s) => s.recent);
+  const [open, setOpen] = useState<Open | null>(null);
+  const close = () => setOpen(null);
+
   const [identity, setIdentity] = useState<AuthIdentity | null>(null);
-  const [accountSheet, setAccountSheet] = useState<null | "save" | "signin">(null);
-  /** The server's registered identity. Null while loading, offline or signed
-   *  out — `currentName` stands in with the local name there, and every gate
-   *  below stays permissive rather than locking the field on a failed read. */
+  const [failed, setFailed] = useState(false);
+  /** Every try gets the full wait before the door says it couldn't check. */
+  const [tries, setTries] = useState(0);
+  /** The name the server has. Null while it loads, and when it can't be asked. */
   const [mine, setMine] = useState<MyProfile | null>(null);
-
-  const refreshIdentity = useCallback(() => {
-    // Couldn't check: leave the answer open, and the tray below moves on to its
-    // own "couldn't load, try again".
-    void getIdentity().then(setIdentity, () => {});
+  const refresh = useCallback(async () => {
+    setFailed(false);
+    await Promise.all([getIdentity().then(setIdentity, () => setFailed(true)), getMyProfile().then(setMine)]);
   }, []);
   useEffect(() => {
-    refreshIdentity();
-    void getMyProfile().then(setMine);
-  }, [refreshIdentity]);
+    void refresh();
+  }, [refresh]);
 
-  /** The name that is already yours. The server's copy is the authority, but
-   *  until that read lands the local store holds the same name — and treating
-   *  the unknown as "" made an untouched field look edited. Never empty:
-   *  displayName falls back to this device's guest handle. */
-  const currentName = mine?.displayName || displayName;
-  const onGuestHandle = GUEST_NAME.test(currentName);
+  const { current, guest, locked } = nameState({ draft: "", edited: false, mine, displayName });
+  const { games, wins } = gameTotals(totals);
+  const gamesWord = plural("stats.games_one", "stats.games_other", games);
+  const winsWord = plural("stats.wins_one", "stats.wins_other", wins);
 
-  // While untouched, the field just mirrors the name we hold — so the server's
-  // copy landing (or the persisted store rehydrating) fills it in rather than
-  // leaving a stale name behind that would read as an edit. Never over
-  // something the player is in the middle of typing.
-  useEffect(() => {
-    if (!edited) setDraft(currentName);
-  }, [edited, currentName]);
-
-  /** Allowance is only spent once you've moved off the guest handle. */
-  const nameLocked = !!mine?.nameChangedAt && !onGuestHandle;
-  /** A name the player is actually trying to claim: typed by them, and
-   *  different from the one they hold. Everything about the draft — the
-   *  availability lookup, its warning, the save button — hangs off this. */
-  const claiming = edited && draft.trim().toLowerCase() !== currentName.trim().toLowerCase();
-  /** A real rename — the one that costs the allowance. */
-  const spendsAllowance = claiming && !onGuestHandle && !nameLocked;
-
-  /** Commit the first real name off this device's guest handle. Free — 0030's
-   *  trigger carries name_changed_at through untouched — so no confirmation,
-   *  but it is still an explicit press. Saving this one per keystroke is what
-   *  spent people's allowance on a half-typed name: the debounced sync pushed
-   *  "Bisha" as its own UPDATE, which left the guest handle behind, so the very
-   *  next keystroke's push was a rename FROM "Bisha" and the trigger charged
-   *  for it. One field, one write, one name. */
-  const onClaimName = useCallback(() => {
-    const next = draft.trim();
-    if (next.length === 0 || taken) return;
-    setName(next);
-    // The allowance is untouched by a claim off the guest handle, so carry
-    // nameChangedAt through rather than stamping it.
-    setMine({ displayName: next, nameChangedAt: mine?.nameChangedAt ?? null });
-    setEdited(false);
-  }, [draft, taken, setName, mine]);
-
-  /** Commit a real rename. Irreversible and one-per-account, so it is confirmed
-   *  explicitly and names both sides — never saved out from under a keystroke. */
-  const onCommitName = useCallback(() => {
-    const next = draft.trim();
-    if (next.length === 0 || taken) return;
-    void (async () => {
-      const ok = await confirm({
-        title: t("account.changeUsernameTitle"),
-        message: `"${currentName}" becomes "${next}". You can only do this once, so this is your last change.`,
-        confirmLabel: t("account.changeIt"),
-        destructive: true,
-      });
-      if (!ok) return;
-      setName(next);
-      // Reflect the spend immediately; profileSync's readback is the authority
-      // and will correct this if the server refused.
-      setMine({ displayName: next, nameChangedAt: new Date().toISOString() });
-      setEdited(false);
-    })();
-  }, [draft, taken, currentName, setName]);
-
-  const onDeleteAccount = useCallback(() => {
-    void (async () => {
-      // Unknown identity reads as a guest: the guarded path only adds a step,
-      // while the plain one could let a guest delete on a single tap.
-      const wallet = useWallet.getState();
-      const guard = deleteGuard({ isGuest: identity?.isGuest ?? true, coins: wallet.balance, gems: wallet.gems });
-      const ok = await confirm({
-        title: t("account.deleteAccountTitle"),
-        message: guard.message,
-        confirmLabel: t("common.delete"),
-        cancelLabel: t("common.keepIt"),
-        destructive: true,
-        alternative: guard.offerSave
-          ? { label: t("account.saveInstead"), onPress: () => setAccountSheet("save") }
-          : undefined,
-      });
-      if (!ok) return;
-      if (guard.secondConfirm) {
-        const sure = await confirm({
-          title: t("account.deleteForGoodTitle"),
-          message: t("account.deleteForGoodBody"),
-          confirmLabel: t("account.deleteForGood"),
-          cancelLabel: t("common.keepIt"),
-          destructive: true,
-        });
-        if (!sure) return;
-      }
-      await deleteAccount().then(refreshIdentity);
-    })();
-  }, [identity, refreshIdentity]);
-
-  useEffect(() => {
-    const name = draft.trim();
-    // Only ever ask about a name you're actually trying to claim, and only
-    // report the answer then. Checking the name you already own is what raised
-    // a false "taken" the moment this screen opened: an old row of your own can
-    // still carry your guest handle, and the answer is meaningless either way.
-    if (name.length === 0 || !claiming) {
-      setTaken(false);
-      return;
-    }
-    let cancelled = false;
-    const timer = setTimeout(() => {
-      void isNameTaken(name).then((is) => {
-        if (!cancelled) setTaken(is);
-      });
-    }, NAME_CHECK_DEBOUNCE_MS);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [draft, claiming]);
-
-  /** Match history pages in as you reach the bottom. Edge-triggered: the tick
-   *  rises once per ARRIVAL at the end, not once per scroll frame, so a page
-   *  is revealed, the content grows past the slop, and the next scroll is what
-   *  asks for the one after. Holding at the bottom never runs the list out. */
-  const [loadMoreSignal, setLoadMoreSignal] = useState(0);
-  /** Where the last scroll event left us. KeyboardAwareScrollView pins
-   *  scrollEventThrottle to 16 for its own use, so this runs per frame while
-   *  dragging — a comparison and a ref write, nothing that touches state
-   *  unless the edge is actually crossed. */
-  const atEnd = useRef(false);
-  const onScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const { contentOffset, layoutMeasurement, contentSize } = e.nativeEvent;
-    const near = contentOffset.y + layoutMeasurement.height >= contentSize.height - END_REACH_SLOP;
-    if (near && !atEnd.current) setLoadMoreSignal((n) => n + 1);
-    atEnd.current = near;
-  }, []);
-
+  const size = { scale, height: Math.round((slim ? 104 : 112) * scale), art: Math.round((slim ? 46 : 52) * scale) };
   const dockPad = useDockClearance();
-  const signedIn = !!identity && !identity.isGuest;
-  // Until the identity read lands, `signedIn` is false — which would pitch a
-  // signed-in player the guest CTA and then take it back. Blank beats wrong,
-  // so every arm below except `content` keeps the real tray off screen.
-  const identityView = useLoadPhase(identity !== null, false);
 
-  // No bottom edge: the dock floats over this screen and pays that inset
-  // itself. The scroll content buys its own room back with dockClearance.
+  // No bottom edge: the dock floats over this screen and pays that inset itself. The
+  // scrolling part buys its own room back with dockClearance.
   return (
     <SafeAreaView edges={["top", "left", "right"]} style={{ flex: 1, backgroundColor: palette.tableBlue }}>
       <TableBackground />
-      <ScreenHeader
-        title={t("account.title")}
-        back={false}
-        right={
-          <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-            <GemsPill compact />
-            <CoinsPill compact />
+      <ContentColumn style={{ flex: 1, paddingTop: space.sm }}>
+        <PageHead title={t("account.title")}>
+          <GemsPill placeholder />
+          <CoinsPill placeholder />
+        </PageHead>
+        <ScrollView showsVerticalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ gap: 10, paddingTop: 2, paddingHorizontal: PAGE_SIDE, paddingBottom: space.xl + dockPad }}>
+          <PlayerCard
+            name={current}
+            guest={guest}
+            line={games === 0 ? t("stats.noGames") : t("stats.gamesAndWins", { games: gamesWord, wins: winsWord })}
+            equipped={equipped}
+            slim={slim}
+            scale={scale}
+            onLook={setOpen}
+          />
+
+          <View style={{ flexDirection: "row", gap: 10, marginTop: slim ? 2 : 6 }}>
+            <SafeDoor
+              key={tries}
+              {...size}
+              identity={identity}
+              failed={failed}
+              onRetry={() => {
+                setTries(tries + 1);
+                void refresh();
+              }}
+              onSave={() => setOpen("save")}
+              onSaved={() => setOpen("saved")}
+            />
+            <DoorKey {...size} picture="cup" label={t("stats.yourGames")} detail={games === 0 ? t("stats.noneYet") : winsWord} onPress={() => setOpen("games")} />
           </View>
-        }
-      />
+          <View style={{ flexDirection: "row", gap: 10 }}>
+            <DoorKey
+              {...size}
+              picture="you"
+              label={t("account.yourName")}
+              // Whether the one change is left is the server's to say.
+              detail={t(!mine ? "account.findYou" : guest ? "account.pickFree" : locked ? "account.nameUsed" : "account.changeOnce")}
+              onPress={() => setOpen("name")}
+            />
+            <DoorKey {...size} picture="gear" label={t("settings.title")} detail={t("account.settingsDetail")} onPress={() => push("settings")} />
+          </View>
 
-      {/* Keyboard-aware: the display-name field lives in here, and Android no
-          longer resizes the window for the IME (see Sheet.tsx). */}
-      <KeyboardAwareScrollView
-        keyboardShouldPersistTaps="handled"
-        bottomOffset={space.xl}
-        onScroll={onScroll}
-        contentContainerStyle={{ paddingTop: space.lg, paddingBottom: space.xxl + dockPad, alignItems: "center" }}
-      >
-        <ContentColumn style={{ paddingHorizontal: space.xl, gap: space.xl }}>
-          {/* Who you are — the page's one unlabelled tray, and the doorway to
-              the look that the rest of the app shows alongside this name. */}
-          <Surface3D rad={radius.lg} faceStyle={{ paddingHorizontal: space.lg }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: space.lg, paddingVertical: space.lg }}>
-              <AvatarGlyph id={avatarId} size={64} />
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={{ fontFamily: font.display, fontSize: 20, color: palette.porcelain }}>{displayName}</Text>
-                <Text style={{ fontFamily: font.regular, fontSize: 13, color: palette.mutedSteel }}>
-                  Shown to friends in online rooms.
-                </Text>
-                {nameLocked ? (
-                  <Text style={{ fontFamily: font.regular, fontSize: 13, color: palette.mutedSteel }}>
-                    Usernames change once, and you've used yours.
-                  </Text>
-                ) : null}
-              </View>
-            </View>
-
-            <View style={{ height: 1, backgroundColor: palette.hairline }} />
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t("account.changeYourLook")}
-              onPress={() => push("profile")}
-              style={({ pressed }) => ({
-                flexDirection: "row",
-                alignItems: "center",
-                minHeight: 52,
-                gap: space.md,
-                opacity: pressed ? 0.85 : 1,
-              })}
-            >
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={{ fontFamily: font.medium, fontSize: 16, color: palette.porcelain }}>{t("account.changeYourLook")}</Text>
-                <Text style={{ fontFamily: font.regular, fontSize: 13, color: palette.mutedSteel }}>
-                  Avatar, board and dice
-                </Text>
-              </View>
-              <ChevronGlyph size={16} />
-            </Pressable>
-          </Surface3D>
-
-          {/* Username — only while there is one to claim or change. Once the
-              allowance is spent the note under your name says everything a
-              read-only field would have, without pretending to be editable. */}
-          {nameLocked ? null : (
-            <View style={{ gap: space.sm }}>
-              <SectionLabel>{t("account.username")}</SectionLabel>
-              <Surface3D rad={radius.lg} faceStyle={{ padding: space.lg, gap: space.md }}>
-                <Field
-                  accessibilityLabel={t("account.displayName")}
-                  value={draft}
-                  onChangeText={(t) => {
-                    setEdited(true);
-                    setDraft(t);
-                  }}
-                  focused={focused}
-                  onFocus={() => setFocused(true)}
-                  onBlur={() => {
-                    setFocused(false);
-                    if (draft.trim().length === 0) {
-                      setDraft(currentName);
-                      setEdited(false);
-                    }
-                  }}
-                  placeholder={guestName}
-                  maxLength={MAX_NAME_LENGTH}
-                  autoCorrect={false}
-                />
-
-                {taken ? (
-                  <Text style={{ fontFamily: font.regular, fontSize: 13, color: teamColor.red }}>
-                    That name is already taken — others will keep seeing your previous one until you pick another.
-                  </Text>
-                ) : onGuestHandle ? (
-                  <>
-                    <Text style={{ fontFamily: font.regular, fontSize: 13, color: palette.mutedSteel }}>
-                      Pick your username — friends find you by it. You can change it once after this.
-                    </Text>
-                    {claiming ? <Button label={t("account.saveUsername")} onPress={onClaimName} /> : null}
-                  </>
-                ) : spendsAllowance ? (
-                  <>
-                    <Text style={{ fontFamily: font.regular, fontSize: 13, color: palette.mutedSteel }}>
-                      You can only change your username once. This is your one change.
-                    </Text>
-                    <Button label={t("account.saveUsername")} onPress={onCommitName} />
-                  </>
-                ) : (
-                  <Text style={{ fontFamily: font.regular, fontSize: 13, color: palette.mutedSteel }}>
-                    You can change your username once. Friends find you by it.
-                  </Text>
-                )}
-              </Surface3D>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 4, marginBottom: -6, minHeight: 32 * scale, paddingHorizontal: 4 }}>
+            <Text accessibilityRole="header" maxFontSizeMultiplier={1.4} style={{ flexShrink: 1, fontFamily: font.semibold, fontSize: 15 * scale, color: "#DCE2EC" }}>
+              {t("stats.lastPlayed")}
+            </Text>
+            {recent.length > 0 ? <TextKey label={t("stats.seeAll")} scale={scale} onPress={() => setOpen("games")} /> : null}
+          </View>
+          {recent.length > 0 ? (
+            <GameList games={recent.slice(0, LAST_GAMES)} scale={scale} />
+          ) : (
+            <View style={{ ...WELL, borderRadius: 18, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 14 }}>
+              <HomePiece name="clock" width={46 * scale} />
+              <Text maxFontSizeMultiplier={1.5} style={{ flex: 1, fontFamily: font.medium, fontSize: 14.5 * scale, color: "#D6DCE6" }}>
+                {t("stats.firstHere")}
+              </Text>
             </View>
           )}
+        </ScrollView>
+      </ContentColumn>
 
-          {/* Account: optional — guests keep playing without it. */}
-          <View style={{ gap: space.sm }}>
-            <SectionLabel>{t("account.title")}</SectionLabel>
-            {/* Only the last two arms reach the real tray. `hidden` is blank,
-                not the guest pitch: getIdentity() resolves out of a local
-                session read, so it usually beats SHOW_AFTER_MS and the
-                skeleton never paints at all — falling through to the real
-                branch for those frames is exactly the "you're playing as a
-                guest" flash this tray was rewritten to remove. Blank for two
-                frames is free; wrong for two frames is the defect. */}
-            {identityView === "hidden" ? null : identityView === "stalled" ? (
-              <LoadFailed
-                message={t("account.loadFailed")}
-                onRetry={refreshIdentity}
-              />
-            ) : (
-              <Surface3D rad={radius.lg} faceStyle={{ padding: space.lg, gap: space.md }}>
-                {identityView === "skeleton" ? (
-                  <SkeletonGroup label={t("account.loadingAccount")} style={{ gap: space.md }}>
-                    <SkeletonLine width="70%" size={15} index={0} />
-                    <SkeletonLine width="90%" size={13} index={1} />
-                    {/* 56, not 52: a Button's total height is its 52pt face plus
-                        depth.edge (4). Standing in at 52 would shift the tray by
-                        4pt the moment the identity read lands. */}
-                    <SkeletonBlock width="100%" height={56} rad={radius.md} index={2} />
-                  </SkeletonGroup>
-                ) : signedIn ? (
-                  <>
-                    {/* The email can be null — an Apple link makes an account
-                        recoverable without ever handing us an address. */}
-                    <Text style={{ fontFamily: font.medium, fontSize: 15, color: palette.porcelain }}>
-                      {identity?.email ? t("account.signedInAs", { email: identity.email }) : t("account.signedIn")}
-                    </Text>
-                    <Text style={{ fontFamily: font.regular, fontSize: 13, color: palette.mutedSteel }}>
-                      {t("account.backedUp")}
-                    </Text>
-                    <Button
-                      label={t("account.signOut")}
-                      variant="ghost"
-                      onPress={() => void signOutToGuest().then(refreshIdentity)}
-                    />
-                  </>
-                ) : (
-                  <>
-                    <Text style={{ fontFamily: font.regular, fontSize: 13, color: palette.mutedSteel }}>
-                      You're playing as a guest. Save an account so your coins, gems and looks survive a
-                      reinstall or a new phone — no account needed to keep playing.
-                    </Text>
-                    <View style={{ flexDirection: "row", gap: space.sm }}>
-                      <View style={{ flex: 1 }}>
-                        <Button label={t("account.saveAccount")} onPress={() => setAccountSheet("save")} />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Button label={t("account.signIn")} variant="ghost" onPress={() => setAccountSheet("signin")} />
-                      </View>
-                    </View>
-                  </>
-                )}
-              </Surface3D>
-            )}
-          </View>
-
-          {/* Stats below */}
-          <StatsContent loadMoreSignal={loadMoreSignal} />
-
-          {/* The one irreversible action on the screen, alone at the bottom
-              where nothing is pressed by accident on the way past. */}
-          <Surface3D rad={radius.lg} faceStyle={{ paddingHorizontal: space.lg }}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t("account.deleteAccountA11y")}
-              onPress={onDeleteAccount}
-              style={({ pressed }) => ({
-                flexDirection: "row",
-                alignItems: "center",
-                minHeight: 52,
-                gap: space.md,
-                opacity: pressed ? 0.7 : 1,
-              })}
-            >
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={{ fontFamily: font.medium, fontSize: 16, color: teamColor.red }}>{t("account.deleteAccount")}</Text>
-                <Text style={{ fontFamily: font.regular, fontSize: 13, color: palette.mutedSteel }}>
-                  Removes your coins, gems, cosmetics and friends for good.
-                </Text>
-              </View>
-              {/* No chevron. This row does not go anywhere — it raises a
-                  confirmation — and borrowing the navigation mark for the one
-                  irreversible action on the screen invites a casual press. */}
-            </Pressable>
-          </Surface3D>
-        </ContentColumn>
-      </KeyboardAwareScrollView>
-
-      {accountSheet ? (
+      {open === "avatar" || open === "board" || open === "dice" ? <LookWindow category={open} onClose={close} /> : null}
+      {open === "games" ? <GamesWindow onClose={close} /> : null}
+      {open === "name" ? <NameWindow mine={mine} onSaved={setMine} onClose={close} /> : null}
+      {open === "save" ? (
         <AccountSheet
-          initialMode={accountSheet}
+          initialMode="save"
           onClose={() => {
-            setAccountSheet(null);
-            refreshIdentity();
+            close();
+            void refresh();
           }}
+        />
+      ) : null}
+      {open === "saved" ? (
+        <SignedInWindow
+          email={identity?.email ?? null}
+          onSignedOut={() => {
+            close();
+            // The next guest's name is on the phone already. The old one's must not stay up.
+            setMine(null);
+            void refresh();
+          }}
+          onClose={close}
         />
       ) : null}
     </SafeAreaView>
   );
+}
+
+interface SafeDoorProps extends Pick<ComponentProps<typeof DoorKey>, "scale" | "height" | "art"> {
+  identity: AuthIdentity | null;
+  failed: boolean;
+  onRetry: () => void;
+  onSave: () => void;
+  onSaved: () => void;
+}
+
+/** Whether the account is saved. Apart from the page, because it draws itself again and
+ *  again while it waits for the answer. */
+function SafeDoor({ identity, failed, onRetry, onSave, onSaved, ...size }: SafeDoorProps) {
+  const t = useT();
+  const phase = useLoadPhase(identity !== null, failed);
+  switch (accountDoor(identity, phase)) {
+    case "wait":
+      return <DoorKey {...size} picture="safe" label={t("account.loadingAccount")} detail="" waiting={phase === "hidden" ? "blank" : "bars"} onPress={onRetry} />;
+    case "failed":
+      return <DoorKey {...size} picture="safe" label={t("account.notChecked")} detail={t("common.retry")} onPress={onRetry} />;
+    case "guest":
+      return <DoorKey {...size} picture="safe" label={t("guest.saveYourAccount")} detail={t("account.onThisPhone")} gold onPress={onSave} />;
+    case "saved":
+      return <DoorKey {...size} picture="safe" label={t("account.safe")} detail={identity?.email ?? t("account.signedIn")} onPress={onSaved} />;
+  }
 }

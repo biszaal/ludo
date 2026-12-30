@@ -1,6 +1,6 @@
 /**
  * What the player owns, wears and can buy: the rules that the Shop, its Preview and the
- * Customize locker share. Each of them draws itself.
+ * window that changes the look share. Each of them draws itself.
  *
  * Ownership is server-held. This only reflects it, and asks for a fresh copy when one
  * of the three opens.
@@ -19,6 +19,14 @@ import { useWallet } from "../store/walletStore";
 
 export type Equipped = Record<CosmeticCategory, string>;
 
+/** What is worn: the ids of the catalog's items, also for a player who still has a legacy one. */
+export function useEquipped(): Equipped {
+  const avatarId = useProfile((s) => s.avatarId);
+  const diceSkinId = useProfile((s) => s.diceSkinId);
+  const board = useSettings((s) => s.boardThemeId);
+  return useMemo(() => ({ avatar: resolveAvatarId(avatarId), board, dice: resolveDiceSkin(diceSkinId).id }), [avatarId, board, diceSkinId]);
+}
+
 export function useCosmetics() {
   const owned = useEntitlements((s) => s.owned);
   const prices = useEntitlements((s) => s.prices);
@@ -29,20 +37,13 @@ export function useCosmetics() {
   const pay = useEntitlements((s) => s.buy);
   const coins = useWallet((s) => s.balance);
   const gems = useWallet((s) => s.gems);
-  const avatarId = useProfile((s) => s.avatarId);
-  const diceSkinId = useProfile((s) => s.diceSkinId);
-  const boardThemeId = useSettings((s) => s.boardThemeId);
+  const equipped = useEquipped();
 
   useEffect(() => {
     void refresh();
   }, [refresh]);
 
   const catalog = useMemo<Catalog>(() => ({ owned, prices, currencies }), [owned, prices, currencies]);
-  // Past legacy ids, so what is worn lines up with the catalog's items.
-  const equipped = useMemo<Equipped>(
-    () => ({ avatar: resolveAvatarId(avatarId), board: boardThemeId, dice: resolveDiceSkin(diceSkinId).id }),
-    [avatarId, boardThemeId, diceSkinId],
-  );
   // The catalog is what every one of them waits on: the shop filters its items through
   // it, and "is this owned" can't be answered without it (isUnlocked fails closed).
   const view = useLoadPhase(catalogKnown(prices), failed);

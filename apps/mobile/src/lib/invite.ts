@@ -100,15 +100,16 @@ export async function copyCode(code: string): Promise<void> {
 /** Screens a friend link must not pull the player out of. */
 const BUSY_SCREENS = new Set(["localGame", "frenzyGame", "lobby", "onlineGame"]);
 
-/** A friend's link (?friend=CODE): open Add Friend with the code looked up,
- *  which records the referral the same way typing it would. Mid-game, the code
- *  just waits until they next open Add Friend. */
+/** A friend's link (?friend=CODE): open Friends with "Add a friend" on top and the code
+ *  looked up, which records the referral the same way typing it would. Mid-game, both
+ *  just wait until they next open Friends. */
 function handleFriendLink(code: string): void {
-  useFriends.getState().setPendingCode(code);
+  useFriends.getState().openAdd(code);
   const nav = useNav.getState();
   const top = nav.stack[nav.stack.length - 1]?.name;
-  if (!top || top === "addFriend" || BUSY_SCREENS.has(top)) return;
-  nav.push("addFriend");
+  if (!top || top === "friends" || BUSY_SCREENS.has(top)) return;
+  nav.popTo("home");
+  nav.push("friends");
 }
 
 function handleUrl(url: string | null): void {

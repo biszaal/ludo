@@ -23,6 +23,7 @@ import { HomePiece, SquarePiece } from "./HomePiece";
 import { RaisedWindow } from "./RaisedWindow";
 import { RewardFlight, flying, type Flight } from "./RewardFlight";
 import { PROBLEM } from "./SetupParts";
+import { WELL } from "./Slab";
 import { goToTab } from "./TabDock";
 import { useWalletPulse } from "./WalletPulse";
 import { adRewardQuota, type AdRewardQuota } from "../net/api";
@@ -209,8 +210,7 @@ export function GetCoinsSheet({ onClose, onDailyBonus, onSpin }: GetCoinsSheetPr
             paddingLeft: 10 * scale,
             paddingRight: 15 * scale,
             borderRadius: fit.balance / 2,
-            backgroundColor: "#11151B",
-            boxShadow: "inset 0 3px 6px rgba(0,0,0,0.55), inset 0 -1px 0 rgba(255,255,255,0.12)",
+            ...WELL,
           }}
         >
           <SquarePiece name="coin" size={21 * scale} />

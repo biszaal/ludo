@@ -428,7 +428,7 @@ export const Board = memo(function Board({ size, state, theme, isMovable, onSele
  * `ornament` is the motion tier reaching the plate, and it DEFAULTS TO ON.
  *
  * The default matters more than the flag. This surface is shared with the shop
- * swatch, the customize locker, the hub's hero diorama and the how-to-play
+ * tiles, the window that changes the look, the hub's hero diorama and the how-to-play
  * diagrams, and a preview of a board must never show less than what the player
  * would be buying. Only the in-game Board passes the tier down; every other
  * caller keeps the full treatment on any device.

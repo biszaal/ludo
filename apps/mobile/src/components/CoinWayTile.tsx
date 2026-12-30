@@ -94,9 +94,8 @@ export function CoinWayTile({ way, width, height, wide, scale, wheel, working, o
           <Slab
             rad={RAD}
             edge={EDGE}
-            tone="tile"
+            tone={gold ? "gold" : "tile"}
             pressed={pressed}
-            style={gold ? { backgroundColor: GOLD.under } : null}
             faceStyle={{
               height: face,
               flexDirection: wide ? "row" : "column",
@@ -105,7 +104,6 @@ export function CoinWayTile({ way, width, height, wide, scale, wheel, working, o
               gap: wide ? 11 * scale : 0,
               paddingHorizontal: wide ? 10 * scale : 6,
               paddingBottom: wide ? 0 : pad,
-              ...(gold ? { backgroundImage: GOLD.face, borderTopColor: "rgba(255,255,255,0.7)" } : null),
             }}
           >
             {/* A sheen fills its parent, and the face lets the tag leave it. */}

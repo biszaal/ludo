@@ -1,8 +1,8 @@
 /**
  * The 3D die's programs, compiled, and what each skin hands them.
  *
- * Shared by the die in play (components/Dice.tsx) and the still one in the shop
- * (components/DieCube.tsx), so a die looks the same before and after buying it.
+ * Shared by the die in play (components/Dice.tsx) and the one held up as a prize
+ * (components/PrizeDie.tsx), so a die looks the same before and after getting it.
  */
 
 import { Skia, type SkRuntimeEffect } from "@shopify/react-native-skia";

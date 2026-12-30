@@ -59,6 +59,19 @@ export function valueFromTouch(x: number, width: number): number {
 }
 
 /**
+ * Where the grip's left edge goes when a finger lands at `x`. On the grip, nowhere: it is
+ * held by the spot that was touched, so that taking hold of it changes nothing. Beside it,
+ * its middle comes under the finger.
+ *
+ * What it returns, plus how far the finger has moved since, is what `valueFromTouch` takes,
+ * with the way the grip can travel (`width - grip`) as its width.
+ */
+export function gripAt(x: number, value: number, width: number, grip: number): number {
+  const left = trackFraction(value) * Math.max(0, width - grip);
+  return x >= left && x <= left + grip ? left : x - grip / 2;
+}
+
+/**
  * One grid step up (`dir` 1) or down (-1), for the accessibility increment and
  * decrement actions.
  *

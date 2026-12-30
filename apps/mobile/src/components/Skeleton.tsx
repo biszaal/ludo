@@ -109,31 +109,3 @@ function Sheen({ wave, index }: { wave: SharedValue<number>; index: number }) {
     />
   );
 }
-
-/** A block at text-line proportions, for names and captions. */
-export function SkeletonLine({
-  width,
-  index = 0,
-  size = 13,
-}: {
-  width: DimensionValue;
-  index?: number;
-  /** The font size of the line this replaces. */
-  size?: number;
-}) {
-  // Two heights, and they are answering two different questions.
-  //
-  // The BAR is shorter than the text it replaces — a full-height bar reads as a
-  // filled field rather than an absent line. That is a look decision and it
-  // stays.
-  //
-  // The BOX is the layout one. A 15pt Text does not occupy 15pt; it occupies a
-  // line box of roughly 1.3x the font size, so a bare 13pt bar stood in ~6pt
-  // short per line and the panel jumped when the real text landed. The bar is
-  // centred in a box at the height the line will actually take.
-  return (
-    <View style={{ height: Math.round(size * 1.3), justifyContent: "center" }}>
-      <SkeletonBlock width={width} height={Math.round(size * 0.85)} rad={4} index={index} />
-    </View>
-  );
-}

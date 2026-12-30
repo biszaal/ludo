@@ -71,7 +71,7 @@ export function ScreenHeader({ title, right, back = true }: { title: string; rig
 }
 
 /** Drawn left-pointing chevron (no text glyphs in chrome). */
-function BackChevron({ size }: { size: number }) {
+export function BackChevron({ size }: { size: number }) {
   const s = size;
   return (
     <Canvas style={{ width: s, height: s }}>

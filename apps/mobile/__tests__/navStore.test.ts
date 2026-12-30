@@ -25,8 +25,8 @@ describe("nav stack", () => {
 
   it("pushes and pops in order", () => {
     nav.getState().push("settings");
-    nav.getState().push("profile");
-    expect(names()).toEqual(["home", "settings", "profile"]);
+    nav.getState().push("howToPlay");
+    expect(names()).toEqual(["home", "settings", "howToPlay"]);
     expect(nav.getState().lastOp).toBe("push");
     nav.getState().pop();
     expect(names()).toEqual(["home", "settings"]);

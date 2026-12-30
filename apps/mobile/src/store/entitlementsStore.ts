@@ -234,7 +234,7 @@ export function catalogKnown(prices: Record<string, number>): boolean {
  * actually have.
  *
  * That last clause matters more than it looks. `prices` starts empty, and
- * treating empty as "everything is free" let the locker offer every dice skin
+ * treating empty as "everything is free" once offered every dice skin
  * before the catalog landed. Equipping one felt fine locally — and then
  * profiles_enforce_dice_skin silently nulled it on write, so the owner saw
  * their skin and every opponent saw plain classic, with no error anywhere.

@@ -22,6 +22,7 @@ import { ensureSignedIn, getProfiles, deleteAccount as apiDeleteAccount } from "
 import { useWallet } from "../store/walletStore";
 import { useEntitlements } from "../store/entitlementsStore";
 import { useSpin } from "../store/spinStore";
+import { useStats } from "../store/statsStore";
 import { useGifts } from "../store/giftStore";
 import { useProfile } from "../store/profileStore";
 import { useFriends } from "../store/friendsStore";
@@ -238,23 +239,39 @@ export async function signOutToGuest(): Promise<void> {
  *  that lets you create an account. Irreversible — the caller confirms first. */
 export async function deleteAccount(): Promise<AuthResult> {
   const before = await currentUserId();
+  const supabase = getSupabase();
   try {
     await apiDeleteAccount();
   } catch {
-    return { ok: false, error: t("account.deleteFailed") };
+    if (!(await accountIsGone())) return { ok: false, error: t("account.deleteFailed") };
   }
   // Server data is gone (auth user + cascade). Reset this device to a fresh
   // guest so nothing from the deleted account lingers locally.
-  const supabase = getSupabase();
   await supabase.auth.signOut().catch(() => {});
   // The auth user is gone server-side, so its refresh token is worthless — but
   // leaving it in the keychain would have every later launch try to recover a
   // deleted account before giving up.
   await forgetIdentity();
   resetLocalIdentity();
+  // The games played here are part of "all data", and the next guest hasn't played any.
+  useStats.getState().reset();
   await supabase.auth.signInAnonymously().catch(() => {});
   await rehydrateAfterAuth(before);
   return { ok: true, needsConfirm: false };
+}
+
+/**
+ * After a deletion that got no answer: did it happen? Only the server's own "no such
+ * user" counts. Anything else, a dropped connection above all, leaves this phone's login
+ * alone, because wiping it is what loses a guest account for good.
+ */
+async function accountIsGone(): Promise<boolean> {
+  try {
+    const { error } = await getSupabase().auth.getUser();
+    return error?.code === "user_not_found";
+  } catch {
+    return false;
+  }
 }
 
 /** Wipe the on-device identity + cached balances back to first-launch defaults. */

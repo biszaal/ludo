@@ -13,6 +13,7 @@
 
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabase } from "../lib/supabase";
+import { t } from "../i18n";
 import { announceOnlineOp, ensureSignedIn, inviteToRoomOp } from "./api";
 
 export interface Friendship {
@@ -33,6 +34,12 @@ export interface RoomInvite {
   created_at: string;
 }
 
+/** A refused write comes back as an answer. The screens need it thrown, in the player's
+ *  words: the database's own are about tables. */
+function passOn({ error }: { error: unknown }): void {
+  if (error) throw new Error(t("common.somethingWentWrong"));
+}
+
 /** All friendship rows the caller is party to (both directions, any status). */
 export async function listFriendships(): Promise<Friendship[]> {
   const supabase = getSupabase();
@@ -40,19 +47,20 @@ export async function listFriendships(): Promise<Friendship[]> {
     .from("friendships")
     .select("id, requester_user_id, addressee_user_id, status, created_at")
     .order("created_at", { ascending: false });
-  if (error) return [];
+  // Not an empty list: the store keeps the friends it has when this fails.
+  if (error) throw new Error(error.message);
   return (data ?? []) as Friendship[];
 }
 
 export async function acceptFriendRequest(id: string): Promise<void> {
   const supabase = getSupabase();
-  await supabase.from("friendships").update({ status: "accepted" }).eq("id", id);
+  passOn(await supabase.from("friendships").update({ status: "accepted" }).eq("id", id));
 }
 
 /** Decline a request, cancel one you sent, or unfriend — all a row delete. */
 export async function removeFriendship(id: string): Promise<void> {
   const supabase = getSupabase();
-  await supabase.from("friendships").delete().eq("id", id);
+  passOn(await supabase.from("friendships").delete().eq("id", id));
 }
 
 /** Ping a friend to come join a room. The stake rides along so the banner can
@@ -89,7 +97,9 @@ export async function blockUser(userId: string): Promise<void> {
   const me = await ensureSignedIn();
   if (userId === me) return;
   const supabase = getSupabase();
-  await supabase.from("blocks").insert({ blocker_user_id: me, blocked_user_id: userId });
+  const { error } = await supabase.from("blocks").insert({ blocker_user_id: me, blocked_user_id: userId });
+  // 23505: already blocked, which is what was asked for.
+  if (error?.code !== "23505") passOn({ error });
 }
 
 // --- Presence ---------------------------------------------------------------

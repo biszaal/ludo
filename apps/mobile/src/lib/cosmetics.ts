@@ -1,7 +1,7 @@
 /**
  * The cosmetics catalog, unified across the three purchasable kinds (avatars,
- * board themes, dice skins) so one browser can drive the Shop (buy) and the
- * Customize locker (equip owned). Pure data — the equip setters and the Skia
+ * board themes, dice skins) so the Shop (buy) and the window that changes the look
+ * (equip owned) go by one list. Pure data — the equip setters and the Skia
  * previews live in the components; this only says WHAT exists and WHICH sku
  * backs each item, so it stays testable in Node (no Skia imports).
  */
@@ -66,7 +66,7 @@ export function sellableItems(
   return cosmeticItems(category).filter((it) => inCatalog(prices, it.sku) || owned.includes(it.sku));
 }
 
-/** The owned subset — free items count as owned. Drives the Customize locker. */
+/** The owned subset — free items count as owned. What the window that changes the look shows. */
 export function ownedItems(
   category: CosmeticCategory,
   owned: string[],

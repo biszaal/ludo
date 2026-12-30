@@ -15,10 +15,8 @@ import { loadPhase, skeletonView, type SkeletonView } from "./loadPhase";
  * as `hasData` and `failed` change under it, and arming a timer per boundary
  * would mean re-arming every time they do.
  *
- * It is not free. The hook sits in the screen component, so each tick
- * re-renders that whole screen — on Account that is StatsContent and the
- * paginated match history, not a handful of static blocks. What keeps it
- * affordable is the window: it runs only while a wait is unsettled, at most
+ * It is not free: each tick re-renders whatever component holds the hook. Account
+ * keeps it in the one door that waits. What keeps it affordable elsewhere is the window: it runs only while a wait is unsettled, at most
  * sixty ticks before `stalled` ends it, and it stops the moment the wait
  * settles.
  */

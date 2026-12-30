@@ -8,8 +8,8 @@
  * paid theme (its colours, gradient, team palette, cell fills, glyph and centre
  * crest) is untouched.
  *
- * It stops being fair the moment it reaches a shop swatch, the customize
- * locker, the hub's hero diorama or the how-to-play art. Those surfaces exist
+ * It stops being fair the moment it reaches a shop tile, the window that
+ * changes the look, the hub's hero diorama or the how-to-play art. Those surfaces exist
  * to show a player what a board looks like, and one that quietly shows a
  * cheaper board on a cheaper phone is selling something it is not displaying.
  *

@@ -4,13 +4,16 @@
  */
 
 import { TextInput, type TextInputProps } from "react-native";
+import { WELL } from "./Slab";
 import { font, palette, radius } from "../theme";
 
 interface FieldProps extends TextInputProps {
   focused?: boolean;
+  /** Pressed into a raised card instead of lying on it. */
+  sunken?: boolean;
 }
 
-export function Field({ focused = false, style, ...rest }: FieldProps) {
+export function Field({ focused = false, sunken = false, style, ...rest }: FieldProps) {
   return (
     <TextInput
       placeholderTextColor={palette.mutedSteel}
@@ -30,6 +33,7 @@ export function Field({ focused = false, style, ...rest }: FieldProps) {
           // one with its old spacing still set.
           letterSpacing: 0,
         },
+        sunken && { ...WELL, minHeight: 52, borderRadius: 15, borderColor: focused ? palette.porcelain : "transparent", fontFamily: font.semibold },
         style,
       ]}
     />
