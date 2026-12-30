@@ -39,7 +39,7 @@ const job = {
     mid: uv({ x: POINTER_BOX.x + POINTER_BOX.width / 2, y: POINTER_BOX.y + POINTER_BOX.height / 2 }),
   },
   shade: 360,
-  mini: 144,
+  mini: 224,
   behind: 640,
   behindHalf: BEHIND * HALF,
   wedges: ["#8A1FE0", "#F0147E", "#5A22D8", "#FF5A1F"],
