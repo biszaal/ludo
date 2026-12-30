@@ -5,7 +5,7 @@ into `assets/audio/reactions/*.mp3`. It reads them from
 `assets/source/raw-reactions/`, which is gitignored: fetch a recording from its
 page and save it there as `<Freesound id>.mp3`.
 
-Only CC0 / public-domain recordings are used, so the app owes no credit. Each
+Only CC0 / public-domain recordings are mixed here, so they owe no credit. Each
 page's licence was checked on 29 December 2026. Anything under a share-alike or
 attribution licence must not be added here without checking it against the store
 listing.
@@ -14,10 +14,6 @@ listing.
 
 | Sound | Emoji | Recordings (all CC0) |
 |---|---|---|
-| `laugh` | Laughing | [Girl Laugh](https://freesound.org/s/119450/) by lmbubec |
-| `crying` | Crying | [baby cry](https://freesound.org/s/240372/) by mariiao2 |
-| `angry` | Angry | [angry UUUGH!](https://freesound.org/s/241560/) by Reitanna |
-| `shock` | Shocked | [Gasp.](https://freesound.org/s/341908/) by bacruz666, [wow/whoa](https://freesound.org/s/323438/) by Alivvie |
 | `please` | Please | [Chihuahua Puppy Whine](https://freesound.org/s/350593/) by AustinXYZ |
 | `luckySix` | Lucky six | [Tada Fanfare A](https://freesound.org/s/397355/) by plasterbrain, over the game's own dice and hop |
 | `fire` | On fire | [Fire Trap](https://freesound.org/s/739487/) by qubodup, [MaleVoiceWoohoo](https://freesound.org/s/557125/) by melisandepope |
@@ -36,6 +32,17 @@ keep a copy.
 
 ## Source not on record
 
-`tease.wav` came in as a finished file by August 2026, with no note of where it is
-from or under what licence. Three CC0 versions were offered on 29 December 2026 and
-the original was kept on purpose.
+`laugh.wav`, `crying.wav`, `tease.wav`, `angry.wav` and `shock.wav` came in as
+finished files in August 2026, with no note of where they are from or under what
+licence. They are kept on purpose: the owner listened to CC0 versions of all five in
+December 2026 and picked these.
+
+CC0 versions that were live for a day, if one of them ever has to go. Their cuts are
+in the mix script at commit `b22846c`.
+
+| Sound | Recordings (all CC0) |
+|---|---|
+| `laugh` | [Girl Laugh](https://freesound.org/s/119450/) by lmbubec |
+| `crying` | [baby cry](https://freesound.org/s/240372/) by mariiao2 |
+| `angry` | [angry UUUGH!](https://freesound.org/s/241560/) by Reitanna |
+| `shock` | [Gasp.](https://freesound.org/s/341908/) by bacruz666, [wow/whoa](https://freesound.org/s/323438/) by Alivvie |
