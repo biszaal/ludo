@@ -82,12 +82,7 @@ export function PictureTile(props: PictureTileProps) {
             <Line size={text} family={mono ? font.mono : font.semibold} color={palette.porcelain}>{label}</Line>
             {detail ? <Line size={small} family={font.medium} color={selected ? "#E6ECFF" : palette.mutedSteel}>{detail}</Line> : null}
           </View>
-          {selected ? (
-            <View
-              pointerEvents="none"
-              style={{ position: "absolute", left: 0, right: 0, top: -1.5, bottom: 0, borderRadius: RAD, borderWidth: 2, borderColor: palette.porcelain }}
-            />
-          ) : null}
+          {selected ? <ChosenRim rad={RAD} /> : null}
         </Slab>
       )}
     </Pressable>
@@ -103,8 +98,18 @@ function Line({ size, family, color, children }: { size: number; family: string;
   );
 }
 
+/** The white edge of the chosen one. Goes last on the piece's face. */
+export function ChosenRim({ rad }: { rad: number }) {
+  return (
+    <View
+      pointerEvents="none"
+      style={{ position: "absolute", left: 0, right: 0, top: -1.5, bottom: 0, borderRadius: rad, borderWidth: 2, borderColor: palette.porcelain }}
+    />
+  );
+}
+
 /** A small jump when `on` turns true, not when it starts that way. */
-function Hop({ on, style, children }: { on: boolean; style: object; children: ReactNode }) {
+export function Hop({ on, style, children }: { on: boolean; style: object; children: ReactNode }) {
   const lift = useSharedValue(0);
   const still = useEffectsTier() === "still";
   const was = useRef(on);

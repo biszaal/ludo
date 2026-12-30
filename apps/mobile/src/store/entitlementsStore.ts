@@ -117,7 +117,10 @@ export const useEntitlements = create<EntitlementsStore>()(
         set({ buying: sku });
         try {
           const res = await api.shopBuy(sku);
-          set((s) => ({ owned: s.owned.includes(sku) ? s.owned : [...s.owned, sku] }));
+          // A set is its two parts, and the server grants all three.
+          const key = sku.startsWith("set.") ? sku.slice("set.".length) : null;
+          const got = key ? [sku, themeSku(key), diceSku(key)] : [sku];
+          set((s) => ({ owned: [...new Set([...s.owned, ...got])] }));
           // The debit already happened server-side; mirror the new balances.
           useWallet.setState(
             res.gems == null ? { balance: res.balance } : { balance: res.balance, gems: res.gems },

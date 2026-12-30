@@ -1,7 +1,7 @@
 /**
- * What Home and the windows that start a game show, decided apart from how it is
- * drawn: which picture, which badge, and where the board scene's pieces stand. Pure, so it is tested in Node
- * (__tests__/homeArt.test.ts).
+ * What Home, the windows that start a game, the daily bonus and the shop show, decided
+ * apart from how it is drawn: which picture, which badge, and where the board scene's
+ * pieces stand. Pure, so it is tested in Node (__tests__/homeArt.test.ts).
  */
 
 import type { Color as PlayerColor } from "@ludo/engine";
@@ -15,12 +15,14 @@ export type HomePicture =
   | "classic" | "blitz" | "frenzy"
   | "free" | "coins1" | "coins2" | "coins3"
   | "people2" | "people3" | "people4"
-  | "bots2" | "bots3" | "bots4";
+  | "bots2" | "bots3" | "bots4"
+  | DayPicture | "gems1" | "gems2" | "gems3" | "adScreen";
+type DayPicture = "day1" | "day2" | "day3" | "day4" | "day5" | "day6";
 
 /** Each file's width and height in pixels, so a piece can be laid out from its width alone. */
 export const PICTURE_SIZE: Record<HomePicture, [number, number]> = {
-  chestShut: [240, 198],
-  chestOpen: [240, 231],
+  chestShut: [330, 271],
+  chestOpen: [330, 319],
   vs: [440, 375],
   pass: [440, 391],
   room: [440, 429],
@@ -44,6 +46,16 @@ export const PICTURE_SIZE: Record<HomePicture, [number, number]> = {
   bots2: [210, 155],
   bots3: [250, 172],
   bots4: [300, 185],
+  day1: [144, 77],
+  day2: [156, 86],
+  day3: [180, 97],
+  day4: [195, 108],
+  day5: [200, 127],
+  day6: [200, 161],
+  gems1: [270, 183],
+  gems2: [290, 231],
+  gems3: [290, 265],
+  adScreen: [200, 167],
 };
 
 /** The daily chest: open only once the wallet has said a bonus is waiting. */
@@ -65,6 +77,21 @@ export function friendsBadge(requests: number, online: number): { kind: "request
 export function stakePicture(index: number, count: number): "coins1" | "coins2" | "coins3" {
   if (index <= 0) return "coins1";
   return index >= count - 1 ? "coins3" : "coins2";
+}
+
+/** A day's coins on the daily road: a bigger pile every day, up to six. */
+export function dayPicture(day: number): DayPicture {
+  return `day${Math.max(1, Math.min(6, day)) as 1 | 2 | 3 | 4 | 5 | 6}`;
+}
+
+/**
+ * The gems for sale in one of `count` packs, smallest first: a few, a heap, a chest full.
+ * By place in the line and never by number of gems, because the packs come from the
+ * server and their sizes change. A lone pack is the best on offer, so it gets the chest.
+ */
+export function gemPicture(index: number, count: number): "gems1" | "gems2" | "gems3" {
+  if (index >= count - 1) return "gems3";
+  return index <= 0 ? "gems1" : "gems2";
 }
 
 /** Who sits down: you and robots, or people sharing the phone. */

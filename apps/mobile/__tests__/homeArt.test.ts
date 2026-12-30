@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { chestPicture, friendsBadge, heroLayout, PICTURE_SIZE, stakePicture, whoPicture, type HomePicture } from "../src/lib/homeArt";
+import { chestPicture, dayPicture, friendsBadge, gemPicture, heroLayout, PICTURE_SIZE, stakePicture, whoPicture, type HomePicture } from "../src/lib/homeArt";
 import { homeMetrics, HOME_EVENT_STRIP, HOME_GUEST_STRIP } from "../src/lib/layout";
 
 /** The hub's column on each screen (window minus safe areas and the ad strip), its width, and the tablet scale. */
@@ -120,6 +120,18 @@ describe("the choices' pictures", () => {
     // Widths are three quarters of the drawing, so the heights must grow with the pile.
     expect(PICTURE_SIZE.coins1[1]).toBeLessThan(PICTURE_SIZE.coins2[1]);
     expect(PICTURE_SIZE.coins2[1]).toBeLessThan(PICTURE_SIZE.coins3[1]);
+  });
+
+  it("adds coins every day of the week, up to the chest", () => {
+    expect([1, 2, 5, 6, 9].map(dayPicture)).toEqual(["day1", "day2", "day5", "day6", "day6"]);
+    for (let d = 2; d <= 6; d++) expect(PICTURE_SIZE[dayPicture(d)][1]).toBeGreaterThan(PICTURE_SIZE[dayPicture(d - 1)][1]);
+  });
+
+  it("sells a few gems, a heap, and a chest full", () => {
+    expect([0, 1, 2].map((i) => gemPicture(i, 3))).toEqual(["gems1", "gems2", "gems3"]);
+    expect([0, 1, 2, 3].map((i) => gemPicture(i, 4))).toEqual(["gems1", "gems2", "gems2", "gems3"]);
+    // A lone pack is the best on offer.
+    expect(gemPicture(0, 1)).toBe("gems3");
   });
 
   it("seats robots against the computer and people on a shared phone", () => {
