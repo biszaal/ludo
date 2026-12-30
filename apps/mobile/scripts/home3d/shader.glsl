@@ -270,6 +270,16 @@ float map(vec3 p){
  {vec3 q=p;q.xz=rot(-.34)*q.xz;P(rbox(q-vec3(0,.07,0),vec3(1.12,.07,.46),.05),PORC,.14) P(rbox(q-vec3(-.68,.48,0),vec3(.27,.38,.27),.09),CB,.10) P(rbox(q-vec3(0,.76,0),vec3(.27,.66,.27),.09),CY,.10) P(rbox(q-vec3(.68,1.06,0),vec3(.27,.96,.27),.09),CR,.10)}
 #elif ID==LETTER // a request: a letter with a seal
  {vec3 q=p-vec3(0,1.0,0);q.xz=rot(-.30)*q.xz;q.xy=rot(.10)*q.xy;float b=extr(rbox2(q.xy,vec2(1.10,.74),.12),q.z,.13,.07);vec2 e=vec2(abs(q.x),q.y);float l=abs(dot(e-vec2(0,-.10),normalize(vec2(-.80,1.06))));float g=max(l-.028,-(q.z-.02));P(smax(b,-max(g,q.z>0.?-1.:1.),.03),PORC,.14) P(extr(length(q.xy-vec2(0,-.06))-.27,q.z-.14,.08,.05),CR,.10) {vec2 h=(q.xy-vec2(0,-.19))/.30;P(extr(heart2(h)*.30,q.z-.215,.03,.02),PORC,.14)}}
+#elif ID==CUP // games won: a cup
+ {vec3 q=p;q.xz=rot(-.22)*q.xz;float r=length(q.xz);float b=smax(ell(q-vec3(0,1.66,0),vec3(.66,.90,.66)),q.y-1.74,.03);b=smax(b,-ell(q-vec3(0,1.76,0),vec3(.56,.72,.56)),.03);ME(b,GOLD,.18) ME(length(vec2(r-.63,q.y-1.74))-.065,vec3(1.,.85,.45),.14)
+ {vec3 e=vec3(abs(q.x)-.70,q.y-1.38,q.z);e.y*=.86;ME((length(vec2(length(e.xy)-.27,e.z))-.075)*.9,GOLD,.18)} ME(cap(q,vec3(0,.40,0),vec3(0,.90,0),.115),GOLD,.18) ME(disc(vec2(r,q.y),.66,.21,.06,.05),GOLD,.16) ME(disc(vec2(r,q.y),.40,.38,.06,.05),GOLD,.18) P(rbox(q-vec3(0,.18,0),vec3(.56,.18,.50),.08),VIO2,.14)
+ {vec3 s=q-vec3(0,1.38,.62);s.yz=rot(.22)*s.yz;P(extr(star2(s.xy,.25,.50)-.03,s.z,.07,.04),PORC,.12)}}
+#elif ID==SAFE // kept safe: a shield with a tick
+ {vec3 q=p-vec3(0,1.22,0);q.xz=rot(-.32)*q.xz;vec2 e=vec2(abs(q.x),q.y);float s=e.y>0.?max(e.x-.66,e.y-.64):length(vec2(e.x+.62,e.y))-1.28;s-=.10;ME(extr(s,q.z,.20,.12),GOLD,.18) P(extr(s+.15,q.z-.12,.14,.07),CB,.10)
+ {vec3 h=vec3(q.xy,q.z-.27);float t=min(cap(h,vec3(-.30,.04,0),vec3(-.07,-.22,0),.095),cap(h,vec3(-.07,-.22,0),vec3(.34,.30,0),.095));P(t,PORC,.10)}}
+#elif ID==CLOCK // games you played: a clock
+ {vec3 q=p-vec3(0,1.06,0);q.xz=rot(-.32)*q.xz;float r=length(q.xy);P(extr(r-.92,q.z,.24,.14),VIO,.12) P(extr(r-.74,q.z-.14,.13,.03),PORC,.14) {float a=atan(q.x,q.y);float st=TAU/12.;float k=floor(a/st+.5);float b=a-k*st;vec3 e=vec3(r*sin(b),r*cos(b)-.60,q.z-.27);bool m=mod(k+12.,3.)<.5;P(cap(e,vec3(0,m?-.06:0.,0),vec3(0,.03,0),m?.045:.028),SLATE,.2)}
+ vec3 h=vec3(q.xy,q.z-.29);P(cap(h,vec3(0),vec3(-.26,.18,0),.060),SLATE,.18) P(cap(h,vec3(0),vec3(.12,.46,0),.048),SLATE,.18) ME(length(h)-.095,GOLD,.16)}
 #endif
  return d;}
 
