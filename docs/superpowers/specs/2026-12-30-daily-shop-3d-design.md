@@ -1,6 +1,6 @@
 # The daily bonus and the shop in 3D
 
-Waiting for Bishal's approval. He picked both looks on 2026-12-30 from Chrome previews: "The
+Approved by Bishal on 2026-12-30. He picked both looks that day from Chrome previews: "The
 road home" for the daily bonus, "Picture tiles" for the shop, plus a Preview button that
 shows the player's own set on a table. He asked for both fixes below in the same note.
 
@@ -115,7 +115,8 @@ the grey ones go darker, to reach 4.5 to 1.
   right even if midnight passed with the window open.
 - If the claim fails, the pawn stays and the message shows just above the button.
 - If it was already claimed on another phone, the pawn goes to the right square without coins.
-- The reminder question opens after the hop and the coins, not over them.
+- The reminder question opens once the window is closed. Since 30 November it could not
+  appear after a claim at all: it never opens over a window, and this window is one.
 - The coins use the flight that gifts already use, and it is never waited for: closing the
   window at any moment is safe.
 
