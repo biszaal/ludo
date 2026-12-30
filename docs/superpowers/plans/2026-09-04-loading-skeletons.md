@@ -32,7 +32,7 @@ Native and Reanimated primitives already in use elsewhere in the app.
 - **A skeleton never covers cached data.** `hasData` beats `failed` in every wiring.
 - **Vitest runs in Node** (`environment: "node"`). Any module a test imports must not import `react-native`. This is why `loadPhase.ts` is pure and `useLoadPhase.ts` is separate, mirroring `motionTier.ts` / `useMotion.ts`.
 - **`friendsStore` cannot be unit-tested** — it imports `AppState` from `react-native`. Its changes are verified by typecheck and on-device only. Do not write a test file for it.
-- Commit after every task. No Claude/AI attribution or co-author trailers in commit messages.
+- Commit after every task. No co-author trailers in commit messages.
 
 ---
 

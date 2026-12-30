@@ -18,7 +18,7 @@
 - Dice derivation (`deriveDie`) must not change. Only the delivery of the die changes.
 - Every task ends green on `npm test` (engine 95 + bot 39 + mobile 509 + edge 107 = 750 baseline, plus what the task adds).
 - Migration numbering continues from `0049_tick_gate_and_seat_version.sql`.
-- Commit messages: no Claude attribution, no co-author trailers.
+- Commit messages: no co-author trailers.
 
 ---
 

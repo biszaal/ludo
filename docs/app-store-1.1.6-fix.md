@@ -45,7 +45,7 @@ Avoid anything about ads, pop-ups, interruptions, or "completely free".
 
 ---
 
-## Prompt for Claude design
+## Design brief for the screenshots
 
 > Rework the App Store screenshot set for **Ludo** (iOS). Apple reviews on an
 > iPad Air 11-inch (M3), and the iPad set is the one that was rejected.

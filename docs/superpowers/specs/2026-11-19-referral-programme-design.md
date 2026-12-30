@@ -33,7 +33,7 @@ at a higher rate than organic ones, and no visible farming.
 - Device or advertising-ID checks.
 - Credit for games against the computer or pass-and-play. Those never reach the server.
 - Recording a referral when a new player finds someone by username. Only codes and room joins
-  count (Claude Code's call: the card promotes the code, and a name search can land on a
+  count (our call: the card promotes the code, and a name search can land on a
   stranger).
 - Anything retroactive for players who signed up before launch.
 
