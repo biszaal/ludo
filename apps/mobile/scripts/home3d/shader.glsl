@@ -66,14 +66,16 @@ void coinAt(vec3 p,float rx,float rz,inout float d){p.yz=rot(rx)*p.yz;p.xy=rot(r
 float heart2(vec2 p){p.x=abs(p.x);if(p.y+p.x>1.)return sqrt(dot2(p-vec2(.25,.75)))-sqrt(2.)/4.;return sqrt(min(dot2(p-vec2(0,1.)),dot2(p-.5*max(p.x+p.y,0.))))*sign(p.x-p.y);}
 float bolt2(vec2 p){const int N=6;vec2 v[6]=vec2[6](vec2(.22,1.05),vec2(-.62,-.10),vec2(-.08,-.10),vec2(-.24,-1.05),vec2(.62,.18),vec2(.06,.18));float d=dot2(p-v[0]);float s=1.;for(int i=0,j=N-1;i<N;j=i,i++){vec2 e=v[j]-v[i],w=p-v[i];vec2 b=w-e*sat(dot(w,e)/dot(e,e));d=min(d,dot2(b));bvec3 c=bvec3(p.y>=v[i].y,p.y<v[j].y,e.x*w.y>e.y*w.x);if(all(c)||all(not(c)))s=-s;}return s*sqrt(d);}
 void dieC(vec3 p,vec3 at,float s,vec3 r,ivec3 n,vec3 c,inout float d){p-=at;p.xz=rot(r.y)*p.xz;p.xy=rot(r.z)*p.xy;p.yz=rot(r.x)*p.yz;p.y+=s;die(p,s,n,c,d);}
+float gemF(vec3 q){float d1=-1e3;for(int i=0;i<8;i++){float a=(float(i)+.5)*TAU/8.;vec2 n=vec2(sin(a),cos(a));float x=dot(q.xz,n);d1=max(d1,(x*.62+(q.y-.36)*.785)-.62);d1=max(d1,(x*.80-q.y*.60)-.70);a=float(i)*TAU/8.;n=vec2(sin(a),cos(a));x=dot(q.xz,n);d1=max(d1,(x*.46+(q.y-.36)*.888)-.555);d1=max(d1,x-1.06);}return max(d1,q.y-.80);}
+void gemAt(vec3 p,vec3 c,float s,float yaw,float tilt,inout float d){vec3 q=(p-c)/s;float b=length(q)-1.25;if(b>.3){if(b*s<d){d=b*s;gC=vec3(.44,.30,1.);gR=.1;gM=0;}return;}q.xz=rot(yaw)*q.xz;q.yz=rot(-tilt)*q.yz;float e=gemF(q)*s;if(e<d){d=e;gC=vec3(.44,.30,1.);gR=.02;gM=4;}}
 
 float U;      // how big a "small step" is here
 float map(vec3 p){
  float d=1e3;gC=vec3(.8);gR=.3;gM=0;
-#if ID==CHEST_SHUT||ID==CHEST_OPEN // the daily chest, shut and open
+#if ID==CHEST_SHUT||ID==CHEST_OPEN||ID==GEMS3 // the daily chest, shut and open, and one full of gems
  {const vec3 W1=vec3(.50,.23,.10),W2=vec3(.66,.33,.14);
  vec3 q=p;float bx=rbox(q-vec3(0,.50,0),vec3(1.10,.50,.72),.09);
-#if ID==CHEST_OPEN
+#if ID==CHEST_OPEN||ID==GEMS3
  bx=smax(bx,-rbox(q-vec3(0,.98,0),vec3(.96,.62,.58),.05),.03);
 #endif
  {float pl=smoothstep(.0,.10,abs(fract(q.y*3.+.0)-.5)*2.*.33);P(bx-.012*pl+.012,mix(W1,W2,noise(vec2(q.x*2.5,q.y*16.))),.28)}
@@ -82,30 +84,36 @@ float map(vec3 p){
   ME(smax(f,abs(a.x-.70)-.11,.02),GOLD,.22)
   ME(smax(f,-min(q.y-.17,.0)*0.+(q.y-.17),.02),GOLD,.22)
   ME(smax(f,.86-q.y,.02),GOLD,.22)
-#if ID==CHEST_OPEN
+#if ID==CHEST_OPEN||ID==GEMS3
   d=max(d,-rbox(q-vec3(0,1.1,0),vec3(.955,.74,.575),.05));
 #endif
   vec3 r=a-vec3(.70,.52,.775);ME(length(vec3(r.xy,r.z*1.3))-.050,GOLD*1.02,.15) r=a-vec3(.70,.17,.775);ME(length(vec3(r.xy,r.z*1.3))-.045,GOLD,.15)}
  // lid
  {vec3 l=q-vec3(0,1.02,-.66);
-#if ID==CHEST_OPEN
+#if ID==CHEST_OPEN||ID==GEMS3
  l.yz=rot(-1.22)*l.yz;
 #endif
  l.z-=.66;float ra=.72;float ly=l.y;float cyl=length(vec2(max(l.y,0.)*1.12,l.z))-ra;cyl=max(cyl,-l.y);float ld=smax(cyl,abs(l.x)-1.10,.10);
-#if ID==CHEST_OPEN
+#if ID==CHEST_OPEN||ID==GEMS3
  ld=smax(ld,-max(max(length(vec2(max(l.y,0.)*1.12,l.z))-ra+.12,abs(l.x)-.97),-l.y-.2),.03);
 #endif
  float an=atan(l.z,l.y+.001);float pl=smoothstep(.0,.12,abs(fract(an*2.2+.5)-.5)*.9);
  P(ld-.012*pl+.012,mix(W1,W2,noise(vec2(l.x*2.5,an*9.)))*1.08,.26)
  float f=smax(length(vec2(max(l.y,0.)*1.12,l.z))-ra-.045,abs(l.x)-1.145,.08);f=max(f,-l.y-.01);
-#if ID==CHEST_OPEN
+#if ID==CHEST_OPEN||ID==GEMS3
  f=max(f,-max(max(length(vec2(max(l.y,0.)*1.12,l.z))-ra+.12,abs(l.x)-.97),-l.y-.2));
 #endif
  ME(smax(f,abs(abs(l.x)-.70)-.11,.02),GOLD,.22) ME(smax(f,l.y-.15,.02),GOLD,.22) ME(smax(f,1.02-abs(l.x),.02),GOLD,.24)
  // hasp
  vec3 h=l-vec3(0,-.02,.80);ME(extr(rbox2(h.xy-vec2(0,-.05),vec2(.20,.24),.10),h.z,.055,.03),GOLD*1.03,.16)
  float kh=min(length(h.xy-vec2(0,.0))-.055,rbox2(h.xy-vec2(0,-.09),vec2(.026,.09),.01));P(max(kh,abs(h.z)-.062),vec3(.16,.08,.04),.4)}
-#if ID==CHEST_OPEN
+#if ID==GEMS3
+ // full of gems, some spilt
+ {float hp=ell(q-vec3(0,.66,0),vec3(1.0,.42,.60));P(max(hp,rbox(q-vec3(0,1.,0),vec3(.95,.8,.57),.05)),vec3(.24,.14,.66),.3)
+ const vec4 G[8]=vec4[8](vec4(-.66,1.10,.20,.3),vec4(-.18,1.16,.28,-.4),vec4(.34,1.12,.26,.6),vec4(.72,1.06,.16,-.7),vec4(-.46,1.30,-.18,-.2),vec4(.08,1.42,-.10,.2),vec4(.56,1.30,-.20,.5),vec4(.10,1.10,.44,0.));
+ for(int i=0;i<8;i++)gemAt(q,G[i].xyz,.33,G[i].w,.55+.35*hash(vec2(float(i),3.)),d);
+ gemAt(p,vec3(-.72,.235,1.16),.35,.5,.965,d);gemAt(p,vec3(.30,.20,1.30),.30,-.6,.965,d);}
+#elif ID==CHEST_OPEN
  // the coins
  {float hp=ell(q-vec3(0,.72,0),vec3(1.02,.50,.62));ME(max(hp,rbox(q-vec3(0,1.,0),vec3(.95,.8,.57),.05)),GOLD*.9,.35)
  if(hp<.30){for(int i=0;i<26;i++){float f=float(i);vec2 c=vec2(hash(vec2(f,1.))-.5,hash(vec2(f,2.))-.5)*vec2(1.62,.86);float h=.72+.50*sqrt(max(1.-c.x*c.x/1.04-c.y*c.y/.38,0.));vec3 e=q-vec3(c.x,h-.03+.05*hash(vec2(f,5.)),c.y);e.yz=rot((hash(vec2(f,3.))-.35)*1.3)*e.yz;e.xy=rot((hash(vec2(f,4.))-.5)*1.4)*e.xy;ME(coin(e,.215,.042),vec3(1.,.80,.30),.16)}}
@@ -200,6 +208,35 @@ float map(vec3 p){
  {vec3 q=p-vec3(0,1.12,0);q.xz=rot(-.34)*q.xz;q.xy=rot(-.10)*q.xy;P(extr(bolt2(q.xy)-.10,q.z,.24,.14),vec3(1.,.70,.10),.09)}
 #elif ID==FRENZY // frenzy: everybody's die at once
  {dieC(p,vec3(-1.02,.46,-.10),.46,vec3(.0,.42,.0),ivec3(6,4,5),CR,d);dieC(p,vec3(1.02,.46,-.14),.46,vec3(.0,-.38,.0),ivec3(3,6,5),CB,d);dieC(p,vec3(.0,.46,.52),.46,vec3(.0,.10,.0),ivec3(2,3,1),CG,d);dieC(p,vec3(.02,1.42,.0),.46,vec3(.42,.5,.38),ivec3(5,6,4),CY,d);}
+#elif ID==DAY1||ID==DAY2||ID==DAY3||ID==DAY4||ID==DAY5||ID==DAY6 // the daily coins: a little more every day
+ {
+#if ID==DAY1
+ pile(p-vec3(-.12,0,0),1.,1.,d);coinAt(p-vec3(.42,.24,.20),.10,-.62,d);
+#elif ID==DAY2
+ pile(p,3.,1.,d);
+#elif ID==DAY3
+ pile(p-vec3(-.18,0,0),4.,1.,d);coinAt(p-vec3(.50,.34,.18),.18,-.92,d);
+#elif ID==DAY4
+ pile(p-vec3(-.50,0,-.06),5.,1.,d);pile(p-vec3(.50,0,.10),3.,2.,d);
+#elif ID==DAY5
+ pile(p-vec3(-.50,0,-.12),7.,1.,d);pile(p-vec3(.50,0,.02),5.,2.,d);
+#else
+ pile(p-vec3(-.52,0,-.20),8.,1.,d);pile(p-vec3(.50,0,-.26),6.,2.,d);pile(p-vec3(.04,0,.56),3.,4.,d);
+#endif
+ }
+#elif ID==GEMS1||ID==GEMS2 // gems for sale: a few, a heap
+ {
+#if ID==GEMS1
+ gemAt(p,vec3(-.62,.42,.18),.63,.55,.965,d);gemAt(p,vec3(.66,.38,.10),.57,-.60,.965,d);gemAt(p,vec3(.04,1.02,-.30),.66,.05,.42,d);
+#else
+ gemAt(p,vec3(-1.12,.40,.20),.60,.7,.965,d);gemAt(p,vec3(-.02,.42,.52),.63,.05,.965,d);gemAt(p,vec3(1.12,.40,.16),.60,-.7,.965,d);gemAt(p,vec3(-.56,.50,-.55),.6,.3,.8,d);gemAt(p,vec3(.58,.50,-.55),.6,-.3,.8,d);
+ gemAt(p,vec3(-.52,1.08,-.02),.62,.45,.62,d);gemAt(p,vec3(.56,1.06,-.04),.62,-.40,.62,d);gemAt(p,vec3(.02,1.72,-.22),.66,.10,.36,d);
+#endif
+ }
+#elif ID==AD_SCREEN // a screen with a play sign
+ {vec3 q=p-vec3(0,1.06,0);q.xz=rot(-.34)*q.xz;P(extr(rbox2(q.xy,vec2(1.30,.86),.26),q.z,.20,.12),PORC,.10) P(extr(rbox2(q.xy,vec2(1.10,.66),.16),q.z-.17,.07,.04),VIO,.10)
+ {vec2 g=q.xy;float t=max(-g.x-.24,dot(vec2(g.x,abs(g.y))-vec2(.44,0.),normalize(vec2(.42,.68))));P(extr(t-.05,q.z-.28,.10,.06),vec3(1.,.78,.20),.10)}
+ vec3 f=p;f.xz=rot(-.34)*f.xz;P(disc(vec2(length(f.xz*vec2(.62,1.)),f.y),.07,.42,.07,.04),SLATE*1.6,.2) P(cap(f,vec3(0,.1,0),vec3(0,.3,0),.12),SLATE*1.6,.2)}
 #endif
  return d;}
 

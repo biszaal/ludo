@@ -1,7 +1,8 @@
 /**
- * Draws the ready-made pieces of Home and of the windows that start a game: the
- * chest, the mode tiles' pictures, the bottom bar, the coin, the gem, the gear, and
- * the pictures on the choices (mode, entry, who is playing). Our own models (shader.glsl, one block
+ * Draws the ready-made pieces of Home, of the windows that start a game, of the daily
+ * bonus and of the shop: the chest, the mode tiles' pictures, the bottom bar, the coin,
+ * the gem, the gear, the pictures on the choices (mode, entry, who is playing), the
+ * daily coins, the gem packs and the ad screen. Our own models (shader.glsl, one block
  * each), path-traced in headless Chrome like the reaction emojis.
  *
  *   node scripts/home3d/render.mjs             all of them (under a minute on an M-series Mac)
@@ -29,9 +30,11 @@ const view = { pitch: 20, yaw: 0, dist: 11, half: 1.55, tgt: [0, 0.95, 0], size:
 /** Seen without a table under them. */
 const loose = { shadow: false, size: 240 };
 const hoard = { pitch: 26, half: 2.1, tgt: [0, 0.74, 0.1] };
+const daily = { pitch: 26, half: 1.42, tgt: [0, 0.56, 0.08] };
 const PIECES = {
-  chestShut: { width: 240, yaw: 24, pitch: 24, half: 1.62, tgt: [0, 0.78, 0] },
-  chestOpen: { width: 240, yaw: 24, pitch: 28, half: 1.75, tgt: [0, 1.05, -0.1], spp: 600 },
+  // The last square of the daily road shows these at twice Home's size.
+  chestShut: { width: 330, size: 640, yaw: 24, pitch: 24, half: 1.62, tgt: [0, 0.78, 0] },
+  chestOpen: { width: 330, size: 640, yaw: 24, pitch: 28, half: 1.75, tgt: [0, 1.05, -0.1], spp: 600 },
   // These three also stand on top of their windows, at twice Home's size.
   vs: { width: 440, size: 760, tgt: [0, 1, 0] },
   pass: { width: 440, size: 760, half: 1.5, tgt: [0, 1.12, 0] },
@@ -57,6 +60,17 @@ const PIECES = {
   bots2: { width: 210, half: 1.75, tgt: [0, 0.98, 0] },
   bots3: { width: 250, half: 2.1, tgt: [0, 0.98, 0] },
   bots4: { width: 300, half: 2.45, tgt: [0, 0.98, 0] },
+  // The daily coins, a little more every day. One coin is the same size in all six: each width is half of what was drawn.
+  day1: { width: 144, ...daily },
+  day2: { width: 156, ...daily },
+  day3: { width: 180, ...daily },
+  day4: { width: 195, ...daily },
+  day5: { width: 200, ...daily },
+  day6: { width: 200, ...daily },
+  gems1: { width: 270, half: 1.75, tgt: [0, 0.8, 0] },
+  gems2: { width: 290, half: 2, tgt: [0, 1.05, 0] },
+  gems3: { width: 290, yaw: 24, pitch: 24, half: 2, tgt: [0, 1, 0.1], spp: 700 },
+  adScreen: { width: 200, half: 1.5, tgt: [0, 1, 0] },
 };
 
 const all = Object.keys(PIECES);

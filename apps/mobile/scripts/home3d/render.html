@@ -4,6 +4,7 @@
 const jobs = JSON.parse(new URLSearchParams(location.search).get("jobs"));
 const post = (path, body) => fetch(path, { method: "POST", body });
 const log = (m) => post("/log", m);
+const FAINT = 6; // out of 255: a shadow thinner than this is left out
 const TILE = 256; // the largest piece of a frame drawn at once: a bigger one trips Chrome's GPU watchdog
 
 function compile(gl, type, source) {
@@ -72,9 +73,10 @@ async function draw(job, shader) {
     const from = ((n - 1 - y) * n + x) * 4;
     const a = raw[from + 3];
     if (a <= 0) continue;
-    const alpha = Math.min(1, a / job.spp) * 255 + 0.5;
+    // The shadow ends at nothing, not at a faint line where the picture is cropped.
+    const alpha = Math.max(0, (Math.min(1, a / job.spp) * 255 - FAINT) * (255 / (255 - FAINT))) + 0.5;
     image.data.set([...develop(raw[from] / a, raw[from + 1] / a, raw[from + 2] / a), alpha], (y * n + x) * 4);
-    if (alpha > 6) [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x + 1), Math.max(y1, y + 1)];
+    if (alpha > 1) [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x + 1), Math.max(y1, y + 1)];
   }
   const out = new OffscreenCanvas(x1 - x0, y1 - y0);
   out.getContext("2d").putImageData(image, -x0, -y0);
