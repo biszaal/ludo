@@ -16,11 +16,17 @@ import { font } from "../theme";
 /** The heights of the keys in these windows, before the tablet scale. */
 export const WHITE_KEY = 58;
 export const DARK_KEY = 52;
+/** After this long the keyboard is up, and the window has moved out of its way. */
+export const KEYBOARD_MS = 350;
 
 interface PictureWindowProps {
   /** Left out where there is typing to do: the keyboard needs its room. */
   picture?: HomePicture;
+  /** The picture's height on a full-size phone, where the usual one leaves too little room. */
+  tall?: number;
   title: string;
+  /** A quieter line under it. */
+  subtitle?: string;
   onClose: () => void;
   onBack?: () => void;
   /** Kept below the scrolling part. */
@@ -31,9 +37,9 @@ interface PictureWindowProps {
   children?: ReactNode;
 }
 
-export function PictureWindow({ picture, children, ...rest }: PictureWindowProps) {
+export function PictureWindow({ picture, tall, children, ...rest }: PictureWindowProps) {
   const { height, scale } = useLayout();
-  const { art, inside, gap, padTop, padBottom } = windowArt({ height, scale });
+  const { art, inside, gap, padTop, padBottom } = windowArt({ height, scale }, tall);
   return (
     <RaisedWindow
       {...rest}

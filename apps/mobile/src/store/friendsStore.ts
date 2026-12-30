@@ -29,7 +29,6 @@ import {
 } from "../net/api";
 import { acceptedFriendIds, incomingRequests, relationshipTo, type Relationship } from "../lib/friendship";
 import { useOnlineStore } from "./onlineStore";
-import { useNav } from "./navStore";
 import { playSound } from "../lib/sound";
 
 /** Heartbeat cadence. The 0017 TTL is 90s, so this tolerates one missed beat. */
@@ -58,20 +57,27 @@ interface FriendsStore {
   stats: Record<string, PublicStats>;
   /** Last-seen epoch ms keyed by auth user_id; 0 means explicitly offline. */
   presence: Record<string, number>;
-  /** The caller's own shareable code, loaded lazily by the Add Friend screen. */
+  /** The caller's own shareable code, loaded by the first thing that shows it. */
   myCode: string | null;
   /** Past opponents who aren't already friends (bots already filtered out). */
   recentPlayers: Profile[];
-  /** Who PlayerProfileScreen is showing. Nav takes no params by design (only
-   *  the top entry mounts, so screen state lives in stores) — this is it. */
+  /** Whose window is open on Friends. */
   viewingUserId: string | null;
-  /** A friend code from a friend's link (lib/invite), waiting for Add Friend to
-   *  look it up. Same reason as viewingUserId: nav takes no params. */
+  /** "Add a friend" is open on Friends, or opens with it. Here and not on the page,
+   *  because a friend's link (lib/invite) can ask for it from anywhere. */
+  adding: boolean;
+  /** The code from that link, until the window looks it up. */
   pendingCode: string | null;
-  setPendingCode: (code: string | null) => void;
+  /** The room for the friends at the table is being opened. */
+  opening: boolean;
 
-  /** Open a player's public profile: caches their card, then navigates. */
+  openAdd: (code?: string) => void;
+  /** The code from a link, handed over once. */
+  takePendingCode: () => string | null;
+  closeAdd: () => void;
+  /** Open a player's window and fetch their card. */
   viewPlayer: (userId: string) => Promise<void>;
+  closePlayer: () => void;
 
   init: () => Promise<void>;
   refresh: () => Promise<void>;
@@ -83,6 +89,9 @@ interface FriendsStore {
   remove: (id: string) => Promise<void>;
   block: (userId: string) => Promise<void>;
   inviteToRoom: (userId: string, roomCode: string, stake?: number) => Promise<void>;
+  /** Open one free room and invite these friends to it. A second call while the first is
+   *  still running does nothing. */
+  playWith: (userIds: string[]) => Promise<void>;
   /** Accept an invite: join the room and clear the invite. */
   acceptInvite: (invite: friends.RoomInvite) => Promise<void>;
   dismissInvite: (id: string) => Promise<void>;
@@ -135,17 +144,26 @@ const EMPTY = {
   myCode: null,
   recentPlayers: [],
   viewingUserId: null,
-  pendingCode: null,
 } satisfies Partial<FriendsStore>;
 
 export const useFriends = create<FriendsStore>((set, get) => ({
   ...EMPTY,
+  // Not the account's: a friend's link that opens the app gets here before the sign-in.
+  adding: false,
+  pendingCode: null,
+  opening: false,
 
-  setPendingCode: (code) => set({ pendingCode: code }),
+  openAdd: (code) => set({ adding: true, pendingCode: code ?? null }),
+  takePendingCode: () => {
+    const code = get().pendingCode;
+    if (code) set({ pendingCode: null });
+    return code;
+  },
+  closeAdd: () => set({ adding: false, pendingCode: null }),
+  closePlayer: () => set({ viewingUserId: null }),
 
   viewPlayer: async (userId) => {
     set({ viewingUserId: userId });
-    useNav.getState().push("playerProfile");
     // A player reached by friend code is a stranger — not in the profile cache,
     // which only covers friends and invite senders. Fetch before the card reads
     // it, otherwise their name renders as the "Ludo player" fallback.
@@ -270,10 +288,9 @@ export const useFriends = create<FriendsStore>((set, get) => ({
     } finally {
       sending.delete(userId);
     }
-    // The server's row replaces the placeholder here.
+    // The server's row replaces the placeholder here. Someone just played with stays in
+    // that list, as asked, until the server is asked for it again and leaves them out.
     await get().refresh();
-    // A sent request means they're no longer a "recent player" suggestion.
-    set({ recentPlayers: get().recentPlayers.filter((p) => p.user_id !== userId) });
   },
 
   accept: async (id) => {
@@ -321,6 +338,21 @@ export const useFriends = create<FriendsStore>((set, get) => ({
 
   inviteToRoom: async (userId, roomCode, stake = 0) => {
     await friends.sendRoomInvite(userId, roomCode, stake);
+  },
+
+  playWith: async (userIds) => {
+    const before = useOnlineStore.getState();
+    if (get().opening || before.roomCode || (before.status !== "idle" && before.status !== "error")) return;
+    set({ opening: true });
+    try {
+      await before.create(0);
+      const { status, roomCode } = useOnlineStore.getState();
+      // create() reports its own failure; only a room that opened gets invitations. One
+      // that fails is no reason to stop: the waiting room has its own Invite.
+      if (status === "lobby" && roomCode) await Promise.all(userIds.map((id) => get().inviteToRoom(id, roomCode, 0).catch(() => {})));
+    } finally {
+      set({ opening: false });
+    }
   },
 
   acceptInvite: async (invite) => {

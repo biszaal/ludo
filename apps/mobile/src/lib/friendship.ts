@@ -6,8 +6,6 @@
  * of these states.
  */
 
-import { plural } from "../i18n";
-
 export interface FriendshipRow {
   id: string;
   requester_user_id: string;
@@ -95,12 +93,12 @@ export function sortFriendsByPresence(
   });
 }
 
-/** Public record shown on a profile card. Hidden below MIN_GAMES_FOR_RECORD so
+/** Public record shown in a player's window. Hidden below MIN_GAMES_FOR_RECORD so
  *  a new player doesn't read as "0 and 0" — and losses are never stated as a
  *  number, only implied by played-minus-won. */
 export const MIN_GAMES_FOR_RECORD = 5;
 
-export function formatRecord(gamesPlayed: number, gamesWon: number): string | null {
-  if (gamesPlayed < MIN_GAMES_FOR_RECORD) return null;
-  return plural("friends.record_one", "friends.record_other", gamesWon, { played: gamesPlayed });
+export function publicRecord(stats: { games_played: number; games_won: number } | undefined): { games: number; wins: number } | null {
+  if (!stats || stats.games_played < MIN_GAMES_FOR_RECORD) return null;
+  return { games: stats.games_played, wins: stats.games_won };
 }

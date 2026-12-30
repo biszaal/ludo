@@ -12,7 +12,7 @@ import { Platform, Text, View, type ScrollViewInstance } from "react-native";
 import { BrandMark } from "./BrandMark";
 import { DarkKey } from "./DarkKey";
 import { Field } from "./Field";
-import { DARK_KEY, PictureWindow, WHITE_KEY, WindowProblem, WindowWords } from "./PictureWindow";
+import { DARK_KEY, KEYBOARD_MS, PictureWindow, WHITE_KEY, WindowProblem, WindowWords } from "./PictureWindow";
 import { TextKey } from "./TextKey";
 import { WhiteKey } from "./WhiteKey";
 import { linkProvider, saveAccount, signIn, signInWithProvider, type LinkProvider } from "../lib/auth";
@@ -33,8 +33,6 @@ type Mode = "save" | "signin";
  * sign-ups than it prevents takeovers.
  */
 const MIN_NEW_PASSWORD = 8;
-/** The keyboard is up, and the window has moved out of its way. */
-const KEYBOARD_MS = 350;
 
 /**
  * `heading` lets a caller replace the title and the line under it without forking the window.

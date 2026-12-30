@@ -239,3 +239,18 @@ describe("the Friends Weekend line", () => {
     expect(TABLES[locale]["event.friendsPlay"]).toContain("{coins}");
   });
 });
+
+describe("an Urdu line that opens with a name", () => {
+  // A phone lays a line out by its first letter, and "Maya" is a left-to-right one.
+  const MARK = "\u200F";
+
+  it("is marked as right to left", () => {
+    expect(translate("ur", "friends.playA11y", { name: "Maya" })).toBe(`${MARK}Maya کے ساتھ کھیلیں`);
+    expect(translate("ur", "home.playVsAi").startsWith(MARK)).toBe(true);
+  });
+
+  it("leaves lines that open in Urdu, and other languages, as they are", () => {
+    expect(translate("ur", "friends.title")).toBe(ur["friends.title"]);
+    expect(translate("hi", "friends.playA11y", { name: "Maya" })).toMatch(/^Maya/);
+  });
+});

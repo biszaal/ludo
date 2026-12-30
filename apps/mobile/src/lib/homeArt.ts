@@ -1,7 +1,7 @@
 /**
- * What Home, the windows that start a game, the daily bonus, the shop, Settings and
- * Account show, decided apart from how it is drawn: which picture, which badge, and where
- * the board scene's pieces stand. Pure, so it is tested in Node
+ * What Home, the windows that start a game, the daily bonus, the shop, Settings,
+ * Account and Friends show, decided apart from how it is drawn: which picture, which badge,
+ * and where the board scene's pieces stand. Pure, so it is tested in Node
  * (__tests__/homeArt.test.ts).
  */
 
@@ -19,7 +19,9 @@ export type HomePicture =
   | "bots2" | "bots3" | "bots4"
   | DayPicture | "gems1" | "gems2" | "gems3" | "adScreen"
   | "sound" | "music" | "buzz" | "moves" | "letter" | "bell" | "bars" | "globe" | "book" | "write"
-  | "cup" | "safe" | "clock";
+  | "cup" | "safe" | "clock"
+  | "gift" | "add" | SeatPicture;
+type SeatPicture = "seatRed" | "seatGreen" | "seatYellow" | "seatBlue" | "seatFree";
 type DayPicture = "day1" | "day2" | "day3" | "day4" | "day5" | "day6";
 
 /** Each file's width and height in pixels, so a piece can be laid out from its width alone. */
@@ -72,6 +74,13 @@ export const PICTURE_SIZE: Record<HomePicture, [number, number]> = {
   cup: [440, 391],
   safe: [400, 365],
   clock: [190, 167],
+  gift: [270, 219],
+  add: [400, 359],
+  seatRed: [380, 294],
+  seatGreen: [380, 294],
+  seatYellow: [380, 294],
+  seatBlue: [380, 294],
+  seatFree: [380, 290],
 };
 
 /** The daily chest: open only once the wallet has said a bonus is waiting. */

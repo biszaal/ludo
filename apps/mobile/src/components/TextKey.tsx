@@ -6,11 +6,12 @@ import { font } from "../theme";
 interface TextKeyProps {
   label: string;
   scale: number;
+  color?: string;
   disabled?: boolean;
   onPress: () => void;
 }
 
-export function TextKey({ label, scale, disabled = false, onPress }: TextKeyProps) {
+export function TextKey({ label, scale, color = "#C3CBD8", disabled = false, onPress }: TextKeyProps) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -21,7 +22,7 @@ export function TextKey({ label, scale, disabled = false, onPress }: TextKeyProp
       hitSlop={6}
       style={({ pressed }) => ({ alignSelf: "center", paddingVertical: 7, paddingHorizontal: 6, opacity: pressed ? 0.6 : 1 })}
     >
-      <Text maxFontSizeMultiplier={1.4} style={{ fontFamily: font.semibold, fontSize: 14 * scale, color: "#C3CBD8", textAlign: "center" }}>
+      <Text maxFontSizeMultiplier={1.4} style={{ fontFamily: font.semibold, fontSize: 14 * scale, color, textAlign: "center" }}>
         {label}
       </Text>
     </Pressable>

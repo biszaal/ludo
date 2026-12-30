@@ -15,13 +15,6 @@ const SRC = join(__dirname, "../src");
 /** Names and units that are the same everywhere. */
 const SAME_EVERYWHERE = new Set(["Ludo", "s", "you@example.com"]);
 
-/** Being redrawn, with their text, as part of the friends, account and settings pages.
- *  Take a file out of here once its text is translated. */
-const NOT_YET = new Set([
-  "FriendsScreen.tsx",
-  "PlayerProfileScreen.tsx",
-]);
-
 const COMPARES = new Set([ts.SyntaxKind.EqualsEqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsEqualsToken]);
 
 const TEXT_PROPS = /^(label|title|subtitle|hint|message|placeholder|accessibilityLabel|accessibilityHint|confirmLabel|cancelLabel)$/;
@@ -64,7 +57,7 @@ function hardcoded(path: string): string[] {
 
 describe("text in screens and components", () => {
   const files = ["components", "screens"].flatMap((dir) =>
-    readdirSync(join(SRC, dir)).filter((f) => f.endsWith(".tsx") && !NOT_YET.has(f)).map((f) => join(dir, f)),
+    readdirSync(join(SRC, dir)).filter((f) => f.endsWith(".tsx")).map((f) => join(dir, f)),
   );
 
   it("goes through the translations", () => {

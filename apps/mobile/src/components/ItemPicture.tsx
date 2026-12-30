@@ -30,8 +30,20 @@ export function ItemPicture({ category, id, size, chosen = false }: ItemPictureP
   return <StillDie id={id} size={size} />;
 }
 
-function Medal({ id, size, chosen }: { id: string; size: number; chosen: boolean }) {
+interface MedalProps {
+  /** The avatar's. */
+  id: string;
+  size: number;
+  /** On a blue tile, where the medal is white. */
+  chosen?: boolean;
+  /** A green dot at its edge. */
+  online?: boolean;
+}
+
+/** A face on a raised medal. */
+export function Medal({ id, size, chosen = false, online = false }: MedalProps) {
   const edge = Math.max(3, Math.round(size * 0.045));
+  const dot = Math.max(13, Math.round(size * 0.27));
   return (
     <View style={{ width: size, borderRadius: size / 2, backgroundColor: chosen ? "#1A2963" : "#0D1117", paddingBottom: edge, marginBottom: -edge }}>
       <View
@@ -48,6 +60,22 @@ function Medal({ id, size, chosen }: { id: string; size: number; chosen: boolean
       >
         <AvatarGlyph id={id} size={Math.round(size * 0.88)} />
       </View>
+      {online ? (
+        <View
+          style={{
+            position: "absolute",
+            right: -2.5,
+            top: size - dot - 2.5,
+            width: dot + 5,
+            height: dot + 5,
+            borderRadius: dot,
+            borderWidth: 2.5,
+            borderColor: "#232A36",
+            backgroundColor: "#27B361",
+            backgroundImage: "linear-gradient(#5DEB93, #27B361)",
+          }}
+        />
+      ) : null}
     </View>
   );
 }
