@@ -1,7 +1,5 @@
 # First-game six Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
 **Goal:** a person's first roll in their first online game, at a quick match where every other seat is a bot, is a six.
 
 **Architecture:** seed that seat's existing dry-turn count (`games.dry_turns`) to the rescue's certainty level when the quick match is dealt. Every die derivation already reads that count, so the six is consistent everywhere, and the first roll resets the count.

@@ -134,6 +134,7 @@ export function FlatDie(dice: DiceProps) {
   const motion = useMemo<DieMotion>(
     () => ({
       spinRate: FLAT_SPIN_REV_PER_MS,
+      hitAt: 1, // it stops turning as it touches down
       leave: () => {
         cancelAnimation(lift);
         settle.value = 0;

@@ -188,7 +188,7 @@ test('privileged functions clients can call are a known, short list', async () =
     and p.prosecdef and has_function_privilege($1, p.oid, 'execute') order by 1`, [role]);
   assert.deepEqual((await callable('anon')).map((r) => r.proname), []);
   assert.deepEqual((await callable('authenticated')).map((r) => r.proname),
-    ['gift_note_seen', 'is_game_participant', 'record_product_event', 'set_product_analytics_consent']);
+    ['gift_note_seen', 'is_game_participant', 'my_packs', 'pack_event', 'record_product_event', 'set_product_analytics_consent']);
 });
 
 test('a table or function added by a later migration starts closed to clients', async () => {

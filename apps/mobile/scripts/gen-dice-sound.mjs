@@ -1,5 +1,7 @@
 /**
- * Generates assets/audio/sfx/dice.wav — a short dice-rattle for the roll animation.
+ * Generates assets/audio/sfx/dice.wav — a short dice-rattle. The game rolls with
+ * assets/audio/dice/ now; this one is only a layer in the Lucky six voice
+ * (mix-reaction-sounds.mjs).
  * Run: node scripts/gen-dice-sound.mjs
  *
  * A handful of fast-decaying noise "clacks" reads as dice tumbling in a cup.
