@@ -58,4 +58,11 @@ export const HOME_IMAGES: Record<HomePicture, ImageSourcePropType> = {
   cup: require("../../assets/images/home/cup.webp"),
   safe: require("../../assets/images/home/safe.webp"),
   clock: require("../../assets/images/home/clock.webp"),
+  gift: require("../../assets/images/home/gift.webp"),
+  add: require("../../assets/images/home/add.webp"),
+  seatRed: require("../../assets/images/home/seatRed.webp"),
+  seatGreen: require("../../assets/images/home/seatGreen.webp"),
+  seatYellow: require("../../assets/images/home/seatYellow.webp"),
+  seatBlue: require("../../assets/images/home/seatBlue.webp"),
+  seatFree: require("../../assets/images/home/seatFree.webp"),
 };

@@ -280,6 +280,21 @@ float map(vec3 p){
 #elif ID==CLOCK // games you played: a clock
  {vec3 q=p-vec3(0,1.06,0);q.xz=rot(-.32)*q.xz;float r=length(q.xy);P(extr(r-.92,q.z,.24,.14),VIO,.12) P(extr(r-.74,q.z-.14,.13,.03),PORC,.14) {float a=atan(q.x,q.y);float st=TAU/12.;float k=floor(a/st+.5);float b=a-k*st;vec3 e=vec3(r*sin(b),r*cos(b)-.60,q.z-.27);bool m=mod(k+12.,3.)<.5;P(cap(e,vec3(0,m?-.06:0.,0),vec3(0,.03,0),m?.045:.028),SLATE,.2)}
  vec3 h=vec3(q.xy,q.z-.29);P(cap(h,vec3(0),vec3(-.26,.18,0),.060),SLATE,.18) P(cap(h,vec3(0),vec3(.12,.46,0),.048),SLATE,.18) ME(length(h)-.095,GOLD,.16)}
+#elif ID==GIFT // for bringing a friend: a present
+ {vec3 q=p;q.xz=rot(-.42)*q.xz;P(rbox(q-vec3(0,.50,0),vec3(.76,.50,.66),.07),CR,.12) P(rbox(q-vec3(0,1.06,0),vec3(.87,.17,.77),.07),CR*1.04,.12)
+ ME(rbox(q-vec3(0,.50,0),vec3(.17,.505,.685),.03),GOLD,.20) ME(rbox(q-vec3(0,.50,0),vec3(.785,.505,.17),.03),GOLD,.20) ME(rbox(q-vec3(0,1.065,0),vec3(.17,.185,.795),.03),GOLD,.18) ME(rbox(q-vec3(0,1.065,0),vec3(.895,.185,.17),.03),GOLD,.18)
+ {vec3 e=vec3(abs(q.x)-.31,q.y-1.50,q.z);e.xy=rot(.42)*e.xy;e.y*=1.45;float t=length(vec2(length(e.xy)-.27,max(abs(e.z)-.08,0.)))-.065;ME(t*.68,GOLD,.18) ME(ell(q-vec3(0,1.36,0),vec3(.17,.15,.19)),vec3(1.,.85,.45),.16)}}
+#elif ID==ADD // someone new: a pawn and a plus
+ {P(pawn((p-vec3(-.22,0,-.10))/1.42)*1.42,PORC,.10) vec3 q=p-vec3(.62,.58,.56);P(extr(length(q.xy)-.50,q.z,.13,.08),vec3(.16,.72,.40),.11) float g=min(rbox2(q.xy,vec2(.29,.085),.05),rbox2(q.xy,vec2(.085,.29),.05));P(extr(g,q.z-.13,.05,.03),PORC,.12)}
+#elif ID==SEAT_RED||ID==SEAT_GREEN||ID==SEAT_YELLOW||ID==SEAT_BLUE||ID==SEAT_FREE // a seat at the table: taken, or waiting
+ {float r=length(p.xz);
+#if ID==SEAT_FREE
+ P(extr(r-1.10,p.y-.12,.12,.08),vec3(.20,.26,.46),.2) P(extr(r-.88,p.y-.24,.05,.03),vec3(.14,.18,.34),.4)
+#else
+ const vec3 SC=ID==SEAT_RED?vec3(1.,.34,.48):ID==SEAT_GREEN?vec3(.18,.76,.52):ID==SEAT_YELLOW?vec3(1.,.66,.20):vec3(.30,.56,1.);
+ P(extr(r-1.10,p.y-.12,.12,.08),SC*.72,.14) P(length(vec2(r-1.04,p.y-.22))-.055,PORC,.12) P(extr(r-.94,p.y-.24,.05,.03),SC,.3)
+#endif
+ }
 #endif
  return d;}
 

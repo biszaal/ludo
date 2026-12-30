@@ -1,9 +1,9 @@
 /**
  * Draws the ready-made pieces of Home, of the windows that start a game, of the daily
- * bonus, of the shop, of Settings and of Account: the chest, the mode tiles' pictures, the
+ * bonus, of the shop, of Settings, of Account and of Friends: the chest, the mode tiles' pictures, the
  * bottom bar, the coin, the gem, the gear, the pictures on the choices (mode, entry, who is
- * playing), the daily coins, the gem packs, the ad screen, the keys of Settings and the
- * doors of Account. Our own models (shader.glsl, one block each), path-traced in headless
+ * playing), the daily coins, the gem packs, the ad screen, the keys of Settings, the
+ * doors of Account and the seats of Friends. Our own models (shader.glsl, one block each), path-traced in headless
  * Chrome like the reaction emojis.
  *
  *   node scripts/home3d/render.mjs             all of them (under a minute on an M-series Mac)
@@ -33,6 +33,7 @@ const loose = { shadow: false, size: 240 };
 const hoard = { pitch: 26, half: 2.1, tgt: [0, 0.74, 0.1] };
 const daily = { pitch: 26, half: 1.42, tgt: [0, 0.56, 0.08] };
 const key = { half: 1.5, tgt: [0, 1.02, 0] };
+const seat = { pitch: 38, half: 1.35, tgt: [0, 0.05, 0], size: 640 };
 const PIECES = {
   // The last square of the daily road shows these at twice Home's size.
   chestShut: { width: 330, size: 640, yaw: 24, pitch: 24, half: 1.62, tgt: [0, 0.78, 0] },
@@ -89,6 +90,15 @@ const PIECES = {
   cup: { width: 440, half: 1.42, tgt: [0, 1.02, 0], size: 760 },
   safe: { width: 400, ...key, size: 760 },
   clock: { width: 190, half: 1.4, tgt: [0, 1.02, 0] },
+  // Friends: the present on the invite card, the pawn with a plus, which also stands on its
+  // window, and what each player's face sits on.
+  gift: { width: 270, pitch: 24, half: 1.5, tgt: [0, 0.92, 0] },
+  add: { width: 400, half: 1.42, tgt: [0.05, 0.98, 0], size: 760 },
+  seatRed: { width: 380, ...seat },
+  seatGreen: { width: 380, ...seat },
+  seatYellow: { width: 380, ...seat },
+  seatBlue: { width: 380, ...seat },
+  seatFree: { width: 380, ...seat },
 };
 
 const all = Object.keys(PIECES);
