@@ -109,8 +109,8 @@ export function PlaySetupSheet({ mode, onStart, onClose }: PlaySetupSheetProps) 
           {EXPOSED_RULES.map((rule) => (
             <SettingRow
               key={rule.key}
-              label={rule.label}
-              hint={rule.hint}
+              label={t(rule.label)}
+              hint={t(rule.hint)}
               value={ruleValue(rule.key) as boolean}
               onChange={(v) => setRules((r) => ({ ...r, [rule.key]: v }))}
             />

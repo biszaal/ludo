@@ -13,7 +13,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { LOCALES, LOCALE_NAMES, isRtl, resolveLocale, translate, useLocale, type Locale } from "../src/i18n";
+import { LOCALES, LOCALE_NAMES, isRtl, resolveLocale, translate, useLocale, type Locale, type StringKey } from "../src/i18n";
 import { en } from "../src/i18n/locales/en";
 import { hi } from "../src/i18n/locales/hi";
 import { ne } from "../src/i18n/locales/ne";
@@ -21,6 +21,7 @@ import { bn } from "../src/i18n/locales/bn";
 import { ur } from "../src/i18n/locales/ur";
 import { es } from "../src/i18n/locales/es";
 import { ptBR } from "../src/i18n/locales/pt-BR";
+import { EXPOSED_RULES } from "../src/lib/exposedRules";
 import { QUICK_MESSAGES, displayPhrase } from "../src/lib/chatPhrases";
 
 const TABLES: Record<Locale, Record<string, string>> = { en, hi, ne, bn, ur, es, "pt-BR": ptBR };
@@ -144,6 +145,25 @@ describe("catalogs", () => {
         (k) => !allowed.has(k) && TABLES[l][k] === (en as Record<string, string>)[k],
       );
       expect(untranslated, `${l} still has English in: ${untranslated.join(", ")}`).toEqual([]);
+    }
+  });
+});
+
+describe("the windows that start a game", () => {
+  const others = LOCALES.filter((l) => l !== "en");
+
+  it("says every house rule in the player's language", () => {
+    for (const { key, label, hint } of EXPOSED_RULES) {
+      for (const l of others) {
+        for (const text of [label, hint]) expect(translate(l, text), `${key} in ${l}`).not.toBe(translate("en", text));
+      }
+    }
+  });
+
+  it("keeps every number a sentence needs, in every language", () => {
+    const blanks = (text: string) => [...new Set(text.match(/\{\w+\}/g))].sort();
+    for (const key of Object.keys(en) as StringKey[]) {
+      for (const l of others) expect(blanks(TABLES[l][key]!), `${key} in ${l}`).toEqual(blanks(en[key]));
     }
   });
 });
