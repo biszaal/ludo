@@ -36,9 +36,17 @@
  *   guest is created only when there is no account on this phone, or the server
  *   has said that account's login is gone. "Couldn't ask" is an error to retry.
  *
+ *   Cut-off sign-ins. Applying an OTA update restarts the app, and a fresh
+ *   install finds one waiting almost every time. A restart between the server
+ *   creating the guest and the phone saving it lost that guest, and the
+ *   restarted app created another. So every attempt holds the restart
+ *   (lib/updateSafety.ts) until the account is saved or the attempt has failed.
+ *
  * Everything is injected so the matrix is testable in Node — no native keychain,
  * no network. See __tests__/identity.test.ts.
  */
+
+import { holdUpdates } from "./updateSafety";
 
 /** A session reduced to the two things identity actually needs. */
 export interface IdentitySession {
@@ -140,6 +148,7 @@ export function createIdentity(deps: IdentityDeps): Identity {
     ensureSignedIn: () => {
       if (inFlight) return inFlight;
       if (failures > 0 && now() < retryAt) return Promise.reject(lastError);
+      const releaseUpdates = holdUpdates();
       const run = attempt()
         .then(
           (userId) => {
@@ -155,6 +164,7 @@ export function createIdentity(deps: IdentityDeps): Identity {
           },
         )
         .finally(() => {
+          releaseUpdates();
           if (inFlight === run) inFlight = null;
         });
       inFlight = run;
