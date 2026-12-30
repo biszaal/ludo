@@ -85,10 +85,10 @@ const SPECS: Record<SoundName, { source: number; pool: number; volume: number; m
   // are mixed by scripts/mix-reaction-sounds.mjs, all equally loud. MP3 here
   // and WAV above: these are long, nothing on the board is timed to them, and as
   // WAV they were a megabyte and a half more for every phone to download.
-  laugh: { source: require("../../assets/audio/reactions/laugh.mp3"), pool: 1, volume: 0.5, ms: 760 },
-  crying: { source: require("../../assets/audio/reactions/crying.mp3"), pool: 1, volume: 0.5, ms: 1420 },
-  angry: { source: require("../../assets/audio/reactions/angry.mp3"), pool: 1, volume: 0.5, ms: 1270 },
-  shock: { source: require("../../assets/audio/reactions/shock.mp3"), pool: 1, volume: 0.5, ms: 1010 },
+  laugh: { source: require("../../assets/audio/reactions/laugh.wav"), pool: 1, volume: 0.5, ms: 1360 },
+  crying: { source: require("../../assets/audio/reactions/crying.wav"), pool: 1, volume: 0.5, ms: 1360 },
+  angry: { source: require("../../assets/audio/reactions/angry.wav"), pool: 1, volume: 0.5, ms: 1360 },
+  shock: { source: require("../../assets/audio/reactions/shock.wav"), pool: 1, volume: 0.5, ms: 1360 },
   tease: { source: require("../../assets/audio/reactions/tease.wav"), pool: 1, volume: 0.5, ms: 1360 },
   cheer: { source: require("../../assets/audio/reactions/cheer.mp3"), pool: 1, volume: 0.5, ms: 1550 },
   thumbs: { source: require("../../assets/audio/reactions/thumbs.mp3"), pool: 1, volume: 0.5, ms: 820 },
