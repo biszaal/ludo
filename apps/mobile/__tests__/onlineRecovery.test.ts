@@ -42,7 +42,9 @@ vi.mock("../src/net/api", () => ({
   unsubscribe: vi.fn(),
   sendChat: vi.fn(),
   TimeoutError: class TimeoutError extends Error {},
-  RowGoneError: class RowGoneError extends Error {},
+  RowGoneError: class RowGoneError extends Error {
+    override message = "This game is no longer available.";
+  },
   isTimeout: (e: unknown) => e instanceof Error && e.name === "TimeoutError",
 }));
 
@@ -246,7 +248,7 @@ describe("coming back to a waiting room after the seat was freed", () => {
     vi.mocked(api.subscribeGame).mockClear();
     // From here on the room is invisible, as it is to anyone without a seat.
     vi.mocked(api.getLobby).mockResolvedValueOnce([]);
-    vi.mocked(api.fetchGame).mockRejectedValueOnce(new api.RowGoneError("game"));
+    vi.mocked(api.fetchGame).mockRejectedValueOnce(new api.RowGoneError());
   }
 
   async function returnToApp(): Promise<void> {
@@ -317,7 +319,7 @@ describe("coming back to a waiting room after the seat was freed", () => {
 
     await joinActiveGame(myTurn());
     vi.mocked(api.joinGame).mockClear();
-    vi.mocked(api.fetchGame).mockRejectedValueOnce(new api.RowGoneError("game"));
+    vi.mocked(api.fetchGame).mockRejectedValueOnce(new api.RowGoneError());
     await returnToApp();
     expect(store.getState().status).toBe("error");
     expect(api.joinGame).not.toHaveBeenCalled();

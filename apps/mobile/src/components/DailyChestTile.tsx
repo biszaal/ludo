@@ -49,7 +49,11 @@ export function DailyChestTile({ onPress, claimable, streakDay, nextBonus, heigh
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={
-        loading ? t("home.dailyBonus") : claimable ? `Daily bonus ready, ${nextBonus} coins` : `Daily bonus, day ${streakDay}`
+        loading
+          ? t("home.dailyBonus")
+          : claimable
+            ? `${t("home.dailyBonusReady")}, ${t("coins.count", { count: nextBonus })}`
+            : `${t("home.dailyBonus")}, ${t("home.dayN", { day: streakDay })}`
       }
       onPress={onPress}
       style={fill ? { flex: 1, minWidth: 0 } : { alignSelf: "flex-start" }}

@@ -10,15 +10,12 @@ import { formatCompact } from "../lib/format";
 import { useLayout } from "../lib/useLayout";
 import { HOME_NATURAL } from "../lib/layout";
 import { font, palette, shade } from "../theme";
-import { useLocale, useT, type Locale } from "../i18n";
+import { joinsLetters, useLocale, useT } from "../i18n";
 
 /** Two lines in a key of fixed height leave little room for larger system text. */
 const MAX_TEXT = 1.1;
-/**
- * The other scripts join their letters, which spacing pulls apart, and need taller lines,
- * so their word is smaller to keep off the key's edges.
- */
-const LATIN: ReadonlySet<Locale> = new Set<Locale>(["en", "es", "pt-BR"]);
+/** For scripts with taller lines, so the word keeps off the key's edges. */
+const TALL_SCRIPT = 0.84;
 
 interface PlayCtaProps {
   onPress: () => void;
@@ -32,7 +29,7 @@ interface PlayCtaProps {
 
 export function PlayCta({ onPress, stake, busy = false, height }: PlayCtaProps) {
   const t = useT();
-  const latin = LATIN.has(useLocale((s) => s.locale));
+  const joined = joinsLetters(useLocale((s) => s.locale));
   const { scale } = useLayout();
   // The type rides the piece: a budget that squeezes PLAY shrinks its label in
   // step, so the word never crowds the two edges it sits between.
@@ -48,7 +45,7 @@ export function PlayCta({ onPress, stake, busy = false, height }: PlayCtaProps) 
         if (!busy) onPress();
       }}
     >
-      <Text maxFontSizeMultiplier={MAX_TEXT} style={{ fontFamily: font.display, fontSize: latin ? title : Math.round(title * 0.84), color: palette.feltCharcoal, letterSpacing: latin ? 1 : 0 }}>
+      <Text maxFontSizeMultiplier={MAX_TEXT} style={{ fontFamily: font.display, fontSize: joined ? Math.round(title * TALL_SCRIPT) : title, color: palette.feltCharcoal, letterSpacing: joined ? 0 : 1 }}>
         {t(busy ? "home.finding" : "home.play").toUpperCase()}
       </Text>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>

@@ -20,8 +20,10 @@ import Animated, {
 import type { EmojiSpec } from "../lib/emoji";
 import { EMOJI_COLUMNS, EMOJI_LOOP_MS, EMOJI_ROWS, frameAt, frameShift } from "../lib/emojiFrames";
 import { useFullMotion } from "../lib/useMotion";
+import { useT } from "../i18n";
 
 export function EmojiMotion({ emoji, size }: { emoji: EmojiSpec; size: number }) {
+  const t = useT();
   const full = useFullMotion();
   // A window that is not a whole number of pixels lets the next frame show as a
   // hairline down one side.
@@ -51,7 +53,7 @@ export function EmojiMotion({ emoji, size }: { emoji: EmojiSpec; size: number })
   });
 
   return (
-    <View accessible accessibilityRole="image" accessibilityLabel={emoji.label} style={{ width: cell, height: cell, overflow: "hidden" }}>
+    <View accessible accessibilityRole="image" accessibilityLabel={t(emoji.label)} style={{ width: cell, height: cell, overflow: "hidden" }}>
       {full ? (
         <Animated.Image
           source={emoji.sheet}

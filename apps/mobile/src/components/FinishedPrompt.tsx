@@ -24,9 +24,8 @@ import { Button } from "./Button";
 import { AvatarGlyph } from "./Avatar";
 import { CoinGlyph } from "./CoinsPill";
 import { useLayout } from "../lib/useLayout";
-import { ordinal } from "../lib/standings";
 import { font, palette, radius, space, teamColor } from "../theme";
-import { useT } from "../i18n";
+import { placeWord, useT } from "../i18n";
 
 interface FinishedPromptProps {
   /** 1-based finishing place the local seat just took. */
@@ -83,7 +82,7 @@ export function FinishedPrompt({ place, color, avatarId, reward, onSeeResults, o
           />
         )}
         <Text style={{ fontFamily: font.display, fontSize: 28, color: palette.porcelain, textAlign: "center" }}>
-          You finished {ordinal(place)}
+          {t("game.youFinishedPlace", { place: placeWord(place) })}
         </Text>
 
         {reward > 0 ? (

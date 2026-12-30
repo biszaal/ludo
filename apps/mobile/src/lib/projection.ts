@@ -11,8 +11,7 @@ import {
   type GameState,
   type Move,
 } from "@ludo/engine";
-import { ordinal } from "./standings";
-import { colorLabel, t } from "../i18n";
+import { colorLabel, placeWord, t } from "../i18n";
 
 
 export interface Projection {
@@ -94,7 +93,7 @@ export function project(state: GameState, myPlayerId: string | null): Projection
   if (myPlace !== -1) {
     return {
       validMoves: [],
-      message: t("status.youFinished", { place: ordinal(myPlace + 1) }),
+      message: t("status.youFinished", { place: placeWord(myPlace + 1) }),
       status: "active",
       lastRoll,
     };

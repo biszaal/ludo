@@ -13,6 +13,8 @@ import { FunctionRegion, type RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabase } from "../lib/supabase";
 import { getIdentity } from "../lib/identityClient";
 import { APP_VERSION } from "../lib/appVersion";
+import { serverText } from "../lib/serverText";
+import { t } from "../i18n";
 import type { SearchPhase } from "../lib/quickSearch";
 import { GameReleasedError, OnlineAccount } from "../lib/onlineAccount";
 import type { ReferralsResponse } from "../lib/referrals";
@@ -138,7 +140,7 @@ const CALL_TIMEOUT_MS = 20000;
  *  same thing to a caller — the action may well have been applied, so reconcile
  *  against the server, never roll back. */
 export class TimeoutError extends Error {
-  constructor(message = "Still waiting on the server — check your connection.") {
+  constructor(message = t("error.stillWaiting")) {
     super(message);
     this.name = "TimeoutError";
   }
@@ -228,9 +230,6 @@ function serverSideFailure(error: { name?: string }): boolean {
   return error.name === "FunctionsHttpError";
 }
 
-/** Shown when the platform, not the link, is the thing that failed. */
-const SERVER_BUSY = "The game server is busy. Give it a moment and try again.";
-
 /** Invoke the `game` Edge Function and surface its `{ error }` payload as a throw. */
 async function callGame<T>(
   op: string,
@@ -276,7 +275,7 @@ async function callGame<T>(
     // No answer ever arrived — same contract as the timeout above.
     if (unanswered(error)) {
       observe(null);
-      throw new TimeoutError(serverSideFailure(error) ? SERVER_BUSY : undefined);
+      throw new TimeoutError(serverSideFailure(error) ? t("error.serverBusy") : undefined);
     }
     observe(Date.now() - startedAt);
     let message = error.message;
@@ -289,10 +288,10 @@ async function callGame<T>(
         // keep default message
       }
     }
-    throw new Error(message);
+    throw new Error(serverText(message));
   }
   observe(Date.now() - startedAt);
-  if (data && (data as { error?: string }).error) throw new Error((data as { error: string }).error);
+  if (data && (data as { error?: string }).error) throw new Error(serverText((data as { error: string }).error));
   return data as T;
 }
 
@@ -1336,10 +1335,15 @@ export async function getOnlineGamesPlayed(userId: string): Promise<number | nul
  * again.
  */
 export class RowGoneError extends Error {
-  constructor(what: string) {
-    super(`This ${what} is no longer available.`);
+  constructor() {
+    super(t("error.gameGone"));
     this.name = "RowGoneError";
   }
+}
+
+/** What a player reads when a table read fails; the database's own words ride along. */
+function readFailed(cause: unknown): Error {
+  return Object.assign(new Error(t("common.signInFailed")), { cause });
 }
 
 /** Retry an idempotent read a couple of times with backoff — flaky mobile
@@ -1372,7 +1376,7 @@ export async function getLobby(gameId: string): Promise<LobbyPlayer[]> {
       .select("id, user_id, color, seat, is_host, is_connected, is_bot, rematch_vote, rematch_voted_at")
       .eq("game_id", gameId)
       .order("seat", { ascending: true });
-    if (error) throw new Error(`Could not load players: ${error.message}`);
+    if (error) throw readFailed(error);
     return (data ?? []) as LobbyPlayer[];
   });
 }
@@ -1400,9 +1404,9 @@ export async function fetchGame(gameId: string): Promise<GameRow> {
       .select("id, room_code, host_user_id, status, state, current_turn_player_id, state_version, stake, turn_deadline")
       .eq("id", gameId)
       .limit(1);
-    if (error) throw new Error(`Could not load game: ${error.message}`);
+    if (error) throw readFailed(error);
     const row = (data ?? [])[0];
-    if (!row) throw new RowGoneError("game");
+    if (!row) throw new RowGoneError();
     return row as GameRow;
   });
 }

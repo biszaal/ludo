@@ -19,6 +19,7 @@ import { kvStorage } from "../lib/storage";
 import * as api from "../net/api";
 import { useWallet } from "./walletStore";
 import { purchaseNoAds, restorePurchases } from "../lib/purchases";
+import { t } from "../i18n";
 
 /** SKU naming mirrors the catalog seed in 0013_economy.sql / 0014_dice_skins.sql. */
 export const themeSku = (id: string) => `theme.${id}`;
@@ -127,7 +128,7 @@ export const useEntitlements = create<EntitlementsStore>()(
           );
           return null;
         } catch (e) {
-          return e instanceof Error ? e.message : "Could not complete that purchase.";
+          return e instanceof Error ? e.message : t("noads.purchaseFailed");
         } finally {
           set({ buying: null });
         }
@@ -154,8 +155,8 @@ export const useEntitlements = create<EntitlementsStore>()(
         try {
           const outcome = await purchaseNoAds(productId);
           if (outcome === "cancelled") return null; // backing out is not an error
-          if (outcome === "unavailable") return "Purchases aren't available on this device.";
-          if (outcome === "error") return "Could not complete that purchase.";
+          if (outcome === "unavailable") return t("noads.unavailableHere");
+          if (outcome === "error") return t("noads.purchaseFailed");
 
           // "owned" means they already had it — the same happy ending, reached
           // by a player who reinstalled and tapped Buy instead of Restore.
@@ -168,7 +169,7 @@ export const useEntitlements = create<EntitlementsStore>()(
           }
           return null;
         } catch {
-          return "Could not complete that purchase.";
+          return t("noads.purchaseFailed");
         } finally {
           set({ buying: null });
         }

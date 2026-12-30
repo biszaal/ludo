@@ -17,9 +17,11 @@
  * are, until the next `hold`.
  */
 
+import { t } from "../i18n";
+
 export class GameReleasedError extends Error {
   constructor() {
-    super("This game is no longer available.");
+    super(t("error.gameGone"));
     this.name = "GameReleasedError";
   }
 }
