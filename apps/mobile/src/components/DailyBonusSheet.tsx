@@ -41,12 +41,15 @@ const REMIND_AFTER_MS = 400;
 
 interface DailyBonusSheetProps {
   onClose: () => void;
-  /** Where the coins and gems fly to, and what to do as they arrive. */
+  /** Where the coins and gems fly to. */
   pills?: () => PrizePoints;
+  /** True from the claim until everything has arrived, so the counters can wait for it. */
+  onPaying?: (paying: boolean) => void;
+  /** One of them has reached its counter. */
   onArrive?: (kind: Currency) => void;
 }
 
-export function DailyBonusSheet({ onClose, pills, onArrive }: DailyBonusSheetProps) {
+export function DailyBonusSheet({ onClose, pills, onPaying, onArrive }: DailyBonusSheetProps) {
   const t = useT();
   const economy = useConfig((s) => s.config.economy);
   const gemsOn = useConfig((s) => s.config.gems.enabled);
@@ -117,21 +120,28 @@ export function DailyBonusSheet({ onClose, pills, onArrive }: DailyBonusSheetPro
     setGoing(null);
     const prize = paid.current;
     paid.current = null;
-    if (!prize) return;
+    if (!prize) return onPaying?.(false);
     playSound("cheer");
     winHaptic();
     const box = roadView.current?.getBoundingClientRect();
     const spot = spots[dailyRoad(useWallet.getState(), economy, gemsOn).pawn - 1];
-    if (still || !box || !spot) return;
+    if (still || !box || !spot) return onPaying?.(false);
     const from = { x: box.x + spot.x, y: box.y + spot.y };
     const trip: Flight = { from: { coin: from, gem: prize.gems > 0 ? from : undefined }, to: pills?.() ?? {} };
     if (flying(trip).length > 0) setFlight(trip);
+    else onPaying?.(false);
+  };
+
+  const landed = () => {
+    setFlight(null);
+    onPaying?.(false);
   };
 
   const onClaim = async () => {
     if (busy || held || !live.claim) return;
     setBusy(true);
     setHeld(live);
+    onPaying?.(true);
     try {
       const claimed = await claimDailyBonus();
       if (claimed > 0) {
@@ -158,14 +168,10 @@ export function DailyBonusSheet({ onClose, pills, onArrive }: DailyBonusSheetPro
       let settled = false;
       if (isTimeout(e)) {
         try {
-          const again = await claimDailyBonus();
-          if (again > 0) {
-            setNote(null);
-            walk(true);
-          } else {
-            setNote(t("home.alreadyClaimed"));
-            walk(false);
-          }
+          // Paid now, or paid by the claim whose answer was lost: the coins are theirs.
+          await claimDailyBonus();
+          setNote(null);
+          walk(true);
           settled = true;
         } catch {
           // still unreachable — fall through to the connection note
@@ -173,6 +179,7 @@ export function DailyBonusSheet({ onClose, pills, onArrive }: DailyBonusSheetPro
       }
       if (!settled) {
         setHeld(null);
+        onPaying?.(false);
         // Say what actually went wrong. A blanket "check your connection" over
         // every failure is why this was impossible to diagnose from a
         // screenshot: an unreachable server, a refused claim and a bug in the
@@ -209,7 +216,7 @@ export function DailyBonusSheet({ onClose, pills, onArrive }: DailyBonusSheetPro
           ) : null}
         </View>
       }
-      over={flight ? <RewardFlight flight={flight} onLand={(kind) => onArrive?.(kind)} onDone={() => setFlight(null)} /> : null}
+      over={flight ? <RewardFlight flight={flight} onLand={(kind) => onArrive?.(kind)} onDone={landed} /> : null}
       footer={
         <View style={{ gap: fit.gap }}>
           {note ? (

@@ -21,6 +21,7 @@ export function CoinsPill({
   onPress,
   placeholder = false,
   nudge,
+  wait,
 }: {
   compact?: boolean;
   onPress?: () => void;
@@ -29,10 +30,12 @@ export function CoinsPill({
   placeholder?: boolean;
   /** Goes up to pulse the pill without a gain (see useWalletPulse). */
   nudge?: number;
+  /** Keep the old number while the coins that raised it are still on their way. */
+  wait?: boolean;
 }) {
   const balance = useWallet((s) => s.balance);
   const bonusClaimable = useWallet((s) => s.bonusClaimable);
-  const pulse = useWalletPulse(balance, nudge);
+  const pulse = useWalletPulse(balance, nudge, wait);
   if (balance === null) return placeholder ? <PillPlaceholder compact={compact} width={compact ? 64 : 88} /> : null;
 
   const body = (pressed: boolean) => (

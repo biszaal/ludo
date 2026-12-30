@@ -71,8 +71,8 @@ const AMOUNT = 13.5;
 
 function DayFace({ day, look, scale, slim, taken }: FaceProps & { taken: boolean }) {
   const pile = dayPicture(day.day);
-  // Six coins stand 48 points tall, and every coin is the size it is there.
-  const k = ((slim ? 38 : 48) * scale) / PICTURE_SIZE.day6[1];
+  // Day 6's piles stand 55 points tall, and every coin is the size it is there.
+  const k = ((slim ? 43 : 55) * scale) / PICTURE_SIZE.day6[1];
   return (
     <>
       <Text maxFontSizeMultiplier={1.15} style={{ position: "absolute", left: 7, top: 4, fontFamily: font.display, fontSize: 13 * scale, color: look.day }}>
@@ -86,7 +86,7 @@ function DayFace({ day, look, scale, slim, taken }: FaceProps & { taken: boolean
         )
       ) : (
         <View style={{ flex: 1, alignItems: "center", justifyContent: "flex-end", paddingBottom: (slim ? 2 : 4) * scale, gap: slim ? 0 : 1 }}>
-          <HomePiece name={pile} width={PICTURE_SIZE[pile][0] * k} style={{ marginLeft: 6 * scale }} />
+          <HomePiece name={pile} width={PICTURE_SIZE[pile][0] * k} style={{ marginLeft: 6 * scale, marginBottom: -3 * scale }} />
           <Price amount={day.coins} size={AMOUNT * scale} color={look.amount} />
         </View>
       )}

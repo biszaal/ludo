@@ -98,7 +98,7 @@ export function RoadPawn({ width, at, hops, hidden = false, onLand, onRest }: Ro
     >
       <Canvas style={{ width, height }}>
         <Group transform={[{ translateX: width / 2 }, { translateY: width * FOOT }]}>
-          <PawnShape r={width / 3} color={RED} />
+          <PawnShape r={width * 0.4} color={RED} />
         </Group>
       </Canvas>
     </Animated.View>

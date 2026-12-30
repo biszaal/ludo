@@ -237,6 +237,9 @@ export function HomeScreen() {
   /** Where collected coins and gems fly to. */
   const pillPoints = (): PrizePoints => ({ coin: centreOf(coinsPill.current) ?? undefined, gem: centreOf(gemsPill.current) ?? undefined });
   const land = useCallback((kind: Currency) => setLanded((n) => ({ ...n, [kind]: n[kind] + 1 })), []);
+  /** The daily bonus is paid and still flying up: these counters wait for it. */
+  const [flyingUp, setFlyingUp] = useState<Record<Currency, boolean>>({ coin: false, gem: false });
+  const setPaying = (paying: boolean) => setFlyingUp({ coin: paying, gem: paying });
   useEffect(() => {
     void useGifts.getState().load();
   }, []);
@@ -399,10 +402,10 @@ export function HomeScreen() {
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: space.lg, paddingTop: metrics.headerPad }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
           <View ref={coinsPill} collapsable={false}>
-            <CoinsPill placeholder onPress={() => setCoinsSheet(true)} nudge={landed.coin} />
+            <CoinsPill placeholder onPress={() => setCoinsSheet(true)} nudge={landed.coin} wait={flyingUp.coin} />
           </View>
           <View ref={gemsPill} collapsable={false}>
-            <GemsPill placeholder nudge={landed.gem} />
+            <GemsPill placeholder nudge={landed.gem} wait={flyingUp.gem} />
           </View>
         </View>
         <ProfileChip />
@@ -566,7 +569,17 @@ export function HomeScreen() {
         />
       )}
       {coinsSheet && <GetCoinsSheet onClose={() => setCoinsSheet(false)} onDailyBonus={() => { setCoinsSheet(false); setBonusSheet(true); }} />}
-      {bonusSheet && <DailyBonusSheet onClose={() => setBonusSheet(false)} pills={pillPoints} onArrive={land} />}
+      {bonusSheet && (
+        <DailyBonusSheet
+          onClose={() => {
+            setBonusSheet(false);
+            setPaying(false);
+          }}
+          pills={pillPoints}
+          onPaying={setPaying}
+          onArrive={(kind) => setFlyingUp((f) => ({ ...f, [kind]: false }))}
+        />
+      )}
       {spinSheet && (
         <SpinSheet
           onClose={() => {

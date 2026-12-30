@@ -25,6 +25,7 @@ export function GemsPill({
   onPress,
   placeholder = false,
   nudge,
+  wait,
 }: {
   compact?: boolean;
   onPress?: () => void;
@@ -32,10 +33,12 @@ export function GemsPill({
   placeholder?: boolean;
   /** Goes up to pulse the pill without a gain (see useWalletPulse). */
   nudge?: number;
+  /** Keep the old number while the gems that raised it are still on their way. */
+  wait?: boolean;
 }) {
   const gems = useWallet((s) => s.gems);
   const setTab = useCosmeticsUI((s) => s.setTab);
-  const pulse = useWalletPulse(gems, nudge);
+  const pulse = useWalletPulse(gems, nudge, wait);
   if (gems === null) return placeholder ? <PillPlaceholder compact={compact} width={compact ? 56 : 88} /> : null;
 
   const press =
