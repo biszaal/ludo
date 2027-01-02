@@ -184,6 +184,7 @@
     },
     "android": {
       "package": "com.biszaal.mobile",
+      "backgroundColor": "#1B2748",
       "adaptiveIcon": {
         "backgroundColor": "#1B3FA6",
         "foregroundImage": "./assets/images/app-icon/android-icon-foreground.png",
@@ -266,6 +267,7 @@
       "./plugins/withAndroidLargeScreens",
       "./plugins/withGradleMemory",
       "./plugins/withIosLaunchColor",
+      "./plugins/withAndroidLaunchColor",
       [
         "./plugins/withPodDeploymentTarget",
         {
