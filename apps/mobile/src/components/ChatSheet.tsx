@@ -57,6 +57,8 @@ interface ChatSheetProps {
   /** What was typed when chat was last closed. */
   initialDraft: string;
   onDraftChange: (draft: string) => void;
+  /** The draft changed to something non-empty: the player is typing. */
+  onTyping?: () => void;
   /** False if the message was not taken, so the text box keeps it. */
   onSend: (text: string) => boolean;
   /** A quick text: closes chat and sends. */
@@ -75,6 +77,7 @@ export function ChatSheet({
   turn,
   initialDraft,
   onDraftChange,
+  onTyping,
   onSend,
   onQuick,
   onRetry,
@@ -196,7 +199,7 @@ export function ChatSheet({
           >
             <ChatHeader turn={turn} onRoll={onRoll} onClose={onClose} />
             <ChatTranscript events={events} myUserId={myUserId} senderOf={senderOf} onRetry={onRetry} onReport={onReport} />
-            <Composer initialDraft={initialDraft} onDraftChange={onDraftChange} onSend={onSend} />
+            <Composer initialDraft={initialDraft} onDraftChange={onDraftChange} onTyping={onTyping} onSend={onSend} />
             <QuickRow onQuick={onQuick} />
           </Animated.View>
         </Animated.View>
@@ -206,7 +209,12 @@ export function ChatSheet({
 }
 
 /** Holds the draft itself, so typing re-renders this row and not the list. */
-function Composer({ initialDraft, onDraftChange, onSend }: Pick<ChatSheetProps, "initialDraft" | "onDraftChange" | "onSend">) {
+function Composer({
+  initialDraft,
+  onDraftChange,
+  onTyping,
+  onSend,
+}: Pick<ChatSheetProps, "initialDraft" | "onDraftChange" | "onTyping" | "onSend">) {
   const t = useT();
   const [draft, setDraft] = useState(initialDraft);
   const empty = draft.trim().length === 0;
@@ -214,6 +222,7 @@ function Composer({ initialDraft, onDraftChange, onSend }: Pick<ChatSheetProps, 
   const change = (text: string) => {
     setDraft(text);
     onDraftChange(text);
+    if (text.trim().length > 0) onTyping?.();
   };
   const send = () => {
     if (!empty && onSend(draft)) change("");

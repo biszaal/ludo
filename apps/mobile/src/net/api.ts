@@ -1420,7 +1420,8 @@ export async function setConnected(gameId: string, userId: string, connected: bo
 
 /** Ephemeral in-room chatter carried on the realtime channel (never stored). */
 export interface ChatPayload {
-  kind: "reaction" | "text";
+  kind: "reaction" | "text" | "typing";
+  /** Empty for a typing signal. */
   value: string;
   fromUserId: string;
 }
@@ -1516,8 +1517,13 @@ export function subscribeGame(gameId: string, handlers: GameSubscription): Realt
  * message locally, so it marks that copy as not sent; a failed send is not worth
  * an error dialog mid-game. Senders don't receive their own message back.
  */
-export async function sendChat(gameId: string, kind: ChatPayload["kind"], value: string): Promise<void> {
+export async function sendChat(gameId: string, kind: "reaction" | "text", value: string): Promise<void> {
   await callGame("chat", { gameId, kind, value });
+}
+
+/** Tell the room we are typing. Throttled by the caller; a failure is ignored. */
+export async function sendTyping(gameId: string): Promise<void> {
+  await callGame("chat", { gameId, kind: "typing", value: "" });
 }
 
 /** Read a players-table realtime payload as a lobby event. */

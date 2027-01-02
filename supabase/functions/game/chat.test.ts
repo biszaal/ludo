@@ -192,3 +192,26 @@ Deno.test("opChat rejects a blank message", async () => {
     net.restore();
   }
 });
+
+Deno.test("opChat relays a typing signal stamped with the JWT identity and no text", async () => {
+  const net = captureFetch();
+  try {
+    const res = await opChat(stubClient(true), ME, { gameId: GAME, kind: "typing", value: "ignored", fromUserId: OTHER });
+    assertEquals((await body(res)).ok, true);
+    const sent = net.calls[0]!.body as { messages: Array<{ payload: Record<string, unknown> }> };
+    assertEquals(sent.messages[0]!.payload, { kind: "typing", fromUserId: ME });
+  } finally {
+    net.restore();
+  }
+});
+
+Deno.test("opChat refuses a typing signal from someone without a seat", async () => {
+  const net = captureFetch();
+  try {
+    const res = await opChat(stubClient(false), ME, { gameId: GAME, kind: "typing", value: "" });
+    assertEquals((await body(res)).error, "You're not in that room.");
+    assertEquals(net.calls.length, 0);
+  } finally {
+    net.restore();
+  }
+});

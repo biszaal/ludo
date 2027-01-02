@@ -34,6 +34,7 @@ import { PauseMenu } from "./PauseMenu";
 import { PlayerChip } from "./PlayerChip";
 import { ReactionBar } from "./ReactionBar";
 import { ChatBubble } from "./ChatBubble";
+import { TypingDots } from "./TypingDots";
 import { ResultsOverlay, type RematchVoting } from "./ResultsOverlay";
 import { WinnerCelebration } from "./WinnerCelebration";
 import { RechargeMeter } from "./RechargeMeter";
@@ -194,6 +195,10 @@ export interface GameChat {
   unread: number;
   latestBubbles: Record<string, { value: string; kind: "reaction" | "text"; seq: number }>;
   myUserId: string | null;
+  /** user_ids typing in the room right now. */
+  typingUserIds?: readonly string[];
+  /** The local player is typing a message. */
+  onTyping?: () => void;
   onSendReaction: (value: string) => void;
   /** False if nothing was sent, so the text box keeps what was typed. */
   onSendMessage: (text: string) => boolean;
@@ -763,6 +768,9 @@ export function GameView({
             botMode={pilot || filledBot}
             onPress={pilot ? autoPilot?.onTakeControl ?? null : null}
           />
+          {!bubble && !gone && chat?.typingUserIds?.includes(p.userId) ? (
+            <TypingDots align={align} vAlign={vAlign} />
+          ) : null}
           {bubble ? (
             <ChatBubble
               value={bubble.value}
@@ -1210,6 +1218,7 @@ export function GameView({
           onDraftChange={(draft) => {
             chatDraft.current = draft;
           }}
+          onTyping={chat.onTyping}
           onSend={chat.onSendMessage}
           // One tap says it and gets back to the game, where it pops up by the
           // player's own avatar.

@@ -43,6 +43,8 @@ export function OnlineGameScreen() {
   const chat = useOnlineStore((s) => s.chat);
   const chatUnread = useOnlineStore((s) => s.chatUnread);
   const latestBubbles = useOnlineStore((s) => s.latestBubbles);
+  const typing = useOnlineStore((s) => s.typing);
+  const notifyTyping = useOnlineStore((s) => s.notifyTyping);
   const sendReaction = useOnlineStore((s) => s.sendReaction);
   const sendMessage = useOnlineStore((s) => s.sendMessage);
   const retryMessage = useOnlineStore((s) => s.retryMessage);
@@ -192,6 +194,8 @@ export function OnlineGameScreen() {
         unread: chatUnread,
         latestBubbles,
         myUserId: userId,
+        typingUserIds: Object.keys(typing),
+        onTyping: notifyTyping,
         onSendReaction: sendReaction,
         onSendMessage: sendMessage,
         onRetryMessage: retryMessage,

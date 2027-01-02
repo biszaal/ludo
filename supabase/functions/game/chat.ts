@@ -130,12 +130,17 @@ export async function opChat(admin: SupabaseClient, userId: string, req: ChatReq
   if (!UUID_RE.test(gameId)) return json({ error: "That isn't a valid room." });
 
   const kind = req.kind;
-  if (kind !== "reaction" && kind !== "text") return json({ error: "That isn't a valid message." });
+  const typing = kind === "typing";
+  if (kind !== "reaction" && kind !== "text" && !typing) return json({ error: "That isn't a valid message." });
 
-  const value = sanitizeChatValue(req.value);
+  // A typing signal carries no text. It has its own budget so that a player
+  // typing a long message cannot use up what they need to send it.
+  const value = typing ? "" : sanitizeChatValue(req.value);
   if (value === null) return json({ error: "That isn't a valid message." });
 
-  if (!(await rateOk(admin, userId, "chat", LIMITS.chat))) return rateLimited();
+  if (typing) {
+    if (!(await rateOk(admin, userId, "typing", LIMITS.typing))) return rateLimited();
+  } else if (!(await rateOk(admin, userId, "chat", LIMITS.chat))) return rateLimited();
 
   const [{ data: seat }, { data: game }] = await Promise.all([
     admin.from("players").select("id").eq("game_id", gameId).eq("user_id", userId).maybeSingle(),
@@ -147,6 +152,11 @@ export async function opChat(admin: SupabaseClient, userId: string, req: ChatReq
   if (seats?.some((p) => p.userId === userId && p.hasLeft)) return json({ error: "You've left this game." });
 
   // fromUserId is set HERE, from the verified JWT — never read from the body.
+  if (typing) {
+    // Best effort: a lost "typing" is not worth an error.
+    await broadcast(gameId, { kind: "typing", fromUserId: userId });
+    return json({ ok: true });
+  }
   const ok = await broadcast(gameId, { kind, value, fromUserId: userId });
   if (!ok) return json({ error: "Message didn't send. Try again." });
 

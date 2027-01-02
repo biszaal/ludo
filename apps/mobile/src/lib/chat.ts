@@ -118,3 +118,48 @@ export function markChatFailed(chat: ChatEvent[], id: string): ChatEvent[] {
   if (!chat.some((e) => e.id === id)) return chat;
   return chat.map((e) => (e.id === id ? { ...e, failed: true } : e));
 }
+
+// --- Typing indicator ---------------------------------------------------------
+
+/** How long a "typing" signal counts after it arrives. A little longer than the
+ *  send interval, so one missed packet does not make the dots blink. */
+export const TYPING_TTL_MS = 4000;
+/** The most often we tell the room that we are typing. */
+export const TYPING_SEND_INTERVAL_MS = 2500;
+
+/**
+ * Gate one inbound typing signal. Same trust rules as a message (seated, not
+ * us, not blocked), but there is nothing to sanitize: the payload carries no
+ * text. Returns the typist's user id, or null to drop it.
+ */
+export function acceptTypingPayload(payload: unknown, trust: ChatTrust): string | null {
+  if (typeof payload !== "object" || payload === null) return null;
+  const { kind, fromUserId } = payload as Record<string, unknown>;
+  if (kind !== "typing" || typeof fromUserId !== "string") return null;
+  if (fromUserId === trust.selfUserId) return null;
+  if (!trust.seatedUserIds.includes(fromUserId)) return null;
+  if (trust.mutedUserIds?.includes(fromUserId)) return null;
+  return fromUserId;
+}
+
+/** Who is typing right now: user id -> when the signal runs out. */
+export type TypingMap = Record<string, number>;
+
+/** Record that `userId` is typing. */
+export function markTyping(map: TypingMap, userId: string, now: number): TypingMap {
+  return { ...map, [userId]: now + TYPING_TTL_MS };
+}
+
+/** Drop one typist (their message arrived, so they are done). Same object back
+ *  when they were not in it. */
+export function clearTyping(map: TypingMap, userId: string): TypingMap {
+  if (!(userId in map)) return map;
+  const { [userId]: _gone, ...rest } = map;
+  return rest;
+}
+
+/** Drop every signal that has run out. Same object back when none has. */
+export function pruneTyping(map: TypingMap, now: number): TypingMap {
+  const live = Object.entries(map).filter(([, until]) => until > now);
+  return live.length === Object.keys(map).length ? map : Object.fromEntries(live);
+}

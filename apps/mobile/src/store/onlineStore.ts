@@ -23,7 +23,19 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import * as api from "../net/api";
 import { cancelReport, type QuickSearch } from "../lib/quickSearch";
 import { pushProfile } from "../net/profileSync";
-import { acceptChatPayload, applyChatEvent, CHAT_MAX_LEN, markChatFailed, type ChatEvent } from "../lib/chat";
+import {
+  acceptChatPayload,
+  acceptTypingPayload,
+  applyChatEvent,
+  CHAT_MAX_LEN,
+  clearTyping,
+  markChatFailed,
+  markTyping,
+  pruneTyping,
+  TYPING_SEND_INTERVAL_MS,
+  type ChatEvent,
+  type TypingMap,
+} from "../lib/chat";
 import { ROLL_PACING_MS, dieHandoverMs, stateAnimationMs } from "../lib/moveTiming";
 import { BUST_HOLD_MS, bustedRollDice, colorOf, isBustHandoff, project } from "../lib/projection";
 import { isOverdue, readProposal, type Proposal, type RematchVote } from "../lib/rematch";
@@ -103,6 +115,8 @@ interface OnlineStore {
   chatUnread: number;
   /** The chat is on screen, so nothing that arrives is unread. */
   chatOpen: boolean;
+  /** Who is typing in the room right now (user id -> when it runs out). */
+  typing: TypingMap;
   /** Latest event per sender user_id (drives the speech bubbles by avatars). */
   latestBubbles: Record<string, { value: string; kind: ChatEvent["kind"]; seq: number }>;
   /** user_ids this player has blocked. Loaded once per session; added to the
@@ -130,6 +144,8 @@ interface OnlineStore {
   autoPilot: boolean;
 
   sendReaction: (value: string) => void;
+  /** We are typing a message: tell the room (throttled). */
+  notifyTyping: () => void;
   /** False when nothing was sent (blank, or inside the spam limit), so the
    *  text box can keep what was typed. */
   sendMessage: (text: string) => boolean;
@@ -204,6 +220,7 @@ const INITIAL = {
   chatSeq: 0,
   chatUnread: 0,
   chatOpen: false,
+  typing: {} as TypingMap,
   latestBubbles: {} as Record<string, { value: string; kind: ChatEvent["kind"]; seq: number }>,
   turnStartedAt: null,
   turnSeq: 0,
@@ -609,6 +626,16 @@ export const useOnlineStore = create<OnlineStore>((set, get) => ({
   },
 
   sendReaction: (value) => void sendChatEvent("reaction", value),
+
+  /** The local player is typing: tell the room, at most every few seconds. */
+  notifyTyping: () => {
+    const { gameId, status } = useOnlineStore.getState();
+    if (!channel || !gameId || status === "idle" || status === "error") return;
+    const now = Date.now();
+    if (now - lastTypingSentAt < TYPING_SEND_INTERVAL_MS) return;
+    lastTypingSentAt = now;
+    void api.sendTyping(gameId).catch(() => {});
+  },
 
   sendMessage: (text) => {
     const trimmed = text.trim().slice(0, CHAT_MAX_LEN);
@@ -1163,6 +1190,9 @@ function resetSyncState(): void {
   // the first message sent in it. Harmless-looking, and exactly the class of
   // thing that hides in a pile of loose module state.
   lastChatSentAt = 0;
+  lastTypingSentAt = 0;
+  if (typingTimer) clearTimeout(typingTimer);
+  typingTimer = null;
 }
 
 function clearAuto(): void {
@@ -1543,6 +1573,23 @@ function autoPilotStep(): void {
 // --- Chat (ephemeral broadcast) ----------------------------------------------
 
 let lastChatSentAt = 0;
+let lastTypingSentAt = 0;
+let typingTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** Keep exactly one timer running while anyone is typing, and none otherwise. */
+function scheduleTypingExpiry(): void {
+  if (typingTimer) clearTimeout(typingTimer);
+  typingTimer = null;
+  const until = Object.values(useOnlineStore.getState().typing);
+  if (until.length === 0) return;
+  typingTimer = setTimeout(() => {
+    typingTimer = null;
+    const st = useOnlineStore.getState();
+    const next = pruneTyping(st.typing, Date.now());
+    if (next !== st.typing) useOnlineStore.setState({ typing: next });
+    scheduleTypingExpiry();
+  }, Math.max(50, Math.min(...until) - Date.now() + 20));
+}
 
 /** Send own reaction/message: broadcast to the room and append locally
  *  (broadcast doesn't echo to the sender). Light rate limit against spam.
@@ -1571,12 +1618,28 @@ async function deliverChat(gameId: string, kind: ChatEvent["kind"], value: strin
 
 function receiveChat(payload: api.ChatPayload): void {
   const { userId, lobby } = useOnlineStore.getState();
+  if (payload?.kind === "typing") {
+    const typist = acceptTypingPayload(payload, {
+      seatedUserIds: lobby.map((p) => p.user_id),
+      selfUserId: userId,
+      mutedUserIds: useOnlineStore.getState().mutedUserIds,
+    });
+    if (typist) {
+      useOnlineStore.setState((st) => ({ typing: markTyping(st.typing, typist, Date.now()) }));
+      scheduleTypingExpiry();
+    }
+    return;
+  }
   const ev = acceptChatPayload(payload, {
     seatedUserIds: lobby.map((p) => p.user_id),
     selfUserId: userId,
     mutedUserIds: useOnlineStore.getState().mutedUserIds,
   });
-  if (ev) appendChat(ev);
+  if (ev) {
+    // A message is the end of typing it.
+    if (ev.kind === "text") useOnlineStore.setState((st) => ({ typing: clearTyping(st.typing, ev.fromUserId) }));
+    appendChat(ev);
+  }
 }
 
 /** Returns the new event's id. */
