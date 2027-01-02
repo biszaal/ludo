@@ -40,6 +40,16 @@ export function formatExact(n: number | null | undefined): string {
   return Math.trunc(n).toLocaleString("en-US");
 }
 
+/**
+ * A day, short, in the player's language ("14 Dec"). The digits are always 0 to 9, as in
+ * every text of the app: left alone, Nepali and Bengali dates bring their own. Swapped
+ * here because iOS ignores `numberingSystem` for Nepali.
+ */
+export function shortDate(at: number, locale: string, timeZone?: string): string {
+  const day = new Date(at).toLocaleDateString(locale, { day: "numeric", month: "short", timeZone });
+  return day.replace(/[\u0966-\u096F\u09E6-\u09EF]/g, (digit) => String((digit.charCodeAt(0) - 6) % 16));
+}
+
 /** Longest player name shown in game chrome before it is cut. */
 export const NAME_MAX = 10;
 

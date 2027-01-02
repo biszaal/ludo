@@ -114,6 +114,15 @@ describe("catalogs", () => {
     }
   });
 
+  it("writes every number with the digits 0 to 9", () => {
+    // The numbers the game fills in come out as 0 to 9, so a text with its own
+    // Nepali or Bengali digits puts two kinds on one screen.
+    for (const l of LOCALES) {
+      const own = Object.entries(TABLES[l]).filter(([, text]) => /[\u0966-\u096F\u09E6-\u09EF\u0660-\u0669\u06F0-\u06F9]/.test(text));
+      expect(own, l).toEqual([]);
+    }
+  });
+
   it("leaves no string untranslated", () => {
     // The failure the types cannot catch: a key present but copied verbatim
     // from English because nobody got to it.
