@@ -65,13 +65,13 @@ Roll, race, and knock rivals back to the yard. Quick match in seconds, private r
 **Description** — see [Description body](#description-body) below; identical on
 both stores.
 
-**What's New in 1.3.7** — the same text on both stores (461 of Google
+**What's New in 1.3.7** — the same text on both stores (475 of Google
 Play's 500 characters; approved 2 Jan 2027). It replaces the spin-wheel text,
 which has been live since 1.3.4.
 
 ```
 A fresh new look, all in 3D!
-- New Home, shop, friends and settings
+- New Home, shop, friends, settings and waiting room
 - A 3D reward wheel, and a daily bonus road to follow
 - 18 new avatars, from a free frog to a lion with a crown
 - New pawns and dice, with effects for captures and sixes
@@ -94,7 +94,7 @@ version, on both stores (checked 29 Dec 2026). There are 22 boards, 30 dice and
 die, a "Five boards" headline, and a Premium row the shop no longer has. The new
 set was approved on 29 Dec 2026 (kept outside the repo) and is not uploaded yet.
 Pictures 3, 5 and 6 (new Home and shop) and the phone versions of 4 (emoji tray)
-were retaken and approved on 2 Jan 2027. Picture 2 needs retaking once the new waiting room is in.
+were retaken and approved on 2 Jan 2027, and so was picture 2 (new waiting room).
 The set shows 1.3.7, so upload it with that version, in this order:
 
 | # | Headline | Line below |
