@@ -17,7 +17,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Text, View, useWindowDimensions } from "react-native";
 import Animated, { Easing, FadeOut, ZoomIn, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
-import type { Color, GameState, Move } from "@ludo/engine";
+import { inPlayPlayers, type Color, type GameState, type Move } from "@ludo/engine";
 import { Board, VIEW_QUARTER } from "./Board";
 import { ChatBar } from "./ChatBar";
 import type { ChatTurn } from "./ChatHeader";
@@ -36,10 +36,9 @@ import { PlayerChip } from "./PlayerChip";
 import { ReactionBar } from "./ReactionBar";
 import { ChatBubble } from "./ChatBubble";
 import { ResultsOverlay, type RematchVoting } from "./ResultsOverlay";
-import { WinnerCelebration } from "./WinnerCelebration";
 import { RechargeMeter } from "./RechargeMeter";
 import { ModeBadge } from "./ModeBadge";
-import { FinishedPrompt } from "./FinishedPrompt";
+import { FinishScreen } from "./FinishScreen";
 import { RemovedPrompt } from "./RemovedPrompt";
 import { TableBackground } from "./TableBackground";
 import { CoinGlyph } from "./CoinsPill";
@@ -146,8 +145,6 @@ interface GameViewProps {
   turnTimer?: { seq: number; seconds: number; startedAt: number | null } | null;
   /** Local seat on autopilot: BOT badge on that chip; tapping it reclaims control. */
   autoPilot?: { playerId: string; onTakeControl: () => void } | null;
-  /** Small line under the results buttons (e.g. "Waiting for the host…"). */
-  resultsFootnote?: string | null;
   /** Slot under the top bar for a transient status line. Online play passes the
    *  connection strip here; local play has no link to report on and passes
    *  nothing, so the row costs an empty fragment and no layout. */
@@ -242,7 +239,6 @@ export function GameView({
   leftFor,
   turnTimer,
   autoPilot,
-  resultsFootnote,
   notice,
   stake = 0,
   viewColor,
@@ -389,6 +385,12 @@ export function GameView({
   // Is the local seat still racing, and has it banked a place? Every end-of-race
   // screen below gates on this — see lib/seatFinish for why each is what it is.
   const { seat: mySeat, place: myPlaceIndex, stillPlaying, placed: iFinished, removed } = seatFinish(state, viewColor);
+  // The card has more room for a name than a seat on the board has.
+  const seatName = (p: { id: string; color: Color }) => shortName(nameFor?.(p.id) ?? colorLabel(p.color), 16);
+  /** Who is still on the board once somebody is home. Nobody after the game. */
+  const racing = finished ? [] : inPlayPlayers(state).map(seatName);
+  /** What each place pays. Nothing in a friendly game. */
+  const places = payoutSplit(stake, state.players.length);
 
   // Tell a player the server took out, once, the moment they are back to see
   // it. "Watch the rest" dismisses it for good; a rematch (removed goes false)
@@ -411,7 +413,7 @@ export function GameView({
   // done racing. Someone else's win used to throw this full-screen sheet over
   // every player mid-race, asking whether they wanted to keep playing or leave;
   // a player still walking tokens home now plays on undisturbed, and gets the
-  // same question from FinishedPrompt once they bring their last token in.
+  // same question once they bring their last token in.
   // With 2 players the winning move ends the game, so both seats are placed and
   // both see it — and there the sheet only leads on to the results leaderboard.
   const [celebrating, setCelebrating] = useState(false);
@@ -470,7 +472,7 @@ export function GameView({
   // Ask a player who has just come home whether they want to stay for the rest.
   // Only the champion used to be offered anything; a 2nd or 3rd place finisher
   // was left spectating a match they were done with, with no indication that
-  // leaving keeps their placement (it does — see FinishedPrompt).
+  // leaving keeps their placement (it does — see FinishScreen).
   const [finishPrompt, setFinishPrompt] = useState(false);
   const dismissedFinish = useRef(false);
   useEffect(() => {
@@ -483,9 +485,8 @@ export function GameView({
     }
     if (dismissedFinish.current) return;
     dismissedFinish.current = true;
-    // The champion is asked the very same question by WinnerCelebration ("See
-    // standings" / "Watch the rest" / "Leave"), so only the minor places need
-    // this.
+    // The champion is asked the very same question by the card above, so only
+    // the minor places need this.
     if (myPlaceIndex > 0) setFinishPrompt(true);
   }, [myPlaceIndex]);
 
@@ -1081,14 +1082,15 @@ export function GameView({
       </ContentColumn>
 
       {celebrating && champion && (
-        <WinnerCelebration
-          winnerName={nameFor?.(champion.id) ?? colorLabel(champion.color)}
-          winnerColor={champion.color}
-          winnerAvatar={avatarFor?.(champion.id) ?? null}
-          gameOver={finished}
-          iWon={!!mySeat && champion.id === mySeat.id}
-          onSeeResults={finished ? undefined : openStandings}
-          pot={pot}
+        <FinishScreen
+          place={1}
+          name={champion.id === mySeat?.id ? null : seatName(champion)}
+          color={champion.color}
+          avatar={avatarFor?.(champion.id) ?? null}
+          coins={places[0] ?? 0}
+          racing={racing}
+          shared={!mySeat}
+          onStandings={iFinished ? openStandings : undefined}
           onStay={() => {
             fromCelebration.current = finished;
             // Staying on the board is never an ad moment, finished or not: the
@@ -1102,17 +1104,21 @@ export function GameView({
         />
       )}
 
-      {/* Only while the game runs on: once it's over the results leaderboard is
-          the better answer, and the champion already has WinnerCelebration. */}
+      {/* Only while the game runs on: once it's over the results are the better
+          answer, and the champion has the card above. Only second place ever gets
+          here, because the game is over when the third of four is home. */}
       {finishPrompt && !finished && !celebrating && mySeat && (
-        <FinishedPrompt
-          place={myPlaceIndex + 1}
+        <FinishScreen
+          place={myPlaceIndex === 1 ? 2 : 3}
+          name={null}
           color={mySeat.color}
-          avatarId={avatarFor?.(mySeat.id) ?? null}
-          reward={payoutSplit(stake, state.players.length)[myPlaceIndex] ?? 0}
-          onSeeResults={openStandings}
+          avatar={avatarFor?.(mySeat.id) ?? null}
+          coins={places[myPlaceIndex] ?? 0}
+          racing={racing}
+          shared={!mySeat}
+          onStandings={openStandings}
           // Staying to watch is mid-match by definition — never an ad here.
-          onWatch={() => setFinishPrompt(false)}
+          onStay={() => setFinishPrompt(false)}
           onLeave={() => {
             setFinishPrompt(false);
             leaveAfterAd();
@@ -1135,12 +1141,12 @@ export function GameView({
       {((finished && !celebrating) || liveStandings) && (
         <ResultsOverlay
           state={state}
+          me={mySeat?.id ?? null}
           nameFor={nameFor}
           avatarFor={avatarFor}
           countryFor={countryFor}
           onRematch={finished ? onRematch : undefined}
           rematch={finished ? rematch : undefined}
-          footnote={finished ? resultsFootnote : null}
           canAddFriends={!!chat && !chat.reactionsOnly}
           stake={stake}
           live={!finished}
@@ -1155,14 +1161,10 @@ export function GameView({
                 }
               : undefined
           }
-          onCollect={
-            finished
-              ? (sheet) => {
-                  useHomeSheet.getState().request(sheet);
-                  leaveAfterAd();
-                }
-              : undefined
-          }
+          onCollect={(sheet) => {
+            useHomeSheet.getState().request(sheet);
+            leaveAfterAd();
+          }}
           onHome={leaveAfterAd}
         />
       )}

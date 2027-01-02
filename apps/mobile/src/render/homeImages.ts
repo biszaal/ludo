@@ -72,4 +72,5 @@ export const HOME_IMAGES: Record<HomePicture, ImageSourcePropType> = {
   bot: require("../../assets/images/home/bot.webp"),
   pair: require("../../assets/images/home/pair.webp"),
   find: require("../../assets/images/home/find.webp"),
+  crown: require("../../assets/images/home/crown.webp"),
 };

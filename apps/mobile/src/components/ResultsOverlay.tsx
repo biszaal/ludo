@@ -1,44 +1,47 @@
 /**
- * Full-screen results. Fades in after a beat so the winning move finishes on
- * the board first. Winner block up top, ranked rows, then Rematch/Home in the
- * thumb zone. Confetti bursts once in the winner's color + Porcelain + a tint.
+ * The results: a gold card for the winner, a row for everybody else, and the keys.
+ * lib/results.ts says what stands in them. It fades in after a beat, so the winning move
+ * finishes on the board first.
  *
- * Two modes. Normally this is the end of the match (status === "finished") and
- * every row is settled. In `live` mode a player who has brought all four tokens
- * home has opened it early, while the rest of the table is still racing: their
- * own placement is banked and readable right now, so they never have to sit out
- * the remaining minor places to find out where they came. Everything that isn't
- * settled yet then says so — no projected payouts on seats still playing, no
- * confetti (that belongs to the final whistle), and no Rematch, because there
- * is no match to re-run until this one ends.
+ * It can also be opened early (`live`), by a player who is home while the others still race.
+ * Their own place is settled, so they never have to sit out the rest to see it. Everything
+ * that isn't settled says so: no coins for those still racing, no confetti (that belongs to
+ * the end), and no rematch, because there is nothing to play again yet.
  *
- * Online, Rematch is a proposal rather than a command (see lib/rematch.ts): the
- * button opens it, everyone still seated answers, and the accepters get dealt a
- * fresh board. While one is standing the thumb zone becomes the ballot — who
- * has answered, how long is left, and the two buttons that are now the whole
- * question.
+ * Online, Rematch is a question to the whole table and not a command (lib/rematch.ts). The
+ * answers go on the faces, so everybody sees who the table is waiting for, and the key says
+ * how long is left.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ScrollView, Text, View, useWindowDimensions } from "react-native";
 import Animated, { Easing, FadeIn, FadeInDown } from "react-native-reanimated";
 import type { GameState } from "@ludo/engine";
-import { Button } from "./Button";
-import { Confetti } from "./Confetti";
-import { AvatarGlyph } from "./Avatar";
-import { AddFriendButton } from "./AddFriendButton";
+import { FriendBadge, FriendKey } from "./AddFriend";
 import { ComeBackTomorrow } from "./ComeBackTomorrow";
-import { Surface3D } from "./Surface3D";
+import { Confetti } from "./Confetti";
+import { DarkKey } from "./DarkKey";
+import { HomePiece, SquarePiece, TallPiece } from "./HomePiece";
+import { NightBackground } from "./NightBackground";
+import { PlaceDisc, SeatFace, VoteMark } from "./PlaceMarks";
+import { Slab } from "./Slab";
+import { WhiteKey } from "./WhiteKey";
 import { arrive } from "../lib/arrive";
-import { computeStandings, tokensToWin } from "../lib/standings";
-import { eligibleSeats, type Proposal } from "../lib/rematch";
-import { payoutSplit } from "../lib/economy";
-import { useLayout } from "../lib/useLayout";
-import { font, palette, radius, space, teamColor, teamTint } from "../theme";
-import { colorLabel, joinsLetters, placeShort, useLocale, useT } from "../i18n";
+import { endSizes } from "../lib/endSizes";
 import { flagEmoji } from "../lib/flags";
+import { formatExact, shortName } from "../lib/format";
+import { friendAsk, type FriendAsk } from "../lib/friendship";
+import type { Proposal, RematchVote } from "../lib/rematch";
+import { answers, resultKeys, resultRows, type MainKey, type ResultRow } from "../lib/results";
+import { useLayout } from "../lib/useLayout";
+import { befriend, useFriends } from "../store/friendsStore";
 import type { HomeSheet } from "../store/homeSheetStore";
+import { font, palette, teamColor, teamTint } from "../theme";
+import { colorLabel, placeShort, placeWord, plural, useT } from "../i18n";
 
+/** On gold. */
+const INK = "#3A2300";
+const WON = "#FFD45C";
 
 /** Online rematch voting. Omitted in local play, where Rematch just restarts. */
 export interface RematchVoting {
@@ -56,237 +59,304 @@ export interface RematchVoting {
 
 interface ResultsOverlayProps {
   state: GameState;
+  /** The seat of the player holding the phone. Null when several share it. */
+  me: string | null;
   /** Display name for a seat; defaults to the color label. */
   nameFor?: (playerId: string) => string | null;
-  /** Avatar id for a seat (null → color chip). */
+  /** Avatar id for a seat (null → its color). */
   avatarFor?: (playerId: string) => string | null;
-  /** ISO country for the flag before each name (0083). */
+  /** ISO country for the flag after each name (0083). */
   countryFor?: (playerId: string) => string | null;
   /** Hidden when undefined (local play with no previous setup to repeat).
    *  Ignored when `rematch` is supplied — online, the button opens a vote. */
   onRematch?: () => void;
   /** Online: turn Rematch into a proposal every remaining seat votes on. */
   rematch?: RematchVoting;
-  /** Shown under the buttons (e.g. "Waiting for the host…"). */
-  footnote?: string | null;
   /** Online only: offer "Add friend" on other players (real auth users). */
   canAddFriends?: boolean;
   /** Coins each seat staked (0/undefined = friendly game, no payout lines). */
   stake?: number;
-  /** The match is still running and a finished seat opened this early: rank
-   *  only what is banked, and offer the way back to the board. */
+  /** The match is still running and a finished seat opened this early. */
   live?: boolean;
   /** `live` only: return to watching the rest of the match. */
-  onBackToGame?: () => void;
+  onBackToGame: () => void;
   /** Entry delay (ms) — long by default so the winning move lands on the board
-   *  first; short when revealed from the celebration screen (a tapped button
+   *  first; short when revealed from the finish card (a tapped button
    *  must answer immediately). */
   enterDelayMs?: number;
   /** The viewer won: offer "Challenge a friend" (shares their friend link). */
   onChallenge?: () => void;
-  /** Open a free room and send its link on WhatsApp. Shown in the secondary
-   *  slot when Challenge a friend isn't (the winner has that one), so the
-   *  column never grows by a button. */
+  /** Open a free room and send its link on WhatsApp. Shown where Challenge a friend
+   *  would be (the winner has that one), so there is never a key more. */
   onPlayWithFriends?: () => void;
   /** Leave for Home and open the chest or spin sheet there (homeSheetStore). */
-  onCollect?: (sheet: HomeSheet) => void;
+  onCollect: (sheet: HomeSheet) => void;
   onHome: () => void;
 }
 
-export function ResultsOverlay({ state, nameFor, avatarFor, countryFor, onRematch, rematch, footnote, canAddFriends = false, stake = 0, live = false, onBackToGame, enterDelayMs = 900, onChallenge, onPlayWithFriends, onCollect, onHome }: ResultsOverlayProps) {
+export function ResultsOverlay({ state, me, nameFor, avatarFor, countryFor, onRematch, rematch, canAddFriends = false, stake = 0, live = false, onBackToGame, enterDelayMs = 900, onChallenge, onPlayWithFriends, onCollect, onHome }: ResultsOverlayProps) {
   const t = useT();
-  const locale = useLocale((s) => s.locale);
-  const userIdOf = (playerId: string) => state.players.find((p) => p.id === playerId)?.userId ?? null;
   const { width, height } = useWindowDimensions();
-  const { maxWidth } = useLayout();
-  // Keep the standings + buttons in a readable centered column on a tablet
-  // instead of stretching them across the whole screen.
-  const col = { width: "100%" as const, maxWidth, alignSelf: "center" as const };
-  const standings = computeStandings(state);
-  const goal = tokensToWin(state);
-  // Seats whose placement is banked. Live, everyone else is still racing, and
-  // their rank/payout is a guess this screen has no business making.
-  const placed = new Set(state.finishedOrder ?? []);
-  // What each place is actually credited — see payoutSplit. Index 0 is the
-  // winner, so a row at rank N reads shares[N - 1].
-  const shares = payoutSplit(stake, state.players.length);
-  const winner = standings[0]!;
-  const winnerName = nameFor?.(winner.playerId) ?? colorLabel(winner.color);
-  const winnerAvatar = avatarFor?.(winner.playerId) ?? null;
+  const sizes = endSizes(useLayout());
+  const friendships = useFriends((s) => s.friendships);
+  const friendsMe = useFriends((s) => s.userId);
+
+  const rows = resultRows(state, stake);
+  const winner = rows[0]!;
+  const iWon = me !== null && winner.playerId === me;
+  const proposal = (!live && rematch?.proposal) || null;
+  const said = answers(state, proposal);
+  const keys = resultKeys({
+    live,
+    rematch: !!rematch || !!onRematch,
+    asked: !!proposal,
+    answer: rematch?.myUserId ? proposal?.votes[rematch.myUserId] : undefined,
+    challenge: !!onChallenge,
+    friends: !!onPlayWithFriends,
+  });
+
+  const seats = rows.map((row): Seat => {
+    const named = nameFor?.(row.playerId) ?? null;
+    const userId = state.players.find((p) => p.id === row.playerId)?.userId;
+    const isMe = row.playerId === me;
+    return {
+      ...row,
+      me: isMe,
+      name: named ?? colorLabel(row.color),
+      avatar: avatarFor?.(row.playerId) ?? null,
+      flag: flagEmoji(countryFor?.(row.playerId)),
+      answer: said[row.playerId] ?? null,
+      // A bot that goes by its colour has nobody behind it to ask.
+      friend: canAddFriends && !isMe && named && !row.left && userId ? friendAsk(friendships, friendsMe, userId) : null,
+      onAdd: () => userId && befriend(userId),
+    };
+  });
+  const mine = rows.find((row) => row.playerId === me);
+  const asker = proposal && seats.find((seat) => state.players.find((p) => p.id === seat.playerId)?.userId === proposal.byUserId);
+  const title = proposal
+    ? proposal.byUserId === rematch?.myUserId
+      ? t("game.rematchAsked")
+      : t("game.wantsRematch", { name: asker ? shortName(asker.name) : t("game.someone") })
+    : live && mine?.place && !iWon
+      ? t("game.youFinishedPlace", { place: placeWord(mine.place) })
+      : null;
+
+  // Coins won rain gold. A friendly win bursts in the winner's colour.
+  const confetti = useMemo(
+    () => (stake > 0 ? ["#F5C542", "#FFE08A", "#C8951B"] : [teamColor[winner.color], palette.porcelain, teamTint[winner.color]]),
+    [stake, winner.color],
+  );
+
+  const press: Record<Exclude<MainKey, "vote" | "in" | "out"> | "leave", () => void> = {
+    watch: onBackToGame,
+    rematch: rematch ? rematch.onPropose : () => onRematch?.(),
+    challenge: () => onChallenge?.(),
+    friends: () => onPlayWithFriends?.(),
+    home: onHome,
+    leave: onHome,
+  };
+  const words = {
+    watch: t("game.watchTheRest"),
+    rematch: t("game.rematch"),
+    challenge: t("results.challenge"),
+    friends: t("home.playWithFriends"),
+    home: t("home.home"),
+    leave: t("lobby.leave"),
+  };
+  const picture = (key: string): ReactNode =>
+    key === "challenge" || key === "friends" ? <TallPiece name={key === "challenge" ? "cup" : "chat"} height={(sizes.slim ? 25 : 29) * sizes.scale} /> : null;
+  const { main } = keys;
 
   return (
     <Animated.View
+      // Android: fade each of these as one picture, or the shadows show through the pieces.
+      needsOffscreenAlphaCompositing
       entering={arrive(FadeIn.delay(enterDelayMs).duration(450))}
-      style={{
-        position: "absolute",
-        left: 0,
-        right: 0,
-        top: 0,
-        bottom: 0,
-        // Above the game HUD — the corner-chip rows carry zIndex (for chat
-        // bubbles) and would otherwise draw over this overlay on iOS.
-        zIndex: 40,
-        backgroundColor: "rgba(20,23,28,0.94)",
-      }}
+      accessibilityViewIsModal
+      // Above the game HUD — the corner-chip rows carry zIndex (for chat
+      // bubbles) and would otherwise draw over this overlay on iOS.
+      style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, zIndex: 40 }}
     >
-      {/* The burst is the final whistle — a mid-match peek at the standings
-          doesn't get one. */}
-      {live ? null : (
-        <Confetti
-          width={width}
-          height={height}
-          originX={width / 2}
-          originY={height * 0.3}
-          // Staked wins rain coin golds; friendly wins burst in the winner's color.
-          colors={
-            stake > 0
-              ? ["#F5C542", "#FFE08A", "#C8951B"]
-              : [teamColor[winner.color], palette.porcelain, teamTint[winner.color]]
-          }
-        />
-      )}
+      <NightBackground light={iWon || me === null ? "gold" : "green"} />
+      {live ? null : <Confetti width={width} height={height} originX={width / 2} originY={height * 0.3} colors={confetti} />}
 
-      {/* Scrolls only when it must. On a tall phone the content is shorter
-          than the screen and lays out as before (winner top, actions bottom);
-          on a small one (iPhone SE, 360x640 Android, large text) the actions
-          used to run off the bottom and the rows overlapped the text above. */}
-      <ScrollView
-        style={{ flex: 1 }}
-        contentContainerStyle={{ flexGrow: 1, justifyContent: "space-between", paddingHorizontal: space.xl, gap: space.md }}
-        showsVerticalScrollIndicator={false}
-        bounces={false}
-      >
-      {/* Winner block. Less air above it on a short screen. */}
-      <Animated.View entering={arrive(FadeInDown.delay(enterDelayMs + 150).duration(320).easing(Easing.out(Easing.cubic)))} style={{ alignItems: "center", marginTop: height * (height < 760 ? 0.06 : 0.14), gap: space.md }}>
-        {winnerAvatar ? (
-          <AvatarGlyph id={winnerAvatar} size={72} />
-        ) : (
-          <View
-            style={{
-              width: 72,
-              height: 72,
-              borderRadius: radius.pill,
-              backgroundColor: teamColor[winner.color],
-              borderWidth: 3,
-              borderColor: palette.porcelain,
-            }}
-          />
-        )}
-        <View
-          style={{
-            paddingHorizontal: space.md,
-            paddingVertical: 3,
-            borderRadius: radius.pill,
-            backgroundColor: palette.porcelain,
-          }}
-        >
-          <Text style={{ fontFamily: font.semibold, fontSize: 12, letterSpacing: joinsLetters(locale) ? 0 : 1, color: palette.feltCharcoal }}>{placeShort(1).toUpperCase()}</Text>
-        </View>
-        <Text style={{ fontFamily: font.display, fontSize: 26, color: palette.porcelain }}>{winnerName}</Text>
-        <Text style={{ fontFamily: font.medium, fontSize: 15, color: palette.mutedSteel }}>
-          {stake > 0 ? t("results.takesTopShare", { coins: shares[0] ?? 0 }) : t("results.winsGame")}
-        </Text>
-        {live ? (
-          <Text style={{ fontFamily: font.regular, fontSize: 13, color: palette.mutedSteel, textAlign: "center" }}>
-            {t("results.stillRacing")}
+      <ScrollView showsVerticalScrollIndicator={false} bounces={false} contentContainerStyle={{ flexGrow: 1, ...sizes.page }}>
+        {title ? (
+          <Text
+            accessibilityRole="header"
+            accessibilityLiveRegion="polite"
+            numberOfLines={2}
+            adjustsFontSizeToFit
+            minimumFontScale={0.7}
+            maxFontSizeMultiplier={1.3}
+            style={{ fontFamily: font.display, fontSize: (sizes.slim ? 23 : 27) * sizes.scale, color: palette.porcelain, textAlign: "center" }}
+          >
+            {title}
           </Text>
         ) : null}
-      </Animated.View>
+        <View style={{ flexGrow: 1, justifyContent: "center", paddingVertical: 12, ...sizes.column }}>
+          <Animated.View needsOffscreenAlphaCompositing entering={arrive(FadeInDown.delay(enterDelayMs + 150).duration(320).easing(Easing.out(Easing.cubic)))}>
+            <WinnerCard seat={seats[0]!} />
+          </Animated.View>
+          {seats.slice(1).map((seat) => (
+            <Row key={seat.playerId} seat={seat} racing={live && !seat.left && !seat.place} />
+          ))}
+        </View>
 
-      {/* Ranked rows (2nd onward — the winner is the block above). Players who
-          left rank last with a "Left" tag instead of a placement. */}
-      <View style={{ gap: space.sm, ...col }}>
-        {standings.slice(1).map((s) => {
-          const gone = !!state.players.find((p) => p.id === s.playerId)?.hasLeft;
-          // Live: this seat hasn't come home yet, so it has no place and no
-          // share — only the progress you can see on the board behind you.
-          const racing = live && !gone && !placed.has(s.playerId);
-          return (
-            <Surface3D
-              key={s.playerId}
-              edge={2}
-              faceStyle={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: space.md,
-                paddingVertical: space.sm,
-                paddingHorizontal: space.md,
-                opacity: gone ? 0.55 : racing ? 0.75 : 1,
-              }}
-            >
-              <Text style={{ fontFamily: font.mono, fontSize: 14, color: palette.mutedSteel, width: 36 }}>
-                {gone || racing ? "—" : placeShort(s.rank)}
-              </Text>
-              <View style={{ width: 12, height: 12, borderRadius: radius.pill, backgroundColor: teamColor[s.color] }} />
-              <Text style={{ flex: 1, fontFamily: font.semibold, fontSize: 15, color: palette.porcelain }}>
-                {(() => {
-                  const flag = flagEmoji(countryFor?.(s.playerId));
-                  return flag ? `${flag} ` : "";
-                })()}
-                {nameFor?.(s.playerId) ?? colorLabel(s.color)}
-              </Text>
-              {!gone && canAddFriends && userIdOf(s.playerId) ? <AddFriendButton userId={userIdOf(s.playerId)!} /> : null}
-              <Text
-                style={{
-                  fontFamily: font.mono,
-                  fontSize: 13,
-                  // A paid place is the point of playing a losing game out —
-                  // give it the winner's colour rather than the loss grey.
-                  color: !gone && !racing && stake > 0 && (shares[s.rank - 1] ?? 0) > 0 ? palette.porcelain : palette.mutedSteel,
-                }}
-              >
-                {gone
-                  ? t("game.left")
-                  : racing
-                    ? `${s.finished}/${goal}`
-                    : stake > 0
-                      ? (shares[s.rank - 1] ?? 0) > 0
-                        ? `+${shares[s.rank - 1]}`
-                        : `−${stake}`
-                      : `${s.finished}/${goal}`}
-              </Text>
-            </Surface3D>
-          );
-        })}
-      </View>
-
-      {/* Actions — the ballot when this is an online room, where Rematch has to
-          be agreed rather than announced. Live there is nothing to rematch yet;
-          the offer is to go back and watch the finish, or take the place you
-          have already earned and go. */}
-      <View style={{ gap: space.sm, marginBottom: space.xxl, ...col }}>
-        {live ? (
-          onBackToGame ? <Button label={t("game.watchTheRest")} onPress={onBackToGame} /> : null
-        ) : rematch ? (
-          <RematchBallot state={state} rematch={rematch} nameFor={nameFor} avatarFor={avatarFor} />
-        ) : onRematch ? (
-          <Button label={t("game.rematch")} onPress={onRematch} />
-        ) : null}
-        {onChallenge && !live ? (
-          // The proudest moment in the app: the primary action when there is no
-          // rematch to offer, a second one beside it when there is.
-          <Button
-            label={t("results.challenge")}
-            onPress={onChallenge}
-            variant={rematch || onRematch ? "ghost" : "fill"}
-          />
-        ) : onPlayWithFriends && !live ? (
-          <Button
-            label={t("results.playWithFriends")}
-            onPress={onPlayWithFriends}
-            variant={rematch || onRematch ? "ghost" : "fill"}
-          />
-        ) : null}
-        {/* Below the actions that matter now, above the way out: the reason to
-            open the app tomorrow. Not while watching the rest of a live match. */}
-        {!live ? <ComeBackTomorrow onCollect={onCollect} /> : null}
-        <Button label={t("home.home")} onPress={onHome} variant="ghost" />
-        {footnote ? (
-          <Text style={{ fontFamily: font.regular, fontSize: 13, color: palette.mutedSteel, textAlign: "center" }}>{footnote}</Text>
-        ) : null}
-      </View>
+        <View style={{ gap: sizes.gap, ...sizes.column }}>
+          {live ? null : <ComeBackTomorrow onCollect={onCollect} />}
+          {rematch?.notice && main === "rematch" ? (
+            <Text accessibilityLiveRegion="polite" maxFontSizeMultiplier={1.4} style={{ fontFamily: font.medium, fontSize: 14 * sizes.scale, color: "#D6DDEA", textAlign: "center" }}>
+              {rematch.notice}
+            </Text>
+          ) : null}
+          {main === "vote" || main === "in" || main === "out" ? (
+            <VoteKeys
+              main={main}
+              endsAt={proposal?.endsAt ?? null}
+              accepted={Object.values(said).filter((a) => a === "yes").length}
+              total={Object.keys(said).length}
+              onAnswer={(yes) => rematch?.onAnswer(yes)}
+            />
+          ) : (
+            <WhiteKey label={words[main]} height={sizes.key} textSize={sizes.keyText} icon={picture(main)} onPress={press[main]} />
+          )}
+          {keys.more.length > 0 ? (
+            <View style={{ flexDirection: "row", gap: 10 }}>
+              {keys.more.map((key) => (
+                <View key={key} style={{ flex: key === "home" && keys.more.length > 1 ? 0.56 : 1 }}>
+                  <DarkKey
+                    label={words[key]}
+                    spoken={key === "friends" ? t("results.playWithFriends") : undefined}
+                    tone={key === "leave" ? "red" : "tile"}
+                    height={sizes.low}
+                    scale={sizes.scale}
+                    icon={picture(key)}
+                    onPress={press[key]}
+                  />
+                </View>
+              ))}
+            </View>
+          ) : null}
+        </View>
       </ScrollView>
     </Animated.View>
+  );
+}
+
+interface Seat extends ResultRow {
+  me: boolean;
+  name: string;
+  avatar: string | null;
+  flag: string | null;
+  /** During a vote. Null for a player without a say. */
+  answer: RematchVote | "open" | null;
+  /** The plus, if there is one. */
+  friend: FriendAsk | null;
+  onAdd: () => void;
+}
+
+const signed = (coins: number) => `${coins > 0 ? "+" : "−"}${formatExact(Math.abs(coins))}`;
+
+const ANSWER = { yes: "results.saidYes", no: "results.saidNo", open: "results.saidNothing" } as const;
+
+/** Everything a row shows, in one sentence for a screen reader. */
+function useSpoken({ place, me, name, coins, left, answer }: Seat, more: string | null): string {
+  const t = useT();
+  return [place ? placeShort(place) : null, me ? t("lobby.you") : name, left ? t("game.left") : null, coins !== null ? signed(coins) : null, more, answer ? t(ANSWER[answer]) : null]
+    .filter(Boolean)
+    .join(", ");
+}
+
+function WinnerCard({ seat }: { seat: Seat }) {
+  const t = useT();
+  const { slim, scale } = endSizes(useLayout());
+  const homeLine = seat.coins === null ? t("results.homeCount", { n: seat.home, goal: seat.goal }) : null;
+  const spoken = useSpoken(seat, homeLine);
+  const cup = (slim ? 80 : 104) * scale;
+  return (
+    <Slab
+      rad={26}
+      tone="gold"
+      style={{ marginBottom: (slim ? 8 : 12) * scale }}
+      faceStyle={{ flexDirection: "row", alignItems: "center", gap: 14 * scale, paddingVertical: (slim ? 10 : 16) * scale, paddingHorizontal: (slim ? 12 : 14) * scale }}
+    >
+      <View>
+        <SeatFace avatar={seat.avatar} color={seat.color} size={Math.round((slim ? 70 : 88) * scale)} />
+        {seat.answer ? <VoteMark answer={seat.answer} size={28 * scale} style={{ position: "absolute", right: -7 * scale, top: -4 * scale }} /> : null}
+        {seat.friend ? <FriendBadge size={(slim ? 24 : 27) * scale} state={seat.friend} name={seat.name} onPress={seat.onAdd} style={{ position: "absolute", right: -6 * scale, bottom: -4 * scale }} /> : null}
+      </View>
+      <View accessible accessibilityLabel={spoken} style={{ flex: 1, gap: 7 * scale }}>
+        <Text numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.65} maxFontSizeMultiplier={1.2} style={{ fontFamily: font.display, fontSize: (slim ? 21 : 25) * scale, color: INK }}>
+          {seat.me ? t("results.youWon") : t("stats.nameWon", { name: shortName(seat.name) })}
+        </Text>
+        {seat.coins !== null ? (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            <SquarePiece name="coin" size={25 * scale} />
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={1.2} style={{ flexShrink: 1, fontFamily: font.mono, fontSize: 20 * scale, color: INK }}>
+              {signed(seat.coins)}
+            </Text>
+          </View>
+        ) : (
+          <Text numberOfLines={2} maxFontSizeMultiplier={1.2} style={{ fontFamily: font.semibold, fontSize: 15 * scale, color: INK, opacity: 0.85 }}>
+            {homeLine}
+          </Text>
+        )}
+      </View>
+      <HomePiece name="cup" width={cup} style={{ marginTop: (slim ? -14 : -26) * scale, marginRight: -6 * scale, marginLeft: -12 * scale }} />
+    </Slab>
+  );
+}
+
+function Row({ seat, racing }: { seat: Seat; racing: boolean }) {
+  const t = useT();
+  const { slim, scale } = endSizes(useLayout());
+  const count = { n: seat.home, goal: seat.goal };
+  const below = racing ? t("results.homeRacing", count) : seat.coins === null && !seat.left ? t("results.homeCount", count) : null;
+  const spoken = useSpoken(seat, below);
+  return (
+    <Slab
+      rad={18}
+      edge={5}
+      tone="tile"
+      style={{ marginBottom: (slim ? 9 : 11) * scale }}
+      faceStyle={{ flexDirection: "row", alignItems: "center", gap: 11 * scale, paddingVertical: (slim ? 4 : 7) * scale, paddingHorizontal: 12 * scale, opacity: seat.left ? 0.55 : 1 }}
+    >
+      <PlaceDisc place={seat.place} size={34 * scale} />
+      <View>
+        <SeatFace avatar={seat.avatar} color={seat.color} size={Math.round((slim ? 42 : 50) * scale)} />
+        {seat.answer ? <VoteMark answer={seat.answer} size={21 * scale} style={{ position: "absolute", right: -8 * scale, top: -5 * scale }} /> : null}
+      </View>
+      <View accessible accessibilityLabel={spoken} style={{ flex: 1, gap: 2 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={{ flexShrink: 1, fontFamily: font.semibold, fontSize: 16.5 * scale, color: palette.porcelain }}>
+            {seat.me ? t("lobby.you") : seat.name}
+          </Text>
+          {seat.flag ? (
+            <Text maxFontSizeMultiplier={1.3} style={{ fontSize: 14 * scale }}>
+              {seat.flag}
+            </Text>
+          ) : null}
+        </View>
+        {below ? (
+          <Text numberOfLines={2} maxFontSizeMultiplier={1.3} style={{ fontFamily: font.medium, fontSize: 13 * scale, color: palette.mutedSteel }}>
+            {below}
+          </Text>
+        ) : null}
+      </View>
+      {seat.friend ? <FriendKey scale={scale} state={seat.friend} name={seat.name} onPress={seat.onAdd} /> : null}
+      {seat.coins !== null || seat.left ? (
+        <Text
+          accessibilityElementsHidden
+          importantForAccessibility="no"
+          maxFontSizeMultiplier={1.2}
+          // A paid place is the point of playing a losing game out, so it is gold too.
+          style={{ minWidth: 54 * scale, textAlign: "right", fontFamily: seat.left ? font.medium : font.mono, fontSize: 15 * scale, color: (seat.coins ?? 0) > 0 ? WON : palette.mutedSteel }}
+        >
+          {seat.coins !== null ? signed(seat.coins) : t("game.left")}
+        </Text>
+      ) : null}
+    </Slab>
   );
 }
 
@@ -314,132 +384,49 @@ function useSecondsLeft(endsAt: number | null): number {
   return left;
 }
 
-/**
- * Rematch as a question the whole table answers.
- *
- * With no proposal standing this is just the Rematch button — tapping it opens
- * one. With a proposal standing it becomes the ballot: every seat that still
- * has a say, what they've said, and (for whoever hasn't answered) the two
- * buttons. The seat strip is deliberately the same information for everyone,
- * including the people who have already voted: "am I waiting on anyone, and
- * who" is the only question left on this screen, and it should not need
- * anybody to guess.
- */
-function RematchBallot({
-  state,
-  rematch,
-  nameFor,
-  avatarFor,
-}: {
-  state: GameState;
-  rematch: RematchVoting;
-  nameFor?: (playerId: string) => string | null;
-  avatarFor?: (playerId: string) => string | null;
-}) {
-  const t = useT();
-  const { proposal, myUserId, notice, onPropose, onAnswer } = rematch;
-  const seconds = useSecondsLeft(proposal?.endsAt ?? null);
-  const seats = eligibleSeats(state);
-  const colorOf = (playerId: string) => state.players.find((p) => p.id === playerId)!.color;
-  const labelOf = (playerId: string) => nameFor?.(playerId) ?? colorLabel(colorOf(playerId));
+interface VoteKeysProps {
+  main: "vote" | "in" | "out";
+  endsAt: number | null;
+  accepted: number;
+  total: number;
+  onAnswer: (yes: boolean) => void;
+}
 
-  if (!proposal) {
+/** Yes or no, and once that is answered what was said and how long the others have. */
+function VoteKeys({ main, endsAt, accepted, total, onAnswer }: VoteKeysProps) {
+  const t = useT();
+  const sizes = endSizes(useLayout());
+  const s = useSecondsLeft(endsAt);
+  const left = plural("game.rematchLeft_one", "game.rematchLeft_other", s, { s });
+  const line = (text: string, color: string) => (
+    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={1.2} style={{ fontFamily: font.medium, fontSize: 13.5 * sizes.scale, color }}>
+      {text}
+    </Text>
+  );
+  const head = (text: string, color: string) => (
+    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65} maxFontSizeMultiplier={1.2} style={{ fontFamily: font.display, fontSize: sizes.keyText, color }}>
+      {text}
+    </Text>
+  );
+  if (main === "vote") {
     return (
-      <>
-        <Button label={t("game.rematch")} onPress={onPropose} />
-        {notice ? (
-          <Text style={{ fontFamily: font.regular, fontSize: 13, color: palette.mutedSteel, textAlign: "center" }}>
-            {notice}
-          </Text>
-        ) : null}
-      </>
+      <View style={{ flexDirection: "row", gap: 10 }}>
+        <View style={{ flex: 1 }}>
+          <WhiteKey label={t("game.rematch")} height={sizes.key} onPress={() => onAnswer(true)}>
+            {head(t("game.rematch"), palette.feltCharcoal)}
+            {line(left, "#566074")}
+          </WhiteKey>
+        </View>
+        <View style={{ flex: 1 }}>
+          <DarkKey label={t("common.noThanks")} height={sizes.key} scale={sizes.scale} onPress={() => onAnswer(false)} />
+        </View>
+      </View>
     );
   }
-
-  const myVote = myUserId ? proposal.votes[myUserId] : undefined;
-  const proposer = seats.find((seat) => seat.userId === proposal.byUserId);
-  const accepted = seats.filter((seat) => proposal.votes[seat.userId] === "yes").length;
-
   return (
-    <>
-      <Text style={{ fontFamily: font.semibold, fontSize: 15, color: palette.porcelain, textAlign: "center" }}>
-        {proposal.byUserId === myUserId
-          ? t("game.rematchAsked")
-          : t("game.wantsRematch", { name: proposer ? labelOf(proposer.playerId) : t("game.someone") })}
-      </Text>
-
-      <View style={{ flexDirection: "row", justifyContent: "center", gap: space.lg, paddingVertical: space.xs }}>
-        {seats.map((seat) => {
-          const vote = proposal.votes[seat.userId];
-          const avatar = avatarFor?.(seat.playerId) ?? null;
-          return (
-            // Undecided seats sit back rather than disappear: the empty chair
-            // is the reason the clock is running.
-            <View key={seat.playerId} style={{ alignItems: "center", gap: space.xs, opacity: vote ? 1 : 0.45 }}>
-              <View>
-                {avatar ? (
-                  <AvatarGlyph id={avatar} size={36} />
-                ) : (
-                  <View
-                    style={{
-                      width: 36,
-                      height: 36,
-                      borderRadius: radius.pill,
-                      backgroundColor: teamColor[colorOf(seat.playerId)],
-                    }}
-                  />
-                )}
-                {vote ? (
-                  <View
-                    style={{
-                      position: "absolute",
-                      right: -3,
-                      bottom: -3,
-                      width: 17,
-                      height: 17,
-                      borderRadius: radius.pill,
-                      backgroundColor: vote === "yes" ? teamColor.green : teamColor.red,
-                      alignItems: "center",
-                      justifyContent: "center",
-                      // Cut the badge out of the avatar rather than letting it
-                      // sit on the edge of one.
-                      borderWidth: 2,
-                      borderColor: palette.feltCharcoal,
-                    }}
-                  >
-                    <Text style={{ fontFamily: font.semibold, fontSize: 9, lineHeight: 12, color: palette.porcelain }}>
-                      {vote === "yes" ? "✓" : "✕"}
-                    </Text>
-                  </View>
-                ) : null}
-              </View>
-              <Text
-                numberOfLines={1}
-                style={{ fontFamily: font.medium, fontSize: 11, color: palette.mutedSteel, maxWidth: 68 }}
-              >
-                {labelOf(seat.playerId)}
-              </Text>
-            </View>
-          );
-        })}
-      </View>
-
-      {myVote ? (
-        <Text style={{ fontFamily: font.regular, fontSize: 13, color: palette.mutedSteel, textAlign: "center" }}>
-          {myVote === "yes"
-            ? t("game.rematchWaiting", { accepted, total: seats.length, s: seconds })
-            : t("game.rematchPassed", { s: seconds })}
-        </Text>
-      ) : (
-        <View style={{ flexDirection: "row", gap: space.sm }}>
-          <View style={{ flex: 1 }}>
-            <Button label={t("game.rematchTimer", { s: seconds })} onPress={() => onAnswer(true)} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Button label={t("common.noThanks")} variant="ghost" onPress={() => onAnswer(false)} />
-          </View>
-        </View>
-      )}
-    </>
+    <Slab rad={20} tone="table" faceStyle={{ height: sizes.key - 6, alignItems: "center", justifyContent: "center", gap: 2, paddingHorizontal: 12 }}>
+      {head(t(main === "in" ? "game.rematchIn" : "game.rematchOut"), palette.porcelain)}
+      {line(main === "in" ? plural("game.rematchTally_one", "game.rematchTally_other", s, { accepted, total, s }) : left, palette.mutedSteel)}
+    </Slab>
   );
 }

@@ -21,6 +21,12 @@ export function HomePiece({ name, width, style }: { name: HomePicture; width: nu
   );
 }
 
+/** The same by its height, for a mark beside words. */
+export function TallPiece({ name, height }: { name: HomePicture; height: number }) {
+  const [w, h] = PICTURE_SIZE[name];
+  return <HomePiece name={name} width={(height * w) / h} />;
+}
+
 /** The same, fitted into a square: for a coin or a gem that stands in for a letter. */
 export function SquarePiece({ name, size }: { name: HomePicture; size: number }) {
   return <Image source={HOME_IMAGES[name]} style={{ width: size, height: size }} resizeMode="contain" fadeDuration={0} accessible={false} />;

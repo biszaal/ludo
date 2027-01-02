@@ -41,8 +41,8 @@ export function RemovedPrompt({ stake, onWatch, onHome }: RemovedPromptProps) {
         right: 0,
         top: 0,
         bottom: 0,
-        // Same layer as FinishedPrompt: above the game HUD, below
-        // WinnerCelebration. A removed seat is never also a finished one.
+        // Above the game HUD, below the card of a player who is home
+        // (FinishScreen). A removed seat is never also a finished one.
         zIndex: 45,
         backgroundColor: "rgba(20,23,28,0.93)",
         paddingHorizontal: space.xl,

@@ -1,7 +1,7 @@
 /**
  * What Home, the windows that start a game, the daily bonus, the shop, Settings,
- * Account, Friends and the waiting room show, decided apart from how it is drawn: which picture, which badge,
- * and where the board scene's pieces stand. Pure, so it is tested in Node
+ * Account, Friends, the waiting room and the results show, decided apart from how it is drawn: which
+ * picture, which badge, and where the board scene's pieces stand. Pure, so it is tested in Node
  * (__tests__/homeArt.test.ts).
  */
 
@@ -21,7 +21,7 @@ export type HomePicture =
   | "sound" | "music" | "buzz" | "moves" | "letter" | "bell" | "bars" | "globe" | "book" | "write"
   | "cup" | "safe" | "clock"
   | "gift" | "add" | SeatPicture
-  | "chat" | "talk" | "link" | "bot" | "pair" | "find";
+  | "chat" | "talk" | "link" | "bot" | "pair" | "find" | "crown";
 type SeatPicture = "seatRed" | "seatGreen" | "seatYellow" | "seatBlue" | "seatFree";
 type DayPicture = "day1" | "day2" | "day3" | "day4" | "day5" | "day6";
 
@@ -89,6 +89,7 @@ export const PICTURE_SIZE: Record<HomePicture, [number, number]> = {
   bot: [200, 215],
   pair: [120, 106],
   find: [150, 137],
+  crown: [320, 241],
 };
 
 /** The daily chest: open only once the wallet has said a bonus is waiting. */
