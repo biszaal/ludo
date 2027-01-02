@@ -41,7 +41,7 @@ import { AdSlot, useAdSlotHeight } from "../components/AdSlot";
 import { ContentColumn } from "../components/ContentColumn";
 import { useLayout } from "../lib/useLayout";
 import { applyPendingUpdate } from "../lib/updates";
-import { homeMetrics, HOME_EVENT_STRIP, HOME_GUEST_STRIP } from "../lib/layout";
+import { homeMetrics, HOME_NATURAL, HOME_EVENT_STRIP, HOME_GUEST_STRIP } from "../lib/layout";
 import { useWallet } from "../store/walletStore";
 import { useConfig } from "../store/configStore";
 import { resolveBoardTheme } from "../render/boardThemes";
@@ -519,7 +519,11 @@ export function HomeScreen() {
           from the first frame (and nothing at all for a player with Remove Ads),
           so the hub's budget does not jump when an ad lands. */}
       {adReserve > 0 && (
-        <View style={{ paddingTop: metrics.gap }} onLayout={(e) => setAdBoxH(e.nativeEvent.layout.height)}>
+        // The gap above the banner is fixed, not metrics.gap: the budget
+        // subtracts this box's measured height, and metrics.gap is itself
+        // derived from that budget, so on a tall screen the two chased each
+        // other between two values on every layout pass.
+        <View style={{ paddingTop: Math.round(HOME_NATURAL.gap * scale) }} onLayout={(e) => setAdBoxH(e.nativeEvent.layout.height)}>
           <AdSlot slot="home" />
         </View>
       )}
