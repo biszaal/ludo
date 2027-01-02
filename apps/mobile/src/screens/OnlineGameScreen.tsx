@@ -28,6 +28,7 @@ export function OnlineGameScreen() {
   const lastRoll = useOnlineStore((s) => s.lastRoll);
   const rollSeq = useOnlineStore((s) => s.rollSeq);
   const message = useOnlineStore((s) => s.message);
+  const news = useOnlineStore((s) => s.news);
   const myPlayerId = useOnlineStore((s) => s.myPlayerId);
   const profiles = useOnlineStore((s) => s.profiles);
   const roll = useOnlineStore((s) => s.roll);
@@ -134,16 +135,12 @@ export function OnlineGameScreen() {
       validMoves={validMoves}
       lastRoll={lastRoll}
       rollSeq={rollSeq}
-      message={message}
+      // Spoken, never drawn, so it says who by name rather than by colour.
+      message={myTurn || news ? message : t("status.waitingFor", { name: shortName(profileOf(active.id)?.display_name ?? colorLabel(active.color)) })}
+      news={news}
+      note={autoPilot ? t("game.autopilot") : null}
       canAct={myTurn && !autoPilot && !bustHold}
       bustHold={bustHold}
-      waitingLabel={
-        autoPilot && myTurn
-          ? t("game.autopilot")
-          : t("status.waitingFor", {
-              name: shortName(profileOf(active.id)?.display_name ?? colorLabel(active.color)),
-            })
-      }
       onRoll={() => {
         // GameView only calls this for a die that is the player's to roll.
         markFirstRollDone();

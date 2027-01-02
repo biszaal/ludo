@@ -16,7 +16,10 @@ import { colorLabel, placeWord, t } from "../i18n";
 
 export interface Projection {
   validMoves: Move[];
+  /** Whose turn it is and what they do, in words: for a screen reader. */
   message: string;
+  /** What just happened, when there is something to tell (statusLine.ts). */
+  news: string | null;
   status: "active" | "finished";
   lastRoll: number | null;
 }
@@ -79,9 +82,11 @@ export function project(state: GameState, myPlayerId: string | null): Projection
 
   const win = checkWin(state);
   if (win.finished && win.winnerPlayerId) {
+    const wins = t("status.wins", { color: colorLabel(colorOf(state, win.winnerPlayerId)) });
     return {
       validMoves: [],
-      message: t("status.wins", { color: colorLabel(colorOf(state, win.winnerPlayerId)) }),
+      message: wins,
+      news: wins,
       status: "finished",
       lastRoll,
     };
@@ -91,9 +96,11 @@ export function project(state: GameState, myPlayerId: string | null): Projection
     ? (state.finishedOrder ?? []).indexOf(myPlayerId)
     : -1;
   if (myPlace !== -1) {
+    const done = t("status.youFinished", { place: placeWord(myPlace + 1) });
     return {
       validMoves: [],
-      message: t("status.youFinished", { place: placeWord(myPlace + 1) }),
+      message: done,
+      news: done,
       status: "active",
       lastRoll,
     };
@@ -119,7 +126,8 @@ export function project(state: GameState, myPlayerId: string | null): Projection
     message =
       validMoves.length === 0 ? t("game.noMovesPassing") : t("game.chooseToken");
   }
-  return { validMoves, message, status: "active", lastRoll };
+  const news = bustedDice === null ? null : t(myTurn ? "game.threeSixesForfeit" : "status.busted");
+  return { validMoves, message, news, status: "active", lastRoll };
 }
 
 export function colorOf(state: GameState, playerId: string): PlayerColor {

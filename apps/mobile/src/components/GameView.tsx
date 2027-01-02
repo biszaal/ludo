@@ -24,9 +24,11 @@ import { ChatSheet } from "./ChatSheet";
 import { Dice } from "./Dice";
 import { RollCue } from "./RollCue";
 import { SixCue } from "./SixCue";
+import { StatusLine } from "./StatusLine";
 import { homeArrival } from "../render/boardMoments";
 import { DICE_TONES, type DiceTone } from "../lib/diceSound";
 import { sixCue } from "../lib/sixCue";
+import { spokenStatus, statusLine } from "../lib/statusLine";
 import { setDiceTable } from "../lib/sound";
 import { PauseMenu } from "./PauseMenu";
 import { PlayerChip } from "./PlayerChip";
@@ -53,8 +55,13 @@ import {
   gameColumnWidth,
   gameShape,
   railedBoardSize,
-  reactionStripBottom,
+  railTray,
   stackedBoardSize,
+  TRAY_BOTTOM,
+  TRAY_COLUMNS,
+  trayCell,
+  trayHeight,
+  traySpace,
 } from "../lib/layout";
 import type { ChatEvent } from "../store/onlineStore";
 import type { SeatDie } from "../store/frenzyStore";
@@ -108,8 +115,10 @@ interface GameViewProps {
    * roll draws the swirl, wiping the six the hold exists to let people read.
    */
   bustHold?: boolean;
-  /** Shown in the action area when it's not the local user's turn (and not finished). */
-  waitingLabel?: string | null;
+  /** What just happened, when it is worth a line of its own (lib/statusLine.ts). */
+  news?: string | null;
+  /** Said while somebody else plays, such as a bot holding this player's seat. */
+  note?: string | null;
   onRoll: () => void;
   onSelectToken: (tokenId: string) => void;
   onLeave: () => void;
@@ -218,7 +227,8 @@ export function GameView({
   bustHold = false,
   message,
   canAct,
-  waitingLabel,
+  news = null,
+  note = null,
   onRoll,
   onSelectToken,
   onLeave,
@@ -266,8 +276,6 @@ export function GameView({
     else setOwnPaused(value);
   }, []);
   const [reactionsOpen, setReactionsOpen] = useState(false);
-  // Height of the message and buttons under the board: the strip opens above it.
-  const footerHeight = useRef(0);
   const [chatOpen, setChatOpen] = useState(false);
   // Landscape flips the game screen into its railed form — board flanked by two
   // chip columns, die and buttons in a side rail. See layout.ts for why.
@@ -339,10 +347,6 @@ export function GameView({
   // The first-roll cue: only the local player's own untouched die, this turn.
   // dieIdle already rules out a held die, a roll in flight and a bust hold.
   const rollCue = rollCueFor(firstRollDone, !frenzy && !finished && canAct && !paused && dieIdle);
-  // Whether this game may show the cue's larger roll line. Fixed when the board
-  // opens: the room it needs is then held for the whole game, so the board does
-  // not move on the first roll, and nobody else's layout changes.
-  const [rollLineRoom] = useState(!firstRollDone);
   const goal = tokensToWin(state);
   // Asked by SixCue as a die starts to land, so it always reads this render.
   const cueForSeat = (rollerId: string) => (value: number) =>
@@ -629,18 +633,36 @@ export function GameView({
   // more of the game shows above the sheet. Stacked only: in landscape the
   // board already has the full height.
   const lifted = chatShown && !railed;
-  const lift = useSharedValue(0);
-  const liftBy = useSharedValue(0);
-  const areaTop = useRef(0);
-  const gameTop = useRef(0);
-  const measureLift = () => {
-    liftBy.value = Math.max(0, areaTop.current + gameTop.current - LIFTED_GAP);
+  // The emoji tray makes room for itself the same way, and shrinks the game a
+  // little where sliding is not enough (layout.ts).
+  const trayOpen = reactionsOpen && !!chat && !finished && !removed;
+  const cell = trayCell(height);
+  const place = useRef({ areaTop: 0, areaHeight: 0, gameTop: 0, gameHeight: 0, footer: 0 });
+  const rail = useRef({ area: 0, top: 0, width: 0, buttons: 0 });
+  const gameUp = useSharedValue(0);
+  const gameScale = useSharedValue(1);
+  const topBarShown = useSharedValue(1);
+  /** Send the game to where it belongs now, from wherever it is: opening the chat
+   *  from the tray is one movement. */
+  const settleGame = () => {
+    const at = place.current;
+    const to = lifted
+      ? { up: Math.max(0, at.areaTop + at.gameTop - LIFTED_GAP), scale: 1 }
+      : trayOpen && !railed
+        ? traySpace({ ...at, tray: trayHeight(cell, TRAY_COLUMNS), gap: LIFTED_GAP })
+        : { up: 0, scale: 1 };
+    const timing = { duration: 300, easing: Easing.out(Easing.cubic) };
+    gameUp.value = withTiming(to.up, timing);
+    gameScale.value = withTiming(to.scale, timing);
+    // The bar goes once the game comes up under it.
+    topBarShown.value = withTiming(to.up > Math.max(0, at.gameTop) ? 0 : 1, timing);
   };
-  useEffect(() => {
-    lift.value = withTiming(lifted ? 1 : 0, { duration: 320, easing: Easing.out(Easing.cubic) });
-  }, [lifted, lift]);
-  const liftStyle = useAnimatedStyle(() => ({ transform: [{ translateY: -liftBy.value * lift.value }] }));
-  const topBarStyle = useAnimatedStyle(() => ({ opacity: 1 - lift.value }));
+  useEffect(settleGame, [lifted, trayOpen, railed]);
+  const gameStyle = useAnimatedStyle(() => ({
+    transformOrigin: "top",
+    transform: [{ translateY: -gameUp.value }, { scale: gameScale.value }],
+  }));
+  const topBarStyle = useAnimatedStyle(() => ({ opacity: topBarShown.value }));
 
   // A corner profile for the player whose (rotated) yard sits at this screen
   // corner (empty spacer if that seat isn't in play, e.g. 2-player diagonal).
@@ -856,38 +878,18 @@ export function GameView({
       </View>
   );
 
+  const line = statusLine(t, {
+    finished,
+    rollCue,
+    hint,
+    news,
+    canAct,
+    phase: state.phase,
+    moves: validMoves.length,
+    note,
+  });
   const messageBlock = (
-    <View style={{ gap: space.xs, marginBottom: space.sm, alignItems: "center" }}>
-      <Text accessibilityLiveRegion="polite" style={{ fontFamily: font.medium, fontSize: Math.round(16 * scale), color: palette.porcelain, textAlign: "center" }}>{message}</Text>
-      {/* The row holds the room for the cue's larger line, not a line height on
-          the text: with one set, Android dropped the last word of the Hindi,
-          Nepali and Bengali lines and iOS cut the tops off the letters. 28 fits
-          the tallest language, Urdu on Android. */}
-      <View style={{ minHeight: rollLineRoom ? Math.round(28 * scale) : undefined, justifyContent: "center" }}>
-        <Text
-          style={[
-            { textAlign: "center" },
-            rollCue
-              ? { fontFamily: font.semibold, fontSize: Math.round(16 * scale), color: palette.porcelain }
-              : { fontFamily: font.medium, fontSize: Math.round(13 * scale), color: palette.mutedSteel },
-          ]}
-        >
-          {finished
-            ? " "
-            : rollCue
-              ? t("game.tapDieToRoll")
-              : hint !== undefined
-              ? hint
-              : !canAct
-              ? waitingLabel ?? t("common.waiting")
-              : state.phase === "awaiting-roll"
-                ? t("game.tapDieToRoll")
-                : validMoves.length === 0
-                  ? t("game.noMovesPassing")
-                  : t("game.tapGlowingToken")}
-        </Text>
-      </View>
-    </View>
+    <StatusLine text={line} spoken={spokenStatus(message, line)} loud={rollCue} bright={canAct || hint !== undefined} scale={scale} railed={railed} />
   );
 
   // Reactions, the message bar and menu. Stacked keeps them in the thumb zone
@@ -978,16 +980,24 @@ export function GameView({
       {/* Centered column on tablet so the board and the corner chips share one
           readable width instead of spanning the whole iPad; full-width on phone. */}
       <ContentColumn style={{ flex: 1, paddingHorizontal: space.xl, paddingTop: space.sm, maxWidth: colWidth }}>
-        <Animated.View style={topBarStyle} pointerEvents={lifted ? "none" : "auto"}>
+        <Animated.View style={[{ zIndex: 3 }, topBarStyle]} pointerEvents={lifted ? "none" : "auto"}>
           {topBar}
-          {notice}
+          {/* Over the game, not above it: pushing the board down would move it mid-turn. */}
+          <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: "100%", marginTop: space.xs, alignItems: "center" }}>
+            {notice}
+          </View>
         </Animated.View>
 
         {railed ? (
           // Board flanked by the two chip columns — each chip stays level with
           // the board corner its yard sits in, so a player still reads as
           // seated where they play. Die and actions go in the rail.
-          <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: space.md }}>
+          <View
+            style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: space.md }}
+            onLayout={(e) => {
+              rail.current.area = e.nativeEvent.layout.height;
+            }}
+          >
             <View style={{ width: CHIP_COLUMN, height: boardSize, justifyContent: "space-between", zIndex: 2 }}>
               {cornerChip(TL, { withDice: false })}
               {cornerChip(BL, { withDice: false })}
@@ -1000,13 +1010,26 @@ export function GameView({
               {cornerChip(BR, { withDice: false })}
             </View>
 
-            <View style={{ flex: 1, minWidth: GAME_RAIL_MIN, alignItems: "center", justifyContent: "center", gap: space.md }}>
+            <View
+              style={{ flex: 1, minWidth: GAME_RAIL_MIN, alignItems: "center", justifyContent: "center", gap: space.md }}
+              onLayout={(e) => {
+                rail.current.top = e.nativeEvent.layout.y;
+                rail.current.width = e.nativeEvent.layout.width;
+              }}
+            >
               {/* Stretched so the turn message wraps to the rail's width; left
                   to itself under alignItems:center it sizes to its longest line
                   and spills out of the rail. */}
               <View style={{ alignSelf: "stretch" }}>{messageBlock}</View>
               {railDie}
-              {actionCluster}
+              <View
+                style={{ alignSelf: "stretch" }}
+                onLayout={(e) => {
+                  rail.current.buttons = e.nativeEvent.layout.y;
+                }}
+              >
+                {actionCluster}
+              </View>
             </View>
           </View>
         ) : (
@@ -1014,15 +1037,17 @@ export function GameView({
             <View
               style={{ flex: 1, justifyContent: "center" }}
               onLayout={(e) => {
-                areaTop.current = e.nativeEvent.layout.y;
-                measureLift();
+                place.current.areaTop = e.nativeEvent.layout.y;
+                place.current.areaHeight = e.nativeEvent.layout.height;
+                settleGame();
               }}
             >
               <Animated.View
-                style={liftStyle}
+                style={gameStyle}
                 onLayout={(e) => {
-                  gameTop.current = e.nativeEvent.layout.y;
-                  measureLift();
+                  place.current.gameTop = e.nativeEvent.layout.y;
+                  place.current.gameHeight = e.nativeEvent.layout.height;
+                  settleGame();
                 }}
               >
                 {/* Top-of-board profiles (screen corners), then the board, then
@@ -1045,7 +1070,8 @@ export function GameView({
 
             <View
               onLayout={(e) => {
-                footerHeight.current = e.nativeEvent.layout.height;
+                place.current.footer = e.nativeEvent.layout.height;
+                settleGame();
               }}
             >
               {messageBlock}
@@ -1163,10 +1189,12 @@ export function GameView({
         />
       )}
 
-      {reactionsOpen && chat && !finished && !removed && (
+      {trayOpen && (
         <ReactionBar
           columnWidth={colWidth}
-          bottom={reactionStripBottom(tier, railed ? 0 : footerHeight.current, insets.bottom)}
+          {...(railed
+            ? { bottom: insets.bottom, railWidth: rail.current.width, ...railTray(rail.current.width, rail.current.area - rail.current.top - rail.current.buttons) }
+            : { bottom: insets.bottom + TRAY_BOTTOM, cell, columns: TRAY_COLUMNS })}
           onSend={chat.onSendReaction}
           onClose={() => setReactionsOpen(false)}
         />

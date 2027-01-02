@@ -97,7 +97,9 @@ interface GameStore {
   /** A busted third six is being shown on the roller's own die; the seat has
    *  not changed hands yet and no input should be accepted. */
   bustHold: boolean;
+  /** Whose turn it is, in words; `news` is what just happened (lib/statusLine.ts). */
   message: string;
+  news: string | null;
   /** Player ids controlled by the bot (the trailing seats in "vs AI" mode). */
   botIds: string[];
   /** The last game's setup, so Results can offer an instant rematch. */
@@ -121,6 +123,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
   rollSeq: 0,
   bustHold: false,
   message: "",
+  news: null,
   botIds: [],
   lastConfig: null,
 
@@ -151,6 +154,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       botIds,
       lastConfig: config,
       message: t("status.toRoll", { color: colorLabel(colors[0]!) }),
+      news: null,
     });
     useNav.getState().push("localGame");
     kickBots();
@@ -176,12 +180,14 @@ export const useGameStore = create<GameStore>((set, get) => ({
       // the forfeit read as "my turn vanished", not "I rolled a third six".
       // `state` is deliberately left untouched (still the pre-roll state, still
       // the roller's turn); only the display carries the six.
+      const forfeited = t("status.forfeited", { color: colorLabel(color) });
       set({
         validMoves: [],
         lastRoll: diceValue,
         rollSeq,
         bustHold: true,
-        message: t("status.forfeited", { color: colorLabel(color) }),
+        message: forfeited,
+        news: forfeited,
       });
       clearBustTimer();
       bustTimer = setTimeout(() => {
@@ -194,6 +200,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
           lastRoll: newState.diceValue,
           bustHold: false,
           message: t("status.toRoll", { color: colorLabel(playerColor(newState, newState.currentTurnPlayerId)) }),
+          news: null,
         });
         kickBots();
       }, BUST_HOLD_MS);
@@ -210,6 +217,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
         moves.length === 0
           ? t("status.rolledNoMoves", { color: colorLabel(color), dice: diceValue })
           : t("status.rolledChoose", { color: colorLabel(color), dice: diceValue }),
+      news: null,
     });
 
     scheduleHumanAuto(); // auto-pass (no moves) or auto-play a lone move, for humans
@@ -228,6 +236,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       validMoves: [],
       lastRoll: next.diceValue,
       message: t("status.toRoll", { color: colorLabel(playerColor(next, next.currentTurnPlayerId)) }),
+      news: null,
     });
     kickBots(botStepDelay(state, next));
   },
@@ -244,11 +253,13 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
     const win = checkWin(next);
     if (win.finished && win.winnerPlayerId) {
+      const wins = t("status.wins", { color: colorLabel(playerColor(next, win.winnerPlayerId)) });
       set({
         state: next,
         validMoves: [],
         lastRoll: next.diceValue,
-        message: t("status.wins", { color: colorLabel(playerColor(next, win.winnerPlayerId)) }),
+        message: wins,
+        news: wins,
       });
       return; // game over — no bot kick
     }
@@ -270,6 +281,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
         next.currentTurnPlayerId === before
           ? placed + t("status.rollsAgain", { color: colorLabel(nowColor) })
           : placed + t("status.toRoll", { color: colorLabel(nowColor) }),
+      news: placed.trim() || null,
     });
     kickBots(botStepDelay(state, next));
   },
@@ -285,6 +297,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       bustHold: false,
       botIds: [],
       message: "",
+      news: null,
     });
     useNav.getState().popTo("home");
   },

@@ -90,7 +90,9 @@ interface OnlineStore {
   validMoves: Move[];
   lastRoll: number | null;
   rollSeq: number;
+  /** Whose turn it is, in words; `news` is what just happened (lib/statusLine.ts). */
   message: string;
+  news: string | null;
 
   /** In-room chatter (broadcast-only; cleared on leave). */
   chat: ChatEvent[];
@@ -196,6 +198,7 @@ const INITIAL = {
   rollSeq: 0,
   dealing: false,
   message: "",
+  news: null as string | null,
   chat: [] as ChatEvent[],
   chatSeq: 0,
   chatUnread: 0,
@@ -1933,6 +1936,7 @@ function applyStateNow(
     validMoves: proj.validMoves,
     lastRoll: proj.lastRoll,
     message: proj.message,
+    news: proj.news,
     status: proj.status,
     rollSeq: st.rollSeq + (bump ? 1 : 0),
     turnStartedAt: !active ? null : clockReset ? Date.now() : st.turnStartedAt,
