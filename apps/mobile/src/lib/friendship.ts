@@ -32,6 +32,16 @@ export function relationshipTo(rows: FriendshipRow[], me: string | null, other: 
   return row.requester_user_id === me ? { kind: "outgoing", id: row.id } : { kind: "incoming", id: row.id };
 }
 
+/** What the plus beside a player shows: a plus, or the tick that they were asked. */
+export type FriendAsk = "add" | "asked";
+
+/** Null for a friend, for the player themself, and before anybody is signed in. */
+export function friendAsk(rows: FriendshipRow[], me: string | null, other: string): FriendAsk | null {
+  if (!me || me === other) return null;
+  const { kind } = relationshipTo(rows, me, other);
+  return kind === "friends" ? null : kind === "outgoing" ? "asked" : "add";
+}
+
 /** Accepted friends' user ids from the local user's viewpoint. */
 export function acceptedFriendIds(rows: FriendshipRow[], me: string | null): string[] {
   if (!me) return [];

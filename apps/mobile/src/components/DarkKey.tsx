@@ -11,10 +11,14 @@ export const DANGER = "#FF9C93";
 
 interface DarkKeyProps {
   label: string;
+  /** What a screen reader says, when it is more than the key has room for. */
+  spoken?: string;
   /** Face and under-edge together. */
   height: number;
   scale: number;
   color?: string;
+  /** Red to leave a game that goes on without you. */
+  tone?: "tile" | "red";
   /** A mark before the words. */
   icon?: ReactNode;
   disabled?: boolean;
@@ -23,13 +27,13 @@ interface DarkKeyProps {
   onPress: () => void;
 }
 
-export function DarkKey({ label, height, scale, color = palette.porcelain, icon, disabled = false, working = false, onPress }: DarkKeyProps) {
+export function DarkKey({ label, spoken = label, height, scale, color = palette.porcelain, tone = "tile", icon, disabled = false, working = false, onPress }: DarkKeyProps) {
   const inert = disabled || working;
   const edge = 5;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: inert, busy: working }} disabled={inert} onPress={onPress}>
+    <Pressable accessibilityRole="button" accessibilityLabel={spoken} accessibilityState={{ disabled: inert, busy: working }} disabled={inert} onPress={onPress}>
       {({ pressed }) => (
-        <Slab rad={18} edge={edge} tone="tile" pressed={pressed} faceStyle={{ minHeight: height - edge, flexDirection: "row", gap: 9, alignItems: "center", justifyContent: "center", paddingHorizontal: 10, overflow: "hidden" }}>
+        <Slab rad={18} edge={edge} tone={tone} pressed={pressed} faceStyle={{ minHeight: height - edge, flexDirection: "row", gap: 9, alignItems: "center", justifyContent: "center", paddingHorizontal: 10, overflow: "hidden" }}>
           {working ? <WorkingSheen color={color} /> : null}
           {icon}
           <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={1.3} style={{ flexShrink: 1, fontFamily: font.semibold, fontSize: 16 * scale, color, opacity: disabled && !working ? 0.5 : 1 }}>

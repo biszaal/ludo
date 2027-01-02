@@ -3,7 +3,7 @@
  * bonus, of the shop, of Settings, of Account and of Friends: the chest, the mode tiles' pictures, the
  * bottom bar, the coin, the gem, the gear, the pictures on the choices (mode, entry, who is
  * playing), the daily coins, the gem packs, the ad screen, the keys of Settings, the
- * doors of Account and the seats of Friends. Our own models (shader.glsl, one block each), path-traced in headless
+ * doors of Account, the seats of Friends and the waiting room, the winner's crown. Our own models (shader.glsl, one block each), path-traced in headless
  * Chrome like the reaction emojis.
  *
  *   node scripts/home3d/render.mjs             all of them (under a minute on an M-series Mac)
@@ -44,7 +44,8 @@ const PIECES = {
   room: { width: 440, size: 760, half: 1.7, tgt: [0.05, 1.2, 0] },
   home: { width: 150, yaw: 26, half: 1.45, tgt: [0, 0.92, 0] },
   shop: { width: 150, yaw: -22, half: 1.35, tgt: [0, 0.98, 0] },
-  friends: { width: 150, half: 1.25, tgt: [0.05, 0.9, 0] },
+  // Also on top of the window that invites friends.
+  friends: { width: 380, size: 640, half: 1.25, tgt: [0.05, 0.9, 0] },
   // The bottom bar's pawn also stands on the window that asks for a name.
   you: { width: 410, size: 760, half: 1.25, tgt: [0, 1, 0] },
   coin: { width: 140, yaw: -24, pitch: 12, half: 1.15, tgt: [0, 1, 0], ...loose },
@@ -101,6 +102,16 @@ const PIECES = {
   seatYellow: { width: 380, ...seat },
   seatBlue: { width: 380, ...seat },
   seatFree: { width: 380, ...seat },
+  // The waiting room: WhatsApp, the message bar, the link, a computer player, the two pawns on
+  // the white key, and a seat that quick match is still looking for somebody for.
+  chat: { width: 110, ...key },
+  talk: { width: 110, ...key },
+  link: { width: 110, ...key },
+  bot: { width: 200, half: 1.45, tgt: [0, 1, 0] },
+  pair: { width: 120, half: 1.25, tgt: [0.05, 0.9, 0] },
+  find: { width: 150, ...key },
+  // On the winner's head, when a player wins.
+  crown: { width: 320, pitch: 14, half: 1.38, tgt: [0, 0.78, 0], size: 700, shadow: false },
 };
 
 const all = Object.keys(PIECES);

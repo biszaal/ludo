@@ -139,7 +139,7 @@ interface BoardProps {
 }
 
 /** Quarter-turns (90° CW) needed to bring each yard to the bottom-left. */
-const VIEW_QUARTER: Record<PlayerColor, number> = { red: 3, green: 2, yellow: 1, blue: 0 };
+export const VIEW_QUARTER: Record<PlayerColor, number> = { red: 3, green: 2, yellow: 1, blue: 0 };
 
 interface Spot {
   x: number;

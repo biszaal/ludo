@@ -14,6 +14,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { CoinGlyph } from "../components/CoinsPill";
 import { GemGlyph } from "../components/GemGlyph";
 import { GameView, type GameChat } from "../components/GameView";
+import type { Bubble } from "../lib/chat";
 import { resolveEmoji } from "../lib/emoji";
 import { firstGameHint } from "../lib/firstGameFlow";
 import { playSound } from "../lib/sound";
@@ -48,7 +49,7 @@ export function GameScreen() {
   const firstReward = useConfig((s) => s.config.event.firstGameReward);
 
   // Local reactions-only chat: my emoji bubbles on my chip, with its voice.
-  const [myBubble, setMyBubble] = useState<{ value: string; kind: "reaction"; seq: number } | null>(null);
+  const [myBubble, setMyBubble] = useState<Bubble | null>(null);
 
   if (!state) return null;
 
@@ -72,7 +73,7 @@ export function GameScreen() {
           onSendReaction: (value) => {
             const spec = resolveEmoji(value);
             if (spec) playSound(spec.sound);
-            setMyBubble({ value, kind: "reaction", seq: (myBubble?.seq ?? 0) + 1 });
+            setMyBubble({ value, kind: "reaction", seq: (myBubble?.seq ?? 0) + 1, at: Date.now() });
           },
           onSendMessage: () => false,
           reactionsOnly: true,
