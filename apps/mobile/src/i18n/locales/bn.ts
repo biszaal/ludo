@@ -83,7 +83,6 @@ export const bn: Strings = {
   "home.dailyBonusReady": "দৈনিক বোনাস তৈরি",
   "home.claiming": "নেওয়া হচ্ছে…",
   "home.backTomorrow": "কাল আবার আসুন",
-  "home.openToClaim": "প্রথম দিনটি নিতে খুলুন",
   "home.alreadyClaimed": "আজকের বোনাস নেওয়া হয়ে গেছে। কাল আবার আসুন।",
   "home.keepStreak": "ধারা ধরে রাখতে কাল আবার আসুন",
   "home.gotCode": "বন্ধুর কাছ থেকে কোড পেয়েছেন?",
@@ -454,7 +453,7 @@ export const bn: Strings = {
   "coins.getCoins": "কয়েন নিন",
   "coins.needCoins": "কয়েন দরকার",
   "coins.outOfCoins": "কয়েন শেষ",
-  "coins.enoughForOneGame": "আরেকটি খেলার জন্য এটুকুই যথেষ্ট",
+  "coins.enoughForOneGame": "আরেকটি খেলার জন্য যথেষ্ট",
   "coins.watchAd": "বিজ্ঞাপন দেখুন",
   "coins.watchAdToPlayFree": "বিনামূল্যে খেলতে বিজ্ঞাপন দেখুন",
   "coins.watchAdForEntry": "প্রবেশ ফির জন্য বিজ্ঞাপন দেখুন",
@@ -611,6 +610,12 @@ export const bn: Strings = {
   "account.continueWith": "{provider} দিয়ে {action}",
   "friends.retryInvite": "আমন্ত্রণ আবার পাঠান",
   "coins.adSubtitle": "কয়েনের জন্য একটি ছোট ভিডিও",
+  "coins.dayReady": "দিন {day} তৈরি",
+  "coins.tomorrowPays": "কাল: {prize}",
+  "coins.tradeGems": "রত্ন বদলান",
+  "coins.perGem": "প্রতি রত্নে {coins} কয়েন",
+  "coins.inviteFriend": "বন্ধুকে আমন্ত্রণ জানান",
+  "coins.friendPlays": "ওরা {games}টি গেম শেষ করলে",
   "coins.rewardOnWay": "পুরস্কার আসছে — একটু পরেই দেখা যাবে",
   "game.rollTheDice": "ছক্কা ফেলুন",
   "game.reactions": "রিঅ্যাকশন",
@@ -815,7 +820,6 @@ export const bn: Strings = {
   "react.sleepy": "ঘুম",
   "react.loveIt": "দারুণ লাগল",
 
-  "coins.streakOpen": "দিন {day}-এর ধারা — নিতে খুলুন",
 
   "notify.bonusBodyStreak": "আপনার ধারার দিন {day} অপেক্ষা করছে। একদিন বাদ গেলে আবার শুরু থেকে।",
 

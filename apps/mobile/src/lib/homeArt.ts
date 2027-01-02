@@ -14,7 +14,7 @@ export type HomePicture =
   | "home" | "shop" | "friends" | "you"
   | "coin" | "gem" | "gear"
   | "classic" | "blitz" | "frenzy"
-  | "free" | "coins1" | "coins2" | "coins3"
+  | "free" | "coins1" | "coins2" | "coins3" | "hoard"
   | "people2" | "people3" | "people4"
   | "bots2" | "bots3" | "bots4"
   | DayPicture | "gems1" | "gems2" | "gems3" | "adScreen"
@@ -45,6 +45,7 @@ export const PICTURE_SIZE: Record<HomePicture, [number, number]> = {
   coins1: [197, 99],
   coins2: [266, 152],
   coins3: [300, 226],
+  hoard: [500, 388],
   people2: [190, 124],
   people3: [240, 143],
   people4: [290, 168],

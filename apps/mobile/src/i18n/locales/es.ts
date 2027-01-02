@@ -85,7 +85,6 @@ export const es: Strings = {
   "home.dailyBonusReady": "Bono diario listo",
   "home.claiming": "Reclamando…",
   "home.backTomorrow": "Vuelve mañana",
-  "home.openToClaim": "Ábrelo para reclamar tu primer día",
   "home.alreadyClaimed": "El bono de hoy ya está reclamado. Vuelve mañana.",
   "home.keepStreak": "Vuelve mañana para mantener la racha",
   "home.gotCode": "¿Tienes el código de un amigo?",
@@ -457,7 +456,7 @@ export const es: Strings = {
   "coins.getCoins": "Conseguir monedas",
   "coins.needCoins": "Faltan monedas",
   "coins.outOfCoins": "Sin monedas",
-  "coins.enoughForOneGame": "Esto alcanza para una partida más",
+  "coins.enoughForOneGame": "Alcanza para una partida más",
   "coins.watchAd": "Ver un anuncio",
   "coins.watchAdToPlayFree": "Ve un anuncio y juega gratis",
   "coins.watchAdForEntry": "Ve un anuncio para cubrir la entrada",
@@ -614,6 +613,12 @@ export const es: Strings = {
   "account.continueWith": "{action} con {provider}",
   "friends.retryInvite": "Reintentar invitación",
   "coins.adSubtitle": "Un video corto por monedas",
+  "coins.dayReady": "El día {day} está listo",
+  "coins.tomorrowPays": "Mañana: {prize}",
+  "coins.tradeGems": "Cambiar gemas",
+  "coins.perGem": "{coins} monedas por gema",
+  "coins.inviteFriend": "Invita a un amigo",
+  "coins.friendPlays": "Cuando termine {games} partidas",
   "coins.rewardOnWay": "Tu recompensa va en camino — aparecerá enseguida",
   "game.rollTheDice": "Lanzar el dado",
   "game.reactions": "Reacciones",
@@ -645,7 +650,7 @@ export const es: Strings = {
   "error.dismissInvite": "Descartar invitación",
 
   "coins.neverAffectsPlay":
-    "Las monedas sirven para entrar a partidas y desbloquear artículos. Nunca influyen en cómo se desarrolla una partida.",
+    "Las monedas sirven para entrar a partidas y desbloquear artículos. Nunca influyen en el juego.",
   "gems.neverAffectsPlay":
     "Las gemas desbloquean artículos especiales y se cambian por monedas. Nunca influyen en cómo se desarrolla una partida.",
   "promo.fromUs": "Más del equipo de Ludo",
@@ -818,7 +823,6 @@ export const es: Strings = {
   "react.sleepy": "Sueño",
   "react.loveIt": "Me encanta",
 
-  "coins.streakOpen": "Día {day} de racha — ábrelo para reclamar",
 
   "notify.bonusBodyStreak": "El día {day} de tu racha te espera. Si faltas un día, vuelve a empezar.",
 

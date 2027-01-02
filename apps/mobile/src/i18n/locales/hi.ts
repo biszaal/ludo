@@ -88,7 +88,6 @@ export const hi: Strings = {
   "home.dailyBonusReady": "रोज़ का बोनस तैयार",
   "home.claiming": "लिया जा रहा है…",
   "home.backTomorrow": "कल फिर आएँ",
-  "home.openToClaim": "पहला दिन लेने के लिए खोलें",
   "home.alreadyClaimed": "आज का बोनस ले लिया गया है। कल फिर आएँ।",
   "home.keepStreak": "सिलसिला बनाए रखने के लिए कल फिर आएँ",
   "home.gotCode": "दोस्त से कोड मिला है?",
@@ -459,7 +458,7 @@ export const hi: Strings = {
   "coins.getCoins": "सिक्के लें",
   "coins.needCoins": "सिक्के चाहिए",
   "coins.outOfCoins": "सिक्के खत्म",
-  "coins.enoughForOneGame": "एक और खेल के लिए इतने काफ़ी हैं",
+  "coins.enoughForOneGame": "एक और खेल के लिए काफ़ी",
   "coins.watchAd": "विज्ञापन देखें",
   "coins.watchAdToPlayFree": "मुफ़्त खेलने के लिए विज्ञापन देखें",
   "coins.watchAdForEntry": "एंट्री के लिए विज्ञापन देखें",
@@ -616,6 +615,12 @@ export const hi: Strings = {
   "account.continueWith": "{provider} से {action}",
   "friends.retryInvite": "बुलावा फिर भेजें",
   "coins.adSubtitle": "सिक्कों के लिए एक छोटा वीडियो",
+  "coins.dayReady": "दिन {day} तैयार है",
+  "coins.tomorrowPays": "कल: {prize}",
+  "coins.tradeGems": "रत्न बदलें",
+  "coins.perGem": "हर रत्न पर {coins} सिक्के",
+  "coins.inviteFriend": "दोस्त को बुलाएं",
+  "coins.friendPlays": "जब वे {games} गेम पूरे करें",
   "coins.rewardOnWay": "इनाम आ रहा है — थोड़ी देर में दिखेगा",
   "game.rollTheDice": "पासा फेंकें",
   "game.reactions": "रिएक्शन",
@@ -820,7 +825,6 @@ export const hi: Strings = {
   "react.sleepy": "नींद",
   "react.loveIt": "बहुत पसंद",
 
-  "coins.streakOpen": "दिन {day} का सिलसिला — लेने के लिए खोलें",
 
   "notify.bonusBodyStreak": "आपके सिलसिले का दिन {day} इंतज़ार कर रहा है। एक दिन छूटा तो फिर शुरू से।",
 

@@ -573,7 +573,19 @@ export function HomeScreen() {
           onClose={savePrompt.dismiss}
         />
       )}
-      {coinsSheet && <GetCoinsSheet onClose={() => setCoinsSheet(false)} onDailyBonus={() => { setCoinsSheet(false); setBonusSheet(true); }} />}
+      {coinsSheet && (
+        <GetCoinsSheet
+          onClose={() => setCoinsSheet(false)}
+          onDailyBonus={() => {
+            setCoinsSheet(false);
+            setBonusSheet(true);
+          }}
+          onSpin={() => {
+            setCoinsSheet(false);
+            setSpinSheet(true);
+          }}
+        />
+      )}
       {bonusSheet && (
         <DailyBonusSheet
           onClose={() => {

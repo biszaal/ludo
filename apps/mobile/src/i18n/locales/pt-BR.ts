@@ -83,7 +83,6 @@ export const ptBR: Strings = {
   "home.dailyBonusReady": "Bônus diário pronto",
   "home.claiming": "Resgatando…",
   "home.backTomorrow": "Volte amanhã",
-  "home.openToClaim": "Abra para resgatar o primeiro dia",
   "home.alreadyClaimed": "O bônus de hoje já foi resgatado. Volte amanhã.",
   "home.keepStreak": "Volte amanhã para manter a sequência",
   "home.gotCode": "Recebeu um código de um amigo?",
@@ -612,6 +611,12 @@ export const ptBR: Strings = {
   "account.continueWith": "{action} com {provider}",
   "friends.retryInvite": "Tentar convite de novo",
   "coins.adSubtitle": "Um vídeo curto por moedas",
+  "coins.dayReady": "O dia {day} está pronto",
+  "coins.tomorrowPays": "Amanhã: {prize}",
+  "coins.tradeGems": "Trocar gemas",
+  "coins.perGem": "{coins} moedas por gema",
+  "coins.inviteFriend": "Convide um amigo",
+  "coins.friendPlays": "Quando terminar {games} partidas",
   "coins.rewardOnWay": "Sua recompensa está a caminho — aparece já já",
   "game.rollTheDice": "Jogar o dado",
   "game.reactions": "Reações",
@@ -643,7 +648,7 @@ export const ptBR: Strings = {
   "error.dismissInvite": "Dispensar convite",
 
   "coins.neverAffectsPlay":
-    "As moedas servem para entrar nas partidas e desbloquear itens. Nunca influenciam o andamento de uma partida.",
+    "As moedas servem para entrar nas partidas e desbloquear itens. Nunca influenciam o jogo.",
   "gems.neverAffectsPlay":
     "As gemas desbloqueiam itens especiais e viram moedas. Nunca influenciam o andamento de uma partida.",
   "promo.fromUs": "Mais da equipe do Ludo",
@@ -816,7 +821,6 @@ export const ptBR: Strings = {
   "react.sleepy": "Sono",
   "react.loveIt": "Amei",
 
-  "coins.streakOpen": "Dia {day} da sequência — abra para resgatar",
 
   "notify.bonusBodyStreak": "O dia {day} da sua sequência está esperando. Se faltar um dia, ela recomeça.",
 

@@ -1,5 +1,5 @@
 import { inviteUrl, codeFromUrl, friendCodeFromUrl, friendInviteUrl, whatsappSendUrl } from "./inviteLinks";
-import { challengeShareMessage } from "./referrals";
+import { challengeShareMessage, friendShareMessage } from "./referrals";
 import { trackProductEvent } from "./analytics";
 import { t } from "../i18n";
 /**
@@ -67,18 +67,24 @@ export async function inviteRoomOnWhatsApp(code: string, stake = 0): Promise<voi
  * programme on its existing rules (link source, 0084), so this adds no new way
  * to earn coins. The coin line appears only while the programme is on.
  */
-export async function shareChallenge(): Promise<void> {
+export const shareChallenge = () => shareFriendLink(challengeShareMessage);
+
+/** The player's friend link, from the Get coins window. False when there is no code to share. */
+export const shareFriendCode = () => shareFriendLink(friendShareMessage);
+
+async function shareFriendLink(say: typeof friendShareMessage): Promise<boolean> {
   if (!useFriends.getState().myCode) await useFriends.getState().loadMyCode();
   const code = useFriends.getState().myCode;
-  if (!code) return;
+  if (!code) return false;
   const name = useProfile.getState().displayName;
   const rewardOn = useReferrals.getState().data?.config.enabled === true;
   try {
-    const result = await Share.share({ message: challengeShareMessage(t, name, code, friendInviteUrl(code), rewardOn) });
+    const result = await Share.share({ message: say(t, name, code, friendInviteUrl(code), rewardOn) });
     if (result.action === Share.sharedAction) trackProductEvent("invite_shared");
   } catch {
     // dismissed, or nothing to share to
   }
+  return true;
 }
 
 export async function copyCode(code: string): Promise<void> {

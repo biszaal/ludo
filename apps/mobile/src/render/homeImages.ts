@@ -29,6 +29,7 @@ export const HOME_IMAGES: Record<HomePicture, ImageSourcePropType> = {
   coins1: require("../../assets/images/home/coins1.webp"),
   coins2: require("../../assets/images/home/coins2.webp"),
   coins3: require("../../assets/images/home/coins3.webp"),
+  hoard: require("../../assets/images/home/hoard.webp"),
   people2: require("../../assets/images/home/people2.webp"),
   people3: require("../../assets/images/home/people3.webp"),
   people4: require("../../assets/images/home/people4.webp"),

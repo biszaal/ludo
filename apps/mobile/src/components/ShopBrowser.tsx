@@ -6,7 +6,7 @@
  * What is owned, worn and for sale comes from lib/useCosmetics.
  */
 
-import { useCallback, useMemo, useState, type ComponentProps, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ComponentProps, type ReactNode } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { BuyWindow } from "./BuyWindow";
 import { GemsSection } from "./GemsSection";
@@ -67,10 +67,14 @@ export function ShopBrowser({ bottomInset, onGetCoins }: { bottomInset: number; 
   const getMoney = (currency: PriceCurrency) => {
     if (currency === "coins") return onGetCoins();
     // Straight to where gems come from, as the gem pill does.
-    setPicked(null);
-    setPreview(null);
     setTab("gems");
   };
+  // Wherever that was asked for: the Get coins window goes there too, from over these two.
+  useEffect(() => {
+    if (tab !== "gems") return;
+    setPicked(null);
+    setPreview(null);
+  }, [tab]);
 
   const bought = (it: Tried) => {
     setWithSet(false);

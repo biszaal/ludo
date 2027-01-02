@@ -87,7 +87,6 @@ export const ur: Strings = {
   "home.dailyBonusReady": "روزانہ بونس تیار",
   "home.claiming": "لیا جا رہا ہے…",
   "home.backTomorrow": "کل پھر آئیں",
-  "home.openToClaim": "پہلا دن لینے کے لیے کھولیں",
   "home.alreadyClaimed": "آج کا بونس لیا جا چکا ہے۔ کل پھر آئیں۔",
   "home.keepStreak": "سلسلہ برقرار رکھنے کے لیے کل پھر آئیں",
   "home.gotCode": "دوست سے کوڈ ملا ہے؟",
@@ -458,7 +457,7 @@ export const ur: Strings = {
   "coins.getCoins": "سکے لیں",
   "coins.needCoins": "سکے چاہئیں",
   "coins.outOfCoins": "سکے ختم",
-  "coins.enoughForOneGame": "ایک اور کھیل کے لیے اتنے کافی ہیں",
+  "coins.enoughForOneGame": "ایک اور کھیل کے لیے کافی",
   "coins.watchAd": "اشتہار دیکھیں",
   "coins.watchAdToPlayFree": "مفت کھیلنے کے لیے اشتہار دیکھیں",
   "coins.watchAdForEntry": "داخلہ فیس کے لیے اشتہار دیکھیں",
@@ -615,6 +614,12 @@ export const ur: Strings = {
   "account.continueWith": "{provider} سے {action}",
   "friends.retryInvite": "بلاوا دوبارہ بھیجیں",
   "coins.adSubtitle": "سکوں کے لیے ایک مختصر ویڈیو",
+  "coins.dayReady": "دن {day} تیار ہے",
+  "coins.tomorrowPays": "کل: {prize}",
+  "coins.tradeGems": "جواہر بدلیں",
+  "coins.perGem": "ہر جوہر پر {coins} سکے",
+  "coins.inviteFriend": "دوست کو بلائیں",
+  "coins.friendPlays": "جب وہ {games} گیمز مکمل کریں",
   "coins.rewardOnWay": "انعام آ رہا ہے — تھوڑی دیر میں نظر آئے گا",
   "game.rollTheDice": "پانسہ پھینکیں",
   "game.reactions": "ری ایکشن",
@@ -819,7 +824,6 @@ export const ur: Strings = {
   "react.sleepy": "نیند",
   "react.loveIt": "بہت پسند",
 
-  "coins.streakOpen": "دن {day} کا سلسلہ — لینے کے لیے کھولیں",
 
   "notify.bonusBodyStreak": "آپ کے سلسلے کا دن {day} منتظر ہے۔ ایک دن چھوٹا تو پھر شروع سے۔",
 

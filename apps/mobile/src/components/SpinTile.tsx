@@ -16,7 +16,7 @@ import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat
 import { useFullMotion } from "../lib/useMotion";
 import { LOADING_BAR, rewardTile, Slab, slabSink } from "./Slab";
 import { MiniWheel } from "./SpinWheel";
-import { formatCountdown, tileTickMs, tileView, type SpinState } from "../lib/spin";
+import { formatCountdown, tileTickMs, tileView, wheelName, type SpinState } from "../lib/spin";
 import { useSpin } from "../store/spinStore";
 import { font, palette } from "../theme";
 import { useT } from "../i18n";
@@ -55,10 +55,7 @@ export function SpinTile({ state, onPress, height }: SpinTileProps) {
   let mono = false;
   if (view.kind === "ready") {
     title = t("spin.tileReadyTitle");
-    detail =
-      wheel === "firstGame"
-        ? t("spin.source.first")
-        : t("spin.tileWheel", { tier: t(`spin.tier.${wheel === "gold" || wheel === "bronze" ? wheel : "silver"}`) });
+    detail = wheelName(wheel, t);
   } else if (view.kind === "locked") {
     title = t("spin.tileLockedTitle");
     detail = t("spin.tileLockedSub");
