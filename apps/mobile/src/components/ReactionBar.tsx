@@ -14,13 +14,14 @@ import { EMOJIS } from "../lib/emoji";
 import { playSound, warmReactionSound } from "../lib/sound";
 import { tapLight } from "../lib/haptics";
 import { TRAY_EDGE, TRAY_PAD } from "../lib/layout";
-import { radius, space } from "../theme";
+import { depth, radius, space } from "../theme";
 import { useT } from "../i18n";
 
 /** At most; it gives way to the button on a narrow phone. */
 const PICTURE = 52;
 /** On a tablet the strip stops growing here, above the button that opened it. */
 const STRIP_MAX_WIDTH = 448;
+const ROOM = depth.shadowRoom.padding;
 
 interface ReactionBarProps {
   /** The game's own column: the strip lines up with its left edge, not the
@@ -43,11 +44,12 @@ export function ReactionBar({ columnWidth, bottom, cell, columns, railWidth, onS
     <View style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, zIndex: 20 }}>
       <Pressable accessibilityLabel={t("react.close")} style={{ flex: 1 }} onPress={onClose} />
       <Animated.View
+        needsOffscreenAlphaCompositing
         entering={arrive(FadeIn.duration(140).easing(Easing.out(Easing.cubic)))}
         exiting={FadeOut.duration(120)}
         // A tap beside the strip still reaches the backdrop and closes it.
         pointerEvents="box-none"
-        style={{ position: "absolute", bottom, width: "100%", maxWidth: columnWidth, alignSelf: "center", paddingHorizontal: space.xl, alignItems: railWidth ? "flex-end" : "flex-start" }}
+        style={{ position: "absolute", bottom: bottom - ROOM, paddingVertical: ROOM, width: "100%", maxWidth: columnWidth, alignSelf: "center", paddingHorizontal: space.xl, alignItems: railWidth ? "flex-end" : "flex-start" }}
       >
         <Surface3D
           rad={radius.lg}

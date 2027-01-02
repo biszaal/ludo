@@ -76,7 +76,7 @@ export function ScreenStack() {
   // whole tab set, it holds still while the screens above it cross-fade.
   return (
     <View style={{ flex: 1, backgroundColor: palette.tableBlue }}>
-      <Animated.View key={top.key} style={{ flex: 1 }} entering={arrive(entering)} exiting={focusOut}>
+      <Animated.View key={top.key} needsOffscreenAlphaCompositing style={{ flex: 1 }} entering={arrive(entering)} exiting={focusOut}>
         {Screen ? <Screen /> : null}
       </Animated.View>
       {stackShowsDock(top.name) ? <TabDock current={top.name} /> : null}

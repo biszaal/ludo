@@ -49,6 +49,7 @@ import { useWallet } from "./src/store/walletStore";
 import { useGifts } from "./src/store/giftStore";
 import { resumeAds, watchAdsStart } from "./src/lib/ads/startWhenClear";
 import { watchAfterGameAd } from "./src/lib/ads/afterGameAd";
+import { syncServerGameCount } from "./src/lib/ads/serverGames";
 import { initProfileSync } from "./src/net/profileSync";
 import { initPurchases, syncPurchasesUser } from "./src/lib/purchases";
 import { ensureSignedIn } from "./src/net/api";
@@ -108,6 +109,7 @@ export default function App() {
     // start-up opens system prompts, so a new player's waits until they are
     // past the first-run screens (lib/ads/startWhenClear.ts).
     useAds.getState().bumpSession();
+    void syncServerGameCount();
     const stopAdsStart = watchAdsStart();
     // The end-of-game interstitial plays on Home after a game is left, never on
     // the board (lib/ads/afterGameAd).

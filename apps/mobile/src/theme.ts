@@ -89,4 +89,7 @@ export const depth = {
     shadowOffset: { width: 0, height: 4 },
     elevation: 6,
   },
+  /** Room for that shadow around a view that fades (__tests__/fading.test.ts):
+   *  outside the view's own edges it would be cut off. Moves nothing. */
+  shadowRoom: { margin: -16, padding: 16 },
 } as const;

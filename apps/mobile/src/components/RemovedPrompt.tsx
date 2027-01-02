@@ -34,6 +34,7 @@ export function RemovedPrompt({ stake, onWatch, onHome }: RemovedPromptProps) {
 
   return (
     <Animated.View
+      needsOffscreenAlphaCompositing
       entering={arrive(FadeIn.duration(280))}
       style={{
         position: "absolute",
@@ -73,6 +74,7 @@ export function RemovedPrompt({ stake, onWatch, onHome }: RemovedPromptProps) {
       </Animated.View>
 
       <Animated.View
+        needsOffscreenAlphaCompositing
         entering={arrive(FadeIn.delay(360).duration(280))}
         style={{ gap: space.sm, width: "100%", maxWidth, alignSelf: "center" }}
       >

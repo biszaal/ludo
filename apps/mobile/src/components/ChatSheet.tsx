@@ -197,6 +197,7 @@ export function ChatSheet({
           would be drawn outside its parent, where a screen reader loses it. */}
       <Animated.View style={[{ width: "100%", maxWidth, marginBottom: -BEHIND_KEYBOARD }, riseStyle]}>
         <Animated.View
+          needsOffscreenAlphaCompositing
           entering={arrive(full ? SlideInDown.duration(260).easing(Easing.out(Easing.cubic)) : FadeIn.duration(140))}
           exiting={full ? SlideOutDown.duration(220).easing(Easing.in(Easing.quad)) : FadeOut.duration(120)}
         >
