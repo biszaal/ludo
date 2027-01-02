@@ -65,18 +65,20 @@ Roll, race, and knock rivals back to the yard. Quick match in seconds, private r
 **Description** — see [Description body](#description-body) below; identical on
 both stores.
 
-**What's New in 1.3.7** — the same text on both stores (389 of Google
-Play's 500 characters). It replaces the spin-wheel text, which has been live
-since 1.3.4.
+**What's New in 1.3.7** — the same text on both stores (461 of Google
+Play's 500 characters; draft of 2 Jan 2027, waiting for approval). It replaces
+the spin-wheel text, which has been live since 1.3.4.
 
 ```
-A fresh new look!
-- Every avatar is redrawn in 3D, with 18 new ones, from a free frog to a lion with a crown
-- 18 moving 3D emojis with sound
-- New pawns and a solid 3D die. Prefer the old die? Pick 2D in Settings
-- Effects for captures, sixes and bringing a pawn home
+A fresh new look, all in 3D!
+- New Home, shop, friends and settings
+- A 3D reward wheel, and a daily bonus road to follow
+- 18 new avatars, from a free frog to a lion with a crown
+- New pawns and dice, with effects for captures and sixes
+- 18 moving emojis with sound
 - Read and answer the chat without leaving the game
-- Friend rooms and saved accounts hold up better on weak connections
+- Menus and game messages now fully in Hindi, Nepali, Bengali, Urdu, Spanish and Portuguese
+- Friend rooms hold up better on weak connections
 ```
 
 **Live description: two lines to change.** They give fixed counts from an old
@@ -91,7 +93,9 @@ version, on both stores (checked 29 Dec 2026). There are 22 boards, 30 dice and
 **Screenshots change with 1.3.7.** The live ones show the flat avatars, emojis and
 die, a "Five boards" headline, and a Premium row the shop no longer has. The new
 set was approved on 29 Dec 2026 (kept outside the repo) and is not uploaded yet.
-It shows 1.3.7, so upload it with that version, in this order:
+Pictures 3, 5 and 6 were retaken on 2 Jan 2027 to show the new Home and shop, and
+wait for approval. Picture 2 needs retaking once the new waiting room is in.
+The set shows 1.3.7, so upload it with that version, in this order:
 
 | # | Headline | Line below |
 | --- | --- | --- |
