@@ -1,7 +1,7 @@
 # Four small fixes: a board that holds still
 
 Approved by Bishal on 2027-01-02 from films of each fix in the app
-(`Ludo previews/Four small fixes.html`). He chose A for the turn line.
+(`Ludo previews/Four small fixes.html`), with A for the turn line.
 
 ## Why
 
