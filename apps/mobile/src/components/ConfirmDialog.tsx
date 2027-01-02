@@ -63,6 +63,7 @@ export function ConfirmDialog() {
 
       <Animated.View
         accessibilityViewIsModal
+        needsOffscreenAlphaCompositing
         // Scales in from slightly small — reads as the question arriving, where
         // a fade alone would let it look as if it had always been there.
         entering={arrive(ZoomIn.duration(170).easing(Easing.out(Easing.cubic)))}

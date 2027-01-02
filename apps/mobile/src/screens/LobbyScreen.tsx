@@ -45,10 +45,11 @@ import { befriend, useFriends } from "../store/friendsStore";
 import { setBackInterceptor } from "../store/navStore";
 import { useOnlineStore } from "../store/onlineStore";
 import { useProfile } from "../store/profileStore";
-import { font, palette, teamColor } from "../theme";
+import { depth, font, palette, teamColor } from "../theme";
 import { colorLabel, plural, useT } from "../i18n";
 
 const SEATS = 4;
+const ROOM = depth.shadowRoom.padding;
 /** The table makes room, and comes back. */
 const MOVE = { duration: 320, easing: Easing.out(Easing.cubic) };
 
@@ -319,14 +320,14 @@ function WaitingRoom() {
     <View style={{ flex: 1, backgroundColor: palette.tableBlue }}>
       <TableBackground />
       <ContentColumn style={{ flex: 1, paddingTop: insets.top + PANEL_TOP }}>
-        <Animated.View style={headStyle}>
+        <Animated.View needsOffscreenAlphaCompositing style={headStyle}>
           <PageHead title={t("lobby.title")}>
             <SmallKey tone="dark" label={t("lobby.leave")} height={34} textSize={14.5} scale={scale} onPress={confirmLeave} />
           </PageHead>
         </Animated.View>
         {fits ? (
           <>
-            <Animated.View pointerEvents={talking ? "none" : "auto"} style={[{ paddingHorizontal: PAGE_SIDE }, fadeStyle]}>
+            <Animated.View needsOffscreenAlphaCompositing pointerEvents={talking ? "none" : "auto"} style={[{ paddingHorizontal: PAGE_SIDE, paddingBottom: ROOM, marginBottom: -ROOM }, fadeStyle]}>
               {code}
             </Animated.View>
             <View
@@ -344,7 +345,7 @@ function WaitingRoom() {
                 <ConnectionStrip showErrors={false} />
               </View>
             </View>
-            <Animated.View pointerEvents={talking ? "none" : "auto"} style={[{ paddingHorizontal: PAGE_SIDE }, fadeStyle]}>
+            <Animated.View needsOffscreenAlphaCompositing pointerEvents={talking ? "none" : "auto"} style={[{ paddingHorizontal: PAGE_SIDE, paddingBottom: ROOM, marginBottom: -ROOM }, fadeStyle]}>
               {foot}
             </Animated.View>
           </>

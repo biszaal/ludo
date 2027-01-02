@@ -29,7 +29,7 @@ import { formatCompact } from "../lib/format";
 import { useLayout } from "../lib/useLayout";
 import { resolveBoardTheme } from "../render/boardThemes";
 import { useSettings } from "../store/settingsStore";
-import { font, palette, radius, space } from "../theme";
+import { depth, font, palette, radius, space } from "../theme";
 import { useT } from "../i18n";
 
 export type IntroChoice = 2 | 4 | "ai";
@@ -119,7 +119,7 @@ export function WelcomeIntro({ entry, onPick, onSkip, onHaveCode, onScreen }: We
 
           <View style={{ flex: 1, justifyContent: "center", gap: space.lg }}>
             {card ? (
-              <Animated.View key={step} entering={arrive(FadeIn.duration(260))} style={{ gap: space.lg }}>
+              <Animated.View key={step} needsOffscreenAlphaCompositing entering={arrive(FadeIn.duration(260))} style={{ gap: space.lg, ...depth.shadowRoom }}>
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={`${t(card.title)}. ${t(card.body)}`}
@@ -143,7 +143,7 @@ export function WelcomeIntro({ entry, onPick, onSkip, onHaveCode, onScreen }: We
                 <Button label={t("intro.next")} onPress={next} />
               </Animated.View>
             ) : (
-              <Animated.View entering={arrive(FadeIn.duration(260))} style={{ gap: space.lg }}>
+              <Animated.View needsOffscreenAlphaCompositing entering={arrive(FadeIn.duration(260))} style={{ gap: space.lg, ...depth.shadowRoom }}>
                 <Text
                   accessibilityRole="header"
                   style={{ fontFamily: font.display, fontSize: 28, color: palette.porcelain, textAlign: "center" }}

@@ -19,7 +19,7 @@ import { formatExact } from "../lib/format";
 import { tapLight } from "../lib/haptics";
 import type { HomePicture } from "../lib/homeArt";
 import { playSound } from "../lib/sound";
-import { font, palette } from "../theme";
+import { depth, font, palette } from "../theme";
 import { plural, useT } from "../i18n";
 
 /** Of everything here that is not white. */
@@ -184,6 +184,7 @@ export function WaitLine({ height, scale, children }: { height: number; scale: n
 /** Three rows of emojis, with the space round them. */
 const trayKey = (slim: boolean, scale: number) => (slim ? 46 : 54) * scale;
 const TRAY_PAD = 8;
+const ROOM = depth.shadowRoom.padding;
 export const trayHeight = (slim: boolean, scale: number) => Math.ceil(EMOJIS.length / 6) * trayKey(slim, scale) + TRAY_PAD * 2 + EDGE;
 
 interface EmojiTrayProps {
@@ -204,10 +205,11 @@ export function EmojiTray({ slim, scale, bottom, side, maxWidth, onSend, onClose
     <View style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, zIndex: 20 }}>
       <Pressable accessibilityRole="button" accessibilityLabel={t("react.close")} onPress={onClose} style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }} />
       <Animated.View
+        needsOffscreenAlphaCompositing
         entering={arrive(FadeInDown.duration(200).easing(Easing.out(Easing.cubic)))}
         exiting={FadeOut.duration(120)}
         pointerEvents="box-none"
-        style={{ position: "absolute", bottom, width: "100%", maxWidth, alignSelf: "center", paddingHorizontal: side }}
+        style={{ position: "absolute", bottom: bottom - ROOM, paddingVertical: ROOM, width: "100%", maxWidth, alignSelf: "center", paddingHorizontal: side }}
       >
         <Slab rad={22} edge={EDGE} tone="tile" faceStyle={{ flexDirection: "row", flexWrap: "wrap", padding: TRAY_PAD }}>
           <EmojiKeys

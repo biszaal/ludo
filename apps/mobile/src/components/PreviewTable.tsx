@@ -126,6 +126,7 @@ export function PreviewTable({ shop, start, withSet, onWithSet, onTry, onBought,
 
   usePresented(
     <Animated.View
+      needsOffscreenAlphaCompositing
       onAccessibilityEscape={onClose}
       entering={arrive(FadeInDown.duration(260).easing(Easing.out(Easing.cubic)).withInitialValues({ transform: [{ translateY: 26 }] }))}
       exiting={FadeOut.duration(160)}
