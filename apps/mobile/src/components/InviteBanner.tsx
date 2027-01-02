@@ -34,9 +34,11 @@ export function InviteBanner() {
     <SafeAreaView pointerEvents="box-none" style={{ position: "absolute", left: 0, right: 0, top: 0 }}>
       <Animated.View
         key={invite.id}
+        needsOffscreenAlphaCompositing
         entering={arrive(FadeInUp.duration(240).easing(Easing.out(Easing.cubic)))}
         exiting={FadeOut.duration(160)}
-        style={{ paddingHorizontal: space.lg, paddingTop: space.sm }}
+        pointerEvents="box-none"
+        style={{ paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: depth.shadowRoom.padding }}
       >
         <View
           style={{

@@ -91,6 +91,7 @@ export function RaisedWindow(props: RaisedWindowProps) {
         }}
       >
         <Animated.View
+          needsOffscreenAlphaCompositing
           // From 1% and not from nothing, for the reason in Sheet.tsx.
           entering={arrive(ZoomIn.duration(180).easing(Easing.out(Easing.cubic)).withInitialValues({ transform: [{ scale: 0.01 }] }))}
           exiting={fades ? focusOut : ZoomOut.duration(140)}
