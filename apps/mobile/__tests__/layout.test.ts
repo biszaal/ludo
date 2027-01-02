@@ -4,6 +4,8 @@
  * orientation — pin both.
  */
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   CHIP_COLUMN,
@@ -206,6 +208,16 @@ describe("homeMetrics", () => {
 
     // And the whole tower still fits with the strip's block set aside.
     expect(homeFurniture(strip) + strip.hero + HOME_GUEST_STRIP).toBeLessThanOrEqual(column);
+  });
+
+  it("is never fed by a gap it sets itself: Home's measured banner box keeps a fixed one", () => {
+    // The budget pays for that box at its measured height. With metrics.gap inside
+    // it, a 440x956 screen had no answer: a 9pt gap left room for 8, and 8 for 9,
+    // so Home laid itself out again on every frame and the hub shook.
+    const home = readFileSync(join(__dirname, "../src/screens/HomeScreen.tsx"), "utf8");
+    const box = home.match(/<View style=\{\{([^}]*)\}\} onLayout=\{[^\n]*setAdBoxH/);
+    expect(box).not.toBeNull();
+    expect(box![1]).not.toContain("metrics");
   });
 
   it("falls back to natural size before the column has been measured", () => {

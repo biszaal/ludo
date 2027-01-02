@@ -41,7 +41,7 @@ import { AdSlot, useAdSlotHeight } from "../components/AdSlot";
 import { ContentColumn } from "../components/ContentColumn";
 import { useLayout } from "../lib/useLayout";
 import { applyPendingUpdate } from "../lib/updates";
-import { homeMetrics, HOME_EVENT_STRIP, HOME_GUEST_STRIP } from "../lib/layout";
+import { homeMetrics, HOME_EVENT_STRIP, HOME_GUEST_STRIP, HOME_NATURAL } from "../lib/layout";
 import { useWallet } from "../store/walletStore";
 import { useConfig } from "../store/configStore";
 import { resolveBoardTheme } from "../render/boardThemes";
@@ -302,9 +302,12 @@ export function HomeScreen() {
   // like the guest strip it is furniture the budget must know about before it
   // runs: its reserved height from the first frame, then its measured box, which
   // also carries the gap above it and any extra points the SDK's banner takes.
+  // That gap is fixed, never metrics.gap: the budget sets metrics.gap after taking
+  // this box off, and on some heights the two would chase each other forever.
   const adReserve = useAdSlotHeight("home");
   const [adBoxH, setAdBoxH] = useState<number | null>(null);
-  const adH = adReserve > 0 ? (adBoxH ?? adReserve) : 0;
+  const adGap = s(HOME_NATURAL.gap);
+  const adH = adReserve > 0 ? (adBoxH ?? adReserve + adGap) : 0;
 
   // The tower's own box. The window-minus-insets estimate only covers the first
   // frame, before onLayout lands.
@@ -519,7 +522,7 @@ export function HomeScreen() {
           from the first frame (and nothing at all for a player with Remove Ads),
           so the hub's budget does not jump when an ad lands. */}
       {adReserve > 0 && (
-        <View style={{ paddingTop: metrics.gap }} onLayout={(e) => setAdBoxH(e.nativeEvent.layout.height)}>
+        <View style={{ paddingTop: adGap }} onLayout={(e) => setAdBoxH(e.nativeEvent.layout.height)}>
           <AdSlot slot="home" />
         </View>
       )}
