@@ -18,6 +18,7 @@ vi.hoisted(async () => {
 
 import { displayPhrase } from "../src/lib/chatPhrases";
 import { EMOJIS, resolveEmoji } from "../src/lib/emoji";
+import { TRAY_EMOJIS } from "../src/lib/layout";
 
 const BUILT_IN = ["__proto__", "constructor", "toString", "valueOf", "hasOwnProperty"];
 
@@ -39,5 +40,9 @@ describe("text from other players", () => {
 
   it("finds every emoji by the name it is sent under", () => {
     for (const emoji of EMOJIS) expect(resolveEmoji(emoji.id)).toBe(emoji);
+  });
+
+  it("are as many as the tray makes room for", () => {
+    expect(EMOJIS).toHaveLength(TRAY_EMOJIS);
   });
 });

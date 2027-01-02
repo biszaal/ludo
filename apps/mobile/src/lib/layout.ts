@@ -76,15 +76,64 @@ export function gameColumnWidth(shape: GameShape, tier: LayoutTier, width: numbe
   return contentMaxWidth(tier) ?? width;
 }
 
-/** How far up the screen the emoji strip opens on a phone: over the buttons
- *  and the second line of the turn message. */
-export const PHONE_STRIP_BOTTOM = 108;
+/** The emoji tray's own rows, in portrait: six keys to a row. */
+export const TRAY_COLUMNS = 6;
+/** As many as lib/emoji.ts has. */
+export const TRAY_EMOJIS = 18;
+/** Its padding, above and below the keys, and the edge it stands on. */
+export const TRAY_PAD = 6;
+export const TRAY_EDGE = 3;
+/** From the bottom of the game's column to the tray: the buttons under it, and a gap. */
+export const TRAY_BOTTOM = 44 + space.sm * 2;
 
-/** On a tablet there is room to clear the whole message, so the strip opens on
- *  top of it. `footer` is the measured height of the message and the buttons;
- *  0 means they are not below the board (landscape, where they are in the rail). */
-export function reactionStripBottom(tier: LayoutTier, footer: number, insetBottom: number): number {
-  return tier === "tablet" && footer > 0 ? insetBottom + footer + space.sm : PHONE_STRIP_BOTTOM;
+/** How tall a key of the tray is. A short phone needs the height for the board. */
+export function trayCell(height: number): number {
+  return height < 700 ? 46 : 54;
+}
+
+export function trayHeight(cell: number, columns: number): number {
+  return Math.ceil(TRAY_EMOJIS / columns) * cell + TRAY_PAD * 2 + TRAY_EDGE;
+}
+
+/** The game never draws smaller than this to make room. */
+const TRAY_MIN_SCALE = 0.7;
+
+/**
+ * What the game does while the tray is open above the buttons, in portrait: it
+ * slides up as far as it has to, and only what sliding can't give does it shrink
+ * (from its top edge), so the board, every player and the die stay in sight.
+ *
+ * All measured. `areaTop` is from the top of the safe area to the room the game
+ * stands in, `gameTop` from there to the game (below 0 when it is the taller),
+ * `footer` the line and the buttons below that room, `gap` what stays above it.
+ */
+export function traySpace(p: {
+  areaTop: number;
+  areaHeight: number;
+  gameTop: number;
+  gameHeight: number;
+  footer: number;
+  tray: number;
+  gap: number;
+}): { up: number; scale: number } {
+  if (p.gameHeight <= 0) return { up: 0, scale: 1 };
+  const room = p.areaHeight + p.footer - TRAY_BOTTOM - p.tray - space.sm;
+  const over = p.gameTop + p.gameHeight - room;
+  const up = Math.min(Math.max(0, over), Math.max(0, p.areaTop + p.gameTop - p.gap));
+  return { up, scale: Math.min(1, Math.max(TRAY_MIN_SCALE, (room - (p.gameTop - up)) / p.gameHeight)) };
+}
+
+/** In landscape the tray stands in the rail, over the buttons, and leaves the board
+ *  and the die alone. `room` is from under the die to the bottom of the game. */
+export function railTray(width: number, room: number): { columns: number; cell: number } {
+  const fit = (columns: number) => {
+    const cell = Math.floor((room - TRAY_PAD * 2 - TRAY_EDGE) / Math.ceil(TRAY_EMOJIS / columns));
+    return { columns, cell: Math.min(54, cell), key: Math.min(54, cell, (width - space.sm * 2) / columns) };
+  };
+  const three = fit(3);
+  const four = fit(4);
+  const { columns, cell } = four.key > three.key ? four : three;
+  return { columns, cell: Math.max(36, cell) };
 }
 
 /** Portrait: the board is capped by the column's width and by the slice of

@@ -55,8 +55,13 @@ import {
   gameColumnWidth,
   gameShape,
   railedBoardSize,
-  reactionStripBottom,
+  railTray,
   stackedBoardSize,
+  TRAY_BOTTOM,
+  TRAY_COLUMNS,
+  trayCell,
+  trayHeight,
+  traySpace,
 } from "../lib/layout";
 import type { ChatEvent } from "../store/onlineStore";
 import type { SeatDie } from "../store/frenzyStore";
@@ -271,8 +276,6 @@ export function GameView({
     else setOwnPaused(value);
   }, []);
   const [reactionsOpen, setReactionsOpen] = useState(false);
-  // Height of the message and buttons under the board: the strip opens above it.
-  const footerHeight = useRef(0);
   const [chatOpen, setChatOpen] = useState(false);
   // Landscape flips the game screen into its railed form — board flanked by two
   // chip columns, die and buttons in a side rail. See layout.ts for why.
@@ -630,18 +633,36 @@ export function GameView({
   // more of the game shows above the sheet. Stacked only: in landscape the
   // board already has the full height.
   const lifted = chatShown && !railed;
-  const lift = useSharedValue(0);
-  const liftBy = useSharedValue(0);
-  const areaTop = useRef(0);
-  const gameTop = useRef(0);
-  const measureLift = () => {
-    liftBy.value = Math.max(0, areaTop.current + gameTop.current - LIFTED_GAP);
+  // The emoji tray makes room for itself the same way, and shrinks the game a
+  // little where sliding is not enough (layout.ts).
+  const trayOpen = reactionsOpen && !!chat && !finished && !removed;
+  const cell = trayCell(height);
+  const place = useRef({ areaTop: 0, areaHeight: 0, gameTop: 0, gameHeight: 0, footer: 0 });
+  const rail = useRef({ area: 0, top: 0, width: 0, buttons: 0 });
+  const gameUp = useSharedValue(0);
+  const gameScale = useSharedValue(1);
+  const topBarShown = useSharedValue(1);
+  /** Send the game to where it belongs now, from wherever it is: opening the chat
+   *  from the tray is one movement. */
+  const settleGame = () => {
+    const at = place.current;
+    const to = lifted
+      ? { up: Math.max(0, at.areaTop + at.gameTop - LIFTED_GAP), scale: 1 }
+      : trayOpen && !railed
+        ? traySpace({ ...at, tray: trayHeight(cell, TRAY_COLUMNS), gap: LIFTED_GAP })
+        : { up: 0, scale: 1 };
+    const timing = { duration: 300, easing: Easing.out(Easing.cubic) };
+    gameUp.value = withTiming(to.up, timing);
+    gameScale.value = withTiming(to.scale, timing);
+    // The bar goes once the game comes up under it.
+    topBarShown.value = withTiming(to.up > Math.max(0, at.gameTop) ? 0 : 1, timing);
   };
-  useEffect(() => {
-    lift.value = withTiming(lifted ? 1 : 0, { duration: 320, easing: Easing.out(Easing.cubic) });
-  }, [lifted, lift]);
-  const liftStyle = useAnimatedStyle(() => ({ transform: [{ translateY: -liftBy.value * lift.value }] }));
-  const topBarStyle = useAnimatedStyle(() => ({ opacity: 1 - lift.value }));
+  useEffect(settleGame, [lifted, trayOpen, railed]);
+  const gameStyle = useAnimatedStyle(() => ({
+    transformOrigin: "top",
+    transform: [{ translateY: -gameUp.value }, { scale: gameScale.value }],
+  }));
+  const topBarStyle = useAnimatedStyle(() => ({ opacity: topBarShown.value }));
 
   // A corner profile for the player whose (rotated) yard sits at this screen
   // corner (empty spacer if that seat isn't in play, e.g. 2-player diagonal).
@@ -971,7 +992,12 @@ export function GameView({
           // Board flanked by the two chip columns — each chip stays level with
           // the board corner its yard sits in, so a player still reads as
           // seated where they play. Die and actions go in the rail.
-          <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: space.md }}>
+          <View
+            style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: space.md }}
+            onLayout={(e) => {
+              rail.current.area = e.nativeEvent.layout.height;
+            }}
+          >
             <View style={{ width: CHIP_COLUMN, height: boardSize, justifyContent: "space-between", zIndex: 2 }}>
               {cornerChip(TL, { withDice: false })}
               {cornerChip(BL, { withDice: false })}
@@ -984,13 +1010,26 @@ export function GameView({
               {cornerChip(BR, { withDice: false })}
             </View>
 
-            <View style={{ flex: 1, minWidth: GAME_RAIL_MIN, alignItems: "center", justifyContent: "center", gap: space.md }}>
+            <View
+              style={{ flex: 1, minWidth: GAME_RAIL_MIN, alignItems: "center", justifyContent: "center", gap: space.md }}
+              onLayout={(e) => {
+                rail.current.top = e.nativeEvent.layout.y;
+                rail.current.width = e.nativeEvent.layout.width;
+              }}
+            >
               {/* Stretched so the turn message wraps to the rail's width; left
                   to itself under alignItems:center it sizes to its longest line
                   and spills out of the rail. */}
               <View style={{ alignSelf: "stretch" }}>{messageBlock}</View>
               {railDie}
-              {actionCluster}
+              <View
+                style={{ alignSelf: "stretch" }}
+                onLayout={(e) => {
+                  rail.current.buttons = e.nativeEvent.layout.y;
+                }}
+              >
+                {actionCluster}
+              </View>
             </View>
           </View>
         ) : (
@@ -998,15 +1037,17 @@ export function GameView({
             <View
               style={{ flex: 1, justifyContent: "center" }}
               onLayout={(e) => {
-                areaTop.current = e.nativeEvent.layout.y;
-                measureLift();
+                place.current.areaTop = e.nativeEvent.layout.y;
+                place.current.areaHeight = e.nativeEvent.layout.height;
+                settleGame();
               }}
             >
               <Animated.View
-                style={liftStyle}
+                style={gameStyle}
                 onLayout={(e) => {
-                  gameTop.current = e.nativeEvent.layout.y;
-                  measureLift();
+                  place.current.gameTop = e.nativeEvent.layout.y;
+                  place.current.gameHeight = e.nativeEvent.layout.height;
+                  settleGame();
                 }}
               >
                 {/* Top-of-board profiles (screen corners), then the board, then
@@ -1029,7 +1070,8 @@ export function GameView({
 
             <View
               onLayout={(e) => {
-                footerHeight.current = e.nativeEvent.layout.height;
+                place.current.footer = e.nativeEvent.layout.height;
+                settleGame();
               }}
             >
               {messageBlock}
@@ -1147,10 +1189,12 @@ export function GameView({
         />
       )}
 
-      {reactionsOpen && chat && !finished && !removed && (
+      {trayOpen && (
         <ReactionBar
           columnWidth={colWidth}
-          bottom={reactionStripBottom(tier, railed ? 0 : footerHeight.current, insets.bottom)}
+          {...(railed
+            ? { bottom: insets.bottom, railWidth: rail.current.width, ...railTray(rail.current.width, rail.current.area - rail.current.top - rail.current.buttons) }
+            : { bottom: insets.bottom + TRAY_BOTTOM, cell, columns: TRAY_COLUMNS })}
           onSend={chat.onSendReaction}
           onClose={() => setReactionsOpen(false)}
         />

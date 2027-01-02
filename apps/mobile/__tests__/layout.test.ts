@@ -22,11 +22,15 @@ import {
   HOME_GUEST_STRIP,
   HOME_NATURAL,
   layoutTier,
-  PHONE_STRIP_BOTTOM,
   railedBoardSize,
-  reactionStripBottom,
+  railTray,
   stackedBoardSize,
   TABLET_MIN_SHORT_SIDE,
+  TRAY_BOTTOM,
+  TRAY_COLUMNS,
+  trayCell,
+  trayHeight,
+  traySpace,
   uiScale,
 } from "../src/lib/layout";
 import { DIE_SHAPE } from "../src/render/dieRoll";
@@ -249,21 +253,63 @@ describe("frenzyDieSize", () => {
   });
 });
 
-describe("reactionStripBottom", () => {
-  // iPad 13": the turn message, its second line and the buttons, at the
-  // tablet text size. Below them is only the home bar's own 20pt.
-  const footer = 119;
+describe("the emoji tray, in portrait", () => {
+  /** What the game measures on a screen: its column, the line and the buttons. */
+  const table = (width: number, height: number, top: number, bottom: number) => {
+    const tier = layoutTier(width, height);
+    const areaTop = space.sm + 40;
+    const footer = Math.round(28 * uiScale(tier)) + space.sm + 44 + space.sm;
+    const areaHeight = height - top - bottom - areaTop - footer;
+    const gameHeight = stackedBoardSize(gameColumnWidth("stacked", tier, width), height, tier) + 184;
+    const gameTop = (areaHeight - gameHeight) / 2;
+    return { areaTop, areaHeight, gameTop, gameHeight, footer, tray: trayHeight(trayCell(height), TRAY_COLUMNS), gap: 2 };
+  };
 
-  it("sits above the turn message on a tablet, home bar included", () => {
-    expect(reactionStripBottom("tablet", footer, 20)).toBe(20 + footer + space.sm);
+  it.each([
+    ["iPhone SE", 375, 667, 20, 0],
+    ["small Android", 360, 640, 24, 0],
+    ["small Android with buttons", 360, 640, 24, 48],
+    ["ordinary Android", 412, 915, 32, 24],
+    ["iPhone 18 Pro", 402, 874, 62, 34],
+    ["iPhone Pro Max", 440, 956, 62, 34],
+    ["iPad mini", 744, 1133, 24, 20],
+    ["iPad 13-inch", 1032, 1376, 24, 20],
+  ] as const)("leaves the whole game in sight on %s", (_name, width, height, top, bottom) => {
+    const p = table(width, height, top, bottom);
+    const { up, scale } = traySpace(p);
+    const gameTop = p.gameTop - up;
+    const trayTop = p.areaHeight + p.footer - TRAY_BOTTOM - p.tray;
+    expect(gameTop + p.gameHeight * scale).toBeLessThanOrEqual(trayTop - space.sm + 0.01);
+    expect(p.areaTop + gameTop).toBeGreaterThanOrEqual(Math.min(p.gap, p.areaTop + p.gameTop));
+    expect(scale).toBeGreaterThan(0.7);
+    expect(scale).toBeLessThanOrEqual(1);
   });
 
-  it("follows a taller message, in a language that wraps", () => {
-    expect(reactionStripBottom("tablet", footer + 24, 20)).toBe(reactionStripBottom("tablet", footer, 20) + 24);
+  it("only shrinks the game once it can slide no further", () => {
+    for (let gameHeight = 300; gameHeight <= 560; gameHeight += 20) {
+      const p = { ...table(390, 844, 47, 34), gameHeight, gameTop: 20 };
+      const { up, scale } = traySpace(p);
+      if (scale < 1) expect(up).toBe(p.areaTop + p.gameTop - p.gap);
+    }
   });
 
-  it("keeps its place on phones, and in landscape where the message is elsewhere", () => {
-    expect(reactionStripBottom("phone", footer, 34)).toBe(PHONE_STRIP_BOTTOM);
-    expect(reactionStripBottom("tablet", 0, 20)).toBe(PHONE_STRIP_BOTTOM);
+  it("leaves a game alone that already clears it, or is not measured yet", () => {
+    const p = table(1032, 1376, 24, 20);
+    expect(traySpace({ ...p, gameTop: 10, gameHeight: 200 })).toEqual({ up: 0, scale: 1 });
+    expect(traySpace({ ...p, gameHeight: 0 })).toEqual({ up: 0, scale: 1 });
+  });
+});
+
+describe("the emoji tray, in landscape", () => {
+  it.each([
+    ["iPad 11-inch", 184, 326],
+    ["iPad mini", 213, 288],
+    ["iPad 13-inch", 176, 428],
+    ["Android tablet", 176, 240],
+  ])("fits the rail under the die on %s", (_name, width, room) => {
+    const { columns, cell } = railTray(width, room);
+    expect(trayHeight(cell, columns)).toBeLessThanOrEqual(room);
+    expect(cell).toBeGreaterThanOrEqual(36);
+    expect((width - space.sm * 2) / columns).toBeGreaterThanOrEqual(36);
   });
 });
