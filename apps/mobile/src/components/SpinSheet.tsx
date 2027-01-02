@@ -401,7 +401,7 @@ export function SpinSheet({ onClose }: { onClose: () => void }) {
       ) : null}
       {streak && !reveal ? (
         <View pointerEvents="none" style={{ position: "absolute", left: layout.side, right: layout.side, top: layout.lampsTop }}>
-          <StreakLamps streak={streak} />
+          <StreakLamps streak={streak} layout={layout} />
         </View>
       ) : null}
       <View
