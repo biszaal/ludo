@@ -23,6 +23,7 @@ import { ShopTile, TILE_SMALL, TilePlace } from "./ShopTile";
 import { Slab } from "./Slab";
 import { SlideSwitch } from "./SlideSwitch";
 import { TableBackground } from "./TableBackground";
+import { arrive } from "../lib/arrive";
 import { cosmeticItems, itemStatus, quote, sellableItems, type CosmeticCategory, type CosmeticItem, type PriceCurrency } from "../lib/cosmetics";
 import { heroLayout } from "../lib/homeArt";
 import { DICE_LANDING_MS, DICE_SETTLE_MS } from "../lib/moveTiming";
@@ -126,7 +127,7 @@ export function PreviewTable({ shop, start, withSet, onWithSet, onTry, onBought,
   usePresented(
     <Animated.View
       onAccessibilityEscape={onClose}
-      entering={FadeInDown.duration(260).easing(Easing.out(Easing.cubic)).withInitialValues({ transform: [{ translateY: 26 }] })}
+      entering={arrive(FadeInDown.duration(260).easing(Easing.out(Easing.cubic)).withInitialValues({ transform: [{ translateY: 26 }] }))}
       exiting={FadeOut.duration(160)}
       style={{ flex: 1, backgroundColor: palette.tableBlue }}
     >

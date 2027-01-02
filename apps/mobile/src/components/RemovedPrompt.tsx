@@ -16,6 +16,7 @@
 import { Text } from "react-native";
 import Animated, { Easing, FadeIn, FadeInDown } from "react-native-reanimated";
 import { Button } from "./Button";
+import { arrive } from "../lib/arrive";
 import { useLayout } from "../lib/useLayout";
 import { font, palette, space } from "../theme";
 import { useT } from "../i18n";
@@ -33,7 +34,7 @@ export function RemovedPrompt({ stake, onWatch, onHome }: RemovedPromptProps) {
 
   return (
     <Animated.View
-      entering={FadeIn.duration(280)}
+      entering={arrive(FadeIn.duration(280))}
       style={{
         position: "absolute",
         left: 0,
@@ -51,7 +52,7 @@ export function RemovedPrompt({ stake, onWatch, onHome }: RemovedPromptProps) {
       }}
     >
       <Animated.View
-        entering={FadeInDown.delay(120).duration(300).easing(Easing.out(Easing.cubic))}
+        entering={arrive(FadeInDown.delay(120).duration(300).easing(Easing.out(Easing.cubic)))}
         style={{ alignItems: "center", gap: space.md }}
       >
         <Text style={{ fontFamily: font.display, fontSize: 26, color: palette.porcelain, textAlign: "center" }}>
@@ -72,7 +73,7 @@ export function RemovedPrompt({ stake, onWatch, onHome }: RemovedPromptProps) {
       </Animated.View>
 
       <Animated.View
-        entering={FadeIn.delay(360).duration(280)}
+        entering={arrive(FadeIn.delay(360).duration(280))}
         style={{ gap: space.sm, width: "100%", maxWidth, alignSelf: "center" }}
       >
         <Button label={t("home.home")} onPress={onHome} />

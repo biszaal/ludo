@@ -17,6 +17,7 @@ import { BackHandler, Pressable, Text, View } from "react-native";
 import Animated, { Easing, FadeIn, FadeOut, ZoomIn } from "react-native-reanimated";
 import { useEffect } from "react";
 import { Button } from "./Button";
+import { arrive } from "../lib/arrive";
 import { useLayout } from "../lib/useLayout";
 import { useConfirm } from "../store/confirmStore";
 import { depth, font, palette, radius, space, teamColor } from "../theme";
@@ -46,7 +47,7 @@ export function ConfirmDialog() {
   return (
     <View accessibilityViewIsModal onAccessibilityEscape={() => answer(notice)} style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, alignItems: "center", justifyContent: "center" }}>
       <Animated.View
-        entering={FadeIn.duration(140)}
+        entering={arrive(FadeIn.duration(140))}
         exiting={FadeOut.duration(140)}
         style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: "rgba(20,23,28,0.66)" }}
       >
@@ -64,7 +65,7 @@ export function ConfirmDialog() {
         accessibilityViewIsModal
         // Scales in from slightly small — reads as the question arriving, where
         // a fade alone would let it look as if it had always been there.
-        entering={ZoomIn.duration(170).easing(Easing.out(Easing.cubic))}
+        entering={arrive(ZoomIn.duration(170).easing(Easing.out(Easing.cubic)))}
         exiting={FadeOut.duration(120)}
         style={{
           width: "86%",

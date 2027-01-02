@@ -23,6 +23,7 @@ import type { Color } from "@ludo/engine";
 import { Button } from "./Button";
 import { AvatarGlyph } from "./Avatar";
 import { CoinGlyph } from "./CoinsPill";
+import { arrive } from "../lib/arrive";
 import { useLayout } from "../lib/useLayout";
 import { font, palette, radius, space, teamColor } from "../theme";
 import { placeWord, useT } from "../i18n";
@@ -46,7 +47,7 @@ export function FinishedPrompt({ place, color, avatarId, reward, onSeeResults, o
 
   return (
     <Animated.View
-      entering={FadeIn.delay(500).duration(320)}
+      entering={arrive(FadeIn.delay(500).duration(320))}
       style={{
         position: "absolute",
         left: 0,
@@ -64,7 +65,7 @@ export function FinishedPrompt({ place, color, avatarId, reward, onSeeResults, o
       }}
     >
       <Animated.View
-        entering={FadeInDown.delay(620).duration(300).easing(Easing.out(Easing.cubic))}
+        entering={arrive(FadeInDown.delay(620).duration(300).easing(Easing.out(Easing.cubic)))}
         style={{ alignItems: "center", gap: space.md }}
       >
         {avatarId ? (
@@ -108,7 +109,7 @@ export function FinishedPrompt({ place, color, avatarId, reward, onSeeResults, o
       </Animated.View>
 
       <Animated.View
-        entering={FadeIn.delay(900).duration(280)}
+        entering={arrive(FadeIn.delay(900).duration(280))}
         style={{ gap: space.sm, width: "100%", maxWidth, alignSelf: "center" }}
       >
         <Button label={t("game.seeStandings")} onPress={onSeeResults} />

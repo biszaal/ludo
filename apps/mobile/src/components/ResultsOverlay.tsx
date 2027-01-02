@@ -29,6 +29,7 @@ import { AvatarGlyph } from "./Avatar";
 import { AddFriendButton } from "./AddFriendButton";
 import { ComeBackTomorrow } from "./ComeBackTomorrow";
 import { Surface3D } from "./Surface3D";
+import { arrive } from "../lib/arrive";
 import { computeStandings, tokensToWin } from "../lib/standings";
 import { eligibleSeats, type Proposal } from "../lib/rematch";
 import { payoutSplit } from "../lib/economy";
@@ -115,7 +116,7 @@ export function ResultsOverlay({ state, nameFor, avatarFor, countryFor, onRematc
 
   return (
     <Animated.View
-      entering={FadeIn.delay(enterDelayMs).duration(450)}
+      entering={arrive(FadeIn.delay(enterDelayMs).duration(450))}
       style={{
         position: "absolute",
         left: 0,
@@ -156,7 +157,7 @@ export function ResultsOverlay({ state, nameFor, avatarFor, countryFor, onRematc
         bounces={false}
       >
       {/* Winner block. Less air above it on a short screen. */}
-      <Animated.View entering={FadeInDown.delay(enterDelayMs + 150).duration(320).easing(Easing.out(Easing.cubic))} style={{ alignItems: "center", marginTop: height * (height < 760 ? 0.06 : 0.14), gap: space.md }}>
+      <Animated.View entering={arrive(FadeInDown.delay(enterDelayMs + 150).duration(320).easing(Easing.out(Easing.cubic)))} style={{ alignItems: "center", marginTop: height * (height < 760 ? 0.06 : 0.14), gap: space.md }}>
         {winnerAvatar ? (
           <AvatarGlyph id={winnerAvatar} size={72} />
         ) : (

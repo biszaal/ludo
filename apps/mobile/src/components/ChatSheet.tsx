@@ -26,6 +26,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { ChatHeader, type ChatTurn } from "./ChatHeader";
 import { ChatTranscript, type ChatSender } from "./ChatTranscript";
+import { arrive } from "../lib/arrive";
 import { CHAT_MAX_LEN } from "../lib/chat";
 import { CHAT_COMPOSER, CHAT_QUICK_ROW, chatSheetHeight } from "../lib/chatLayout";
 import { QUICK_MESSAGES, displayPhrase } from "../lib/chatPhrases";
@@ -172,7 +173,7 @@ export function ChatSheet({
           would be drawn outside its parent, where a screen reader loses it. */}
       <Animated.View style={[{ width: "100%", maxWidth, marginBottom: -BEHIND_KEYBOARD }, riseStyle]}>
         <Animated.View
-          entering={full ? SlideInDown.duration(260).easing(Easing.out(Easing.cubic)) : FadeIn.duration(140)}
+          entering={arrive(full ? SlideInDown.duration(260).easing(Easing.out(Easing.cubic)) : FadeIn.duration(140))}
           exiting={full ? SlideOutDown.duration(220).easing(Easing.in(Easing.quad)) : FadeOut.duration(120)}
         >
           <Animated.View
