@@ -34,14 +34,14 @@ import { CHAT_CLOSE_MS, ROOM_SHARE, latestUnread } from "../lib/chatLayout";
 import { ROOM_MESSAGES, displayPhrase } from "../lib/chatPhrases";
 import { potFor } from "../lib/economy";
 import { formatExact } from "../lib/format";
-import { relationshipTo } from "../lib/friendship";
+import { friendAsk } from "../lib/friendship";
 import { inviteRoomOnWhatsApp, shareInvite } from "../lib/invite";
 import { PANEL_TOP } from "../lib/panel";
 import { HEAD, TABLE, roomFit, talkingFit } from "../lib/roomFit";
 import { dealtColors, roomKey } from "../lib/roomTable";
 import { useLayout } from "../lib/useLayout";
 import { confirm } from "../store/confirmStore";
-import { useFriends } from "../store/friendsStore";
+import { befriend, useFriends } from "../store/friendsStore";
 import { setBackInterceptor } from "../store/navStore";
 import { useOnlineStore } from "../store/onlineStore";
 import { useProfile } from "../store/profileStore";
@@ -101,7 +101,6 @@ function WaitingRoom() {
 
   const nameOf = (id: string, color: string) => profiles[id]?.display_name ?? color;
   const people = seated.map((p, i): RoomPerson => {
-    const rel = relationshipTo(friendships, friendsMe, p.user_id);
     const mine = p.user_id === userId;
     return {
       id: p.user_id,
@@ -109,19 +108,13 @@ function WaitingRoom() {
       avatar: mine ? myAvatar : (profiles[p.user_id]?.avatar_id ?? null),
       host: p.is_host,
       away: !mine && !p.is_connected,
-      friend: mine || !friendsMe || rel.kind === "friends" ? null : rel.kind === "outgoing" ? "asked" : "add",
+      friend: friendAsk(friendships, friendsMe, p.user_id),
     };
   });
   const senderOf = (id: string) => {
     const at = seated.findIndex((p) => p.user_id === id);
     const color = at < 0 ? null : (colors[at] ?? seated[at]!.color);
     return { name: nameOf(id, color ? colorLabel(color) : t("game.player")), color: color ? teamColor[color] : palette.mutedSteel, avatar: profiles[id]?.avatar_id ?? null };
-  };
-  const befriend = (id: string) => {
-    const rel = relationshipTo(friendships, friendsMe, id);
-    // There is nowhere to say why it failed. The plus simply stays.
-    if (rel.kind === "incoming") void useFriends.getState().accept(rel.id).catch(() => {});
-    else if (rel.kind === "none") void useFriends.getState().sendRequest(id).catch(() => {});
   };
 
   // --- Leaving

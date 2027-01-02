@@ -9,7 +9,7 @@ import Animated, { Easing, FadeInDown, FadeOut } from "react-native-reanimated";
 import { ChatBar, type BarMessage } from "./ChatBar";
 import { DarkKey } from "./DarkKey";
 import { GripSwitch } from "./GripSwitch";
-import { HomePiece, SquarePiece } from "./HomePiece";
+import { SquarePiece, TallPiece } from "./HomePiece";
 import { EmojiKeys } from "./ReactionBar";
 import { Slab } from "./Slab";
 import { KEY_EDGE, WhiteKey } from "./WhiteKey";
@@ -17,7 +17,7 @@ import { arrive } from "../lib/arrive";
 import { EMOJIS } from "../lib/emoji";
 import { formatExact } from "../lib/format";
 import { tapLight } from "../lib/haptics";
-import { PICTURE_SIZE, type HomePicture } from "../lib/homeArt";
+import type { HomePicture } from "../lib/homeArt";
 import { playSound } from "../lib/sound";
 import { font, palette } from "../theme";
 import { plural, useT } from "../i18n";
@@ -40,11 +40,6 @@ const press = () => {
   tapLight();
 };
 
-function Tall({ name, height }: { name: HomePicture; height: number }) {
-  const [w, h] = PICTURE_SIZE[name];
-  return <HomePiece name={name} width={(height * w) / h} />;
-}
-
 export function BotsSwitch({ free, on, height, slim, scale, onChange }: KeyProps & { free: number; on: boolean; onChange: (on: boolean) => void }) {
   const t = useT();
   const label = plural("lobby.fill_one", "lobby.fill_other", free);
@@ -52,7 +47,7 @@ export function BotsSwitch({ free, on, height, slim, scale, onChange }: KeyProps
     <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityHint={t("lobby.botsVisibleHint")} accessibilityState={{ checked: on }} onPressIn={press} onPress={() => onChange(!on)}>
       {({ pressed }) => (
         <Slab rad={18} edge={EDGE} tone="tile" pressed={pressed} faceStyle={{ height: height - EDGE, flexDirection: "row", alignItems: "center", gap: 11, paddingHorizontal: 12 }}>
-          <Tall name="bot" height={(slim ? 32 : 40) * scale} />
+          <TallPiece name="bot" height={(slim ? 32 : 40) * scale} />
           <View style={{ flex: 1, gap: 1 }}>
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={1.2} style={{ fontFamily: font.semibold, fontSize: 15.5 * scale, color: palette.porcelain }}>
               {label}
@@ -112,14 +107,9 @@ export function InviteRow({ main, height, slim, scale, onInvite, onWhatsApp, onL
     <View style={{ flexDirection: "row", alignItems: "flex-start", gap: BESIDE }}>
       <View style={{ flex: 1 }}>
         {main ? (
-          <WhiteKey label={label} height={height} onPress={onInvite}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 9 }}>
-              <Tall name="pair" height={(slim ? 32 : 36) * scale} />
-              <KeyWords size={18 * scale}>{label}</KeyWords>
-            </View>
-          </WhiteKey>
+          <WhiteKey label={label} height={height} textSize={18 * scale} icon={<TallPiece name="pair" height={(slim ? 32 : 36) * scale} />} onPress={onInvite} />
         ) : (
-          <DarkKey label={label} height={height} scale={scale} icon={<Tall name="friends" height={(slim ? 29 : 33) * scale} />} onPress={onInvite} />
+          <DarkKey label={label} height={height} scale={scale} icon={<TallPiece name="friends" height={(slim ? 29 : 33) * scale} />} onPress={onInvite} />
         )}
       </View>
       <Square {...square} picture="chat" label={t("invite.whatsappShort")} spoken={t("invite.whatsapp")} onPress={onWhatsApp} />
@@ -143,7 +133,7 @@ function Square({ picture, label, spoken, face, art, scale, onPress }: SquarePro
     <Pressable accessibilityRole="button" accessibilityLabel={spoken} onPressIn={press} onPress={onPress}>
       {({ pressed }) => (
         <Slab rad={18} edge={EDGE} tone="tile" pressed={pressed} faceStyle={{ width: SQUARE * scale, height: face, alignItems: "center", justifyContent: "center", gap: 2, paddingHorizontal: 4 }}>
-          <Tall name={picture} height={art} />
+          <TallPiece name={picture} height={art} />
           <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={1.15} style={{ fontFamily: font.semibold, fontSize: 11.5 * scale, color: palette.porcelain }}>
             {label}
           </Text>

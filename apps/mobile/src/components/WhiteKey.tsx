@@ -26,10 +26,12 @@ interface WhiteKeyProps {
   working?: boolean;
   rad?: number;
   edge?: number;
+  /** A picture before the words. */
+  icon?: ReactNode;
   children?: ReactNode;
 }
 
-export function WhiteKey({ height, onPress, label, textSize = 19, disabled = false, working = false, rad = 20, edge = KEY_EDGE, children }: WhiteKeyProps) {
+export function WhiteKey({ height, onPress, label, textSize = 19, disabled = false, working = false, rad = 20, edge = KEY_EDGE, icon, children }: WhiteKeyProps) {
   const inert = disabled || working;
   const grey = disabled && !working;
   return (
@@ -73,15 +75,18 @@ export function WhiteKey({ height, onPress, label, textSize = 19, disabled = fal
             >
               {working ? <WorkingSheen color={palette.feltCharcoal} /> : null}
               {children ?? (
-                <Text
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.7}
-                  maxFontSizeMultiplier={1.2}
-                  style={{ fontFamily: font.display, fontSize: textSize, color: grey ? palette.mutedSteel : palette.feltCharcoal }}
-                >
-                  {label}
-                </Text>
+                <View style={{ maxWidth: "100%", flexDirection: "row", alignItems: "center", gap: 9 }}>
+                  {icon}
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.65}
+                    maxFontSizeMultiplier={1.2}
+                    style={{ flexShrink: 1, fontFamily: font.display, fontSize: textSize, color: grey ? palette.mutedSteel : palette.feltCharcoal }}
+                  >
+                    {label}
+                  </Text>
+                </View>
               )}
             </View>
           </View>

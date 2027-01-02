@@ -3,7 +3,7 @@
  * bonus, of the shop, of Settings, of Account and of Friends: the chest, the mode tiles' pictures, the
  * bottom bar, the coin, the gem, the gear, the pictures on the choices (mode, entry, who is
  * playing), the daily coins, the gem packs, the ad screen, the keys of Settings, the
- * doors of Account, the seats of Friends and the waiting room. Our own models (shader.glsl, one block each), path-traced in headless
+ * doors of Account, the seats of Friends and the waiting room, the winner's crown. Our own models (shader.glsl, one block each), path-traced in headless
  * Chrome like the reaction emojis.
  *
  *   node scripts/home3d/render.mjs             all of them (under a minute on an M-series Mac)
@@ -110,6 +110,8 @@ const PIECES = {
   bot: { width: 200, half: 1.45, tgt: [0, 1, 0] },
   pair: { width: 120, half: 1.25, tgt: [0.05, 0.9, 0] },
   find: { width: 150, ...key },
+  // On the winner's head, when a player wins.
+  crown: { width: 320, pitch: 14, half: 1.38, tgt: [0, 0.78, 0], size: 700, shadow: false },
 };
 
 const all = Object.keys(PIECES);

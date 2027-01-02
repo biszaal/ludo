@@ -75,14 +75,14 @@ describe("translate", () => {
   });
 
   it("fills named placeholders", () => {
-    expect(translate("en", "results.takesTopShare", { coins: 250 })).toContain("250");
-    expect(translate("es", "results.takesTopShare", { coins: 250 })).toContain("250");
+    expect(translate("en", "gems.gainedCoins", { coins: 250 })).toContain("250");
+    expect(translate("es", "gems.gainedCoins", { coins: 250 })).toContain("250");
   });
 
   it("leaves an unfilled placeholder visible rather than printing undefined", () => {
     // A literal {coins} on screen is obviously a bug and gets reported.
     // "undefined coins" reads like a feature working badly.
-    expect(translate("en", "results.takesTopShare")).toContain("{coins}");
+    expect(translate("en", "gems.gainedCoins")).toContain("{coins}");
   });
 });
 

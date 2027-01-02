@@ -13,6 +13,7 @@ import {
   outgoingRequests,
   PRESENCE_TTL_MS,
   publicRecord,
+  friendAsk,
   relationshipTo,
   sortFriendsByPresence,
   type FriendshipRow,
@@ -43,6 +44,22 @@ describe("relationshipTo", () => {
   it("reads an accepted row as friends regardless of direction", () => {
     const accepted = row({ id: "f", requester_user_id: "them", addressee_user_id: "me", status: "accepted" });
     expect(relationshipTo([accepted], "me", "them")).toEqual({ kind: "friends", id: "f" });
+  });
+});
+
+describe("friendAsk", () => {
+  it("is a plus for anybody who can be asked or accepted, and a tick once asked", () => {
+    const sent = row({ requester_user_id: "me", addressee_user_id: "them" });
+    const got = row({ requester_user_id: "them", addressee_user_id: "me" });
+    expect(friendAsk([], "me", "them")).toBe("add");
+    expect(friendAsk([got], "me", "them")).toBe("add");
+    expect(friendAsk([sent], "me", "them")).toBe("asked");
+  });
+
+  it("is nothing beside a friend, beside yourself, or before signing in", () => {
+    expect(friendAsk([row({ requester_user_id: "them", addressee_user_id: "me", status: "accepted" })], "me", "them")).toBeNull();
+    expect(friendAsk([], "me", "me")).toBeNull();
+    expect(friendAsk([], null, "them")).toBeNull();
   });
 });
 

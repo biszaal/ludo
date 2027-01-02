@@ -13,15 +13,16 @@ import { Pressable, Text, View } from "react-native";
 import { BlurMask, Canvas, Group, RoundedRect } from "@shopify/react-native-skia";
 import Animated, { Easing, LinearTransition, cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
 import type { Color } from "@ludo/engine";
+import { FriendBadge } from "./AddFriend";
 import { BoardSurface, VIEW_QUARTER, plateRadius } from "./Board";
 import { ChatBubble } from "./ChatBubble";
 import { HomePiece } from "./HomePiece";
 import { Medal } from "./ItemPicture";
 import { PlusGlyph } from "./SmallKey";
 import { NameTag, OnSeat, SEAT, SeatDisc, Sitting, type SeatPicture } from "./TableSeat";
-import { Tick } from "./Tick";
 import { NOTHING_SAID, type ChatState } from "../lib/chat";
 import { formatExact } from "../lib/format";
+import type { FriendAsk } from "../lib/friendship";
 import { tapLight } from "../lib/haptics";
 import { nameRoom, TABLE } from "../lib/roomFit";
 import { roomTable, type Corner } from "../lib/roomTable";
@@ -63,7 +64,7 @@ export interface RoomPerson {
   /** Their phone is not connected. */
   away?: boolean;
   /** Not a friend yet, or asked already. */
-  friend?: "add" | "asked" | null;
+  friend?: FriendAsk | null;
 }
 
 interface RoomTableProps {
@@ -164,7 +165,7 @@ export function RoomTable({ k, size, people, me, colors, fill = false, pot, sear
                 tag={p.away ? <Tag k={k} color="#4A5569">{t("lobby.away")}</Tag> : p.host && !searching ? <Tag k={k}>{t("lobby.host")}</Tag> : null}
               />
             </View>
-            {p.friend && onAdd ? <FriendBadge k={k} state={p.friend} name={p.name} onPress={() => onAdd(p.id)} /> : null}
+            {p.friend && onAdd ? <FriendBadge size={Math.max(22, 28 * k)} state={p.friend} name={p.name} onPress={() => onAdd(p.id)} style={{ position: "absolute", right: 13 * k, bottom: 26 * k }} /> : null}
           </Animated.View>
         );
       })}
@@ -320,35 +321,5 @@ function Tag({ k, color = "#3F57C6", children }: { k: number; color?: string; ch
         {children}
       </Text>
     </View>
-  );
-}
-
-/** On the edge of a face: ask them to be friends, or the tick that they were asked. */
-function FriendBadge({ k, state, name, onPress }: { k: number; state: "add" | "asked"; name: string; onPress: () => void }) {
-  const t = useT();
-  const asked = state === "asked";
-  const size = Math.max(22, 28 * k);
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${t(asked ? "friends.requested" : "friends.addFriendShort")}, ${name}`}
-      accessibilityState={{ disabled: asked }}
-      disabled={asked}
-      onPress={onPress}
-      onPressIn={() => {
-        playSound("tap");
-        tapLight();
-      }}
-      hitSlop={10}
-      style={{ position: "absolute", right: 13 * k, bottom: 26 * k }}
-    >
-      {({ pressed }) => (
-        <View style={{ borderRadius: 99, backgroundColor: asked ? "#10141B" : "#97A0B0", paddingBottom: pressed ? 0.5 : 2.5, marginTop: pressed ? 2 : 0, boxShadow: "0 3px 7px rgba(0,3,14,0.5)" }}>
-          <View style={{ width: size, height: size, borderRadius: 99, alignItems: "center", justifyContent: "center", backgroundImage: asked ? "linear-gradient(#4B566B, #343D4C)" : "linear-gradient(#FFFFFF, #E4E9F1)" }}>
-            {asked ? <Tick size={size * 0.5} color="#C3CBD8" /> : <PlusGlyph size={size * 0.46} />}
-          </View>
-        </View>
-      )}
-    </Pressable>
   );
 }
