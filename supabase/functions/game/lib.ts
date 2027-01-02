@@ -489,6 +489,9 @@ export const LIMITS = {
   // table of four chatty players is ordinary use, not abuse. The client's
   // 500ms send throttle is the first line; this is the backstop.
   chat: 600,
+  // Every four seconds for an hour, which is the most the app sends. Its own
+  // budget, so that writing a lot never uses up the messages.
+  typing: 900,
 } as const;
 
 /**

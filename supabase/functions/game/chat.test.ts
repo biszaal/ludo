@@ -10,7 +10,7 @@
  */
 
 import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { CHAT_MAX_LEN, opChat, sanitizeChatValue } from "./chat.ts";
+import { CHAT_MAX_LEN, opChat, opTyping, sanitizeChatValue } from "./chat.ts";
 import type { SupabaseClient } from "./lib.ts";
 
 const GAME = "11111111-2222-3333-4444-555555555555";
@@ -191,4 +191,39 @@ Deno.test("opChat rejects a blank message", async () => {
   } finally {
     net.restore();
   }
+});
+
+// --- opTyping ----------------------------------------------------------------
+
+/** What opTyping answers, and what the room hears of it. */
+async function typing(client: SupabaseClient, gameId = GAME) {
+  const net = captureFetch();
+  try {
+    return { said: await body(await opTyping(client, ME, gameId)), heard: net.calls.map((c) => c.body) };
+  } finally {
+    net.restore();
+  }
+}
+
+Deno.test("opTyping tells the room who is typing, before the deal and in a game", async () => {
+  const room = [{ messages: [{ topic: `game:${GAME}`, event: "typing", payload: { fromUserId: ME }, private: true }] }];
+  assertEquals(await typing(stubClient(true, null)), { said: { ok: true }, heard: room });
+  assertEquals(await typing(stubClient(true)), { said: { ok: true }, heard: room });
+});
+
+Deno.test("opTyping says nothing for a stranger, a player who left, or a room that is no id", async () => {
+  assertEquals((await typing(stubClient(false))).heard, []);
+  assertEquals((await typing(stubClient(true, [{ userId: ME, hasLeft: true }, { userId: OTHER }]))).heard, []);
+  assertEquals((await typing(stubClient(true), "not-a-uuid")).heard, []);
+});
+
+Deno.test("opTyping has a limit of its own, so typing never uses up the messages", async () => {
+  const asked: unknown[] = [];
+  const client = stubClient(true);
+  (client as unknown as { rpc: unknown }).rpc = (_: string, args: unknown) => {
+    asked.push(args);
+    return Promise.resolve({ data: false, error: null });
+  };
+  assertEquals((await typing(client)).heard, []);
+  assertEquals(asked, [{ p_user: ME, p_bucket: "typing", p_limit: 900 }]);
 });

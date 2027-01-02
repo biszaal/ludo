@@ -13,7 +13,7 @@ export function ModeBadge({ variant }: { variant: Variant }) {
       accessibilityLabel={`${t(`mode.${variant}`)}: ${t(`mode.${variant}Hint`)}`}
       style={{ paddingHorizontal: space.sm, paddingVertical: 3, borderRadius: radius.pill, borderWidth: 1, borderColor: palette.hairline }}
     >
-      <Text style={{ fontFamily: font.semibold, fontSize: 12, color: palette.porcelain }}>{t(`mode.${variant}`).toUpperCase()}</Text>
+      <Text maxFontSizeMultiplier={1.2} style={{ fontFamily: font.semibold, fontSize: 12, color: palette.porcelain }}>{t(`mode.${variant}`).toUpperCase()}</Text>
     </View>
   );
 }

@@ -4,28 +4,8 @@
  * They take a `size` in points.
  */
 
-import { Canvas, Circle, Group, Path } from "@shopify/react-native-skia";
+import { Canvas, Group, Path } from "@shopify/react-native-skia";
 import { palette } from "../theme";
-
-/** Friends: two pawn silhouettes, the rear one a step back and dimmer. */
-export function PeopleGlyph({ size, color = palette.mutedSteel }: { size: number; color?: string }) {
-  const s = size;
-  // Children take their fill from the wrapping Group's paint.
-  const pawn = (cx: number, cy: number, r: number) => (
-    <>
-      <Circle cx={cx} cy={cy - r * 1.35} r={r * 0.62} />
-      <Path
-        path={`M ${cx - r} ${cy + r * 0.9} Q ${cx - r * 0.5} ${cy - r * 0.9} ${cx} ${cy - r * 0.9} Q ${cx + r * 0.5} ${cy - r * 0.9} ${cx + r} ${cy + r * 0.9} Z`}
-      />
-    </>
-  );
-  return (
-    <Canvas style={{ width: s, height: s }}>
-      <Group color={color} opacity={0.55}>{pawn(s * 0.66, s * 0.6, s * 0.24)}</Group>
-      <Group color={color}>{pawn(s * 0.38, s * 0.66, s * 0.3)}</Group>
-    </Canvas>
-  );
-}
 
 /** A pencil: this can be changed. */
 export function PenGlyph({ size, color = palette.porcelain }: { size: number; color?: string }) {

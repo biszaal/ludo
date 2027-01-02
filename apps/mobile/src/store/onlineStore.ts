@@ -23,7 +23,21 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import * as api from "../net/api";
 import { cancelReport, type QuickSearch } from "../lib/quickSearch";
 import { pushProfile } from "../net/profileSync";
-import { acceptChatPayload, applyChatEvent, CHAT_MAX_LEN, markChatFailed, type ChatEvent } from "../lib/chat";
+import {
+  acceptChatPayload,
+  acceptTyping,
+  applyChatEvent,
+  CHAT_MAX_LEN,
+  markChatFailed,
+  stopTyping,
+  TYPING_AFTER_SEND_MS,
+  TYPING_EVERY_MS,
+  TYPING_LATE_MS,
+  TYPING_STAYS_MS,
+  type ChatEvent,
+  type ChatState,
+  type ChatTrust,
+} from "../lib/chat";
 import { ROLL_PACING_MS, dieHandoverMs, stateAnimationMs } from "../lib/moveTiming";
 import { BUST_HOLD_MS, bustedRollDice, colorOf, isBustHandoff, project } from "../lib/projection";
 import { isOverdue, readProposal, type Proposal, type RematchVote } from "../lib/rematch";
@@ -104,7 +118,12 @@ interface OnlineStore {
   /** The chat is on screen, so nothing that arrives is unread. */
   chatOpen: boolean;
   /** Latest event per sender user_id (drives the speech bubbles by avatars). */
-  latestBubbles: Record<string, { value: string; kind: ChatEvent["kind"]; seq: number }>;
+  latestBubbles: ChatState["latestBubbles"];
+  /** user_ids of the others who are typing right now. */
+  typing: readonly string[];
+  /** What was typed and not sent. It outlives the chat window, and goes along into the
+   *  game when that starts in the middle of a word. */
+  chatDraft: string;
   /** user_ids this player has blocked. Loaded once per session; added to the
    *  moment they report someone, so the mute bites before the round trip. */
   mutedUserIds: string[];
@@ -135,6 +154,8 @@ interface OnlineStore {
   sendMessage: (text: string) => boolean;
   /** Send a message marked `failed` again, in place of the failed copy. */
   retryMessage: (id: string) => void;
+  /** The player has typed a letter. Tells the room now and then. */
+  sayTyping: () => void;
   setChatOpen: (open: boolean) => void;
   /** Fetch this player's block list. Safe to call more than once. */
   loadMuted: () => Promise<void>;
@@ -174,6 +195,17 @@ interface OnlineStore {
   isMyTurn: () => boolean;
 }
 
+/** Every room starts with this. What was said in one is not for the people in the next. */
+const NO_CHAT = {
+  chat: [] as ChatEvent[],
+  chatSeq: 0,
+  chatUnread: 0,
+  chatOpen: false,
+  latestBubbles: {} as ChatState["latestBubbles"],
+  typing: [] as readonly string[],
+  chatDraft: "",
+};
+
 const INITIAL = {
   status: "idle" as Status,
   error: null,
@@ -200,11 +232,7 @@ const INITIAL = {
   dealing: false,
   message: "",
   news: null as string | null,
-  chat: [] as ChatEvent[],
-  chatSeq: 0,
-  chatUnread: 0,
-  chatOpen: false,
-  latestBubbles: {} as Record<string, { value: string; kind: ChatEvent["kind"]; seq: number }>,
+  ...NO_CHAT,
   turnStartedAt: null,
   turnSeq: 0,
   turnSeconds: TURN_SECONDS,
@@ -222,7 +250,7 @@ export const useOnlineStore = create<OnlineStore>((set, get) => ({
 
   create: async (stake = 0, mode = "classic") => {
     const generation = OnlineAccount.generationNow();
-    set({ status: "connecting", error: null });
+    set({ status: "connecting", error: null, ...NO_CHAT });
     try {
       const m = mode === "classic" ? await api.createGame(stake) : await api.createGame(stake, mode);
       if (accountMoved(generation)) return;
@@ -252,7 +280,7 @@ export const useOnlineStore = create<OnlineStore>((set, get) => ({
 
   join: async (code) => {
     const generation = OnlineAccount.generationNow();
-    set({ status: "connecting", error: null });
+    set({ status: "connecting", error: null, ...NO_CHAT });
     try {
       const m = await api.joinGame(code);
       if (accountMoved(generation)) return;
@@ -291,7 +319,7 @@ export const useOnlineStore = create<OnlineStore>((set, get) => ({
   quickMatch: async (size, stake, mode = "classic") => {
     const generation = OnlineAccount.generationNow();
     const searchStartedAt = Date.now();
-    set({ status: "connecting", error: null });
+    set({ status: "connecting", error: null, ...NO_CHAT });
     try {
       const m = mode === "classic" ? await api.quickMatch(size, stake) : await api.quickMatch(size, stake, mode);
       if (accountMoved(generation)) return;
@@ -622,6 +650,8 @@ export const useOnlineStore = create<OnlineStore>((set, get) => ({
     }
   },
 
+  sayTyping,
+
   setChatOpen: (open) => set(open ? { chatOpen: true, chatUnread: 0 } : { chatOpen: false }),
 
   /** Pull the block list once, at sign-in. Silent on failure: an unreachable
@@ -655,6 +685,7 @@ export const useOnlineStore = create<OnlineStore>((set, get) => ({
       mutedUserIds: [...mutedUserIds, targetUserId],
       chat: get().chat.filter((e) => e.fromUserId !== targetUserId),
       latestBubbles: bubbles,
+      typing: stopTyping(get().typing, targetUserId),
     });
 
     try {
@@ -689,7 +720,8 @@ type TimerName =
   | "lobby"
   | "rematchClose"
   | "bust"
-  | "resync";
+  | "resync"
+  | `typing:${string}`;
 
 const timers = new TimerSet<TimerName>();
 let cancelledSearch: string | null = null;
@@ -1163,6 +1195,7 @@ function resetSyncState(): void {
   // the first message sent in it. Harmless-looking, and exactly the class of
   // thing that hides in a pile of loose module state.
   lastChatSentAt = 0;
+  lastTypingAt = 0;
 }
 
 function clearAuto(): void {
@@ -1262,6 +1295,7 @@ function subscribe(gameId: string): void {
     onGame: enqueueGameRow,
     onLobby: refreshLobby,
     onChat: receiveChat,
+    onTyping: receiveTyping,
     onRoll: receiveRoll,
     // Row updates during a socket drop are lost, not replayed — refetch.
     onReconnect: () => scheduleResync(gameId, true),
@@ -1553,6 +1587,8 @@ function sendChatEvent(kind: ChatEvent["kind"], value: string): boolean {
   const now = Date.now();
   if (now - lastChatSentAt < CHAT_MIN_INTERVAL_MS) return false;
   lastChatSentAt = now;
+  // The dots are gone with the message, so what is typed next is news again.
+  if (kind === "text") lastTypingAt = now - TYPING_EVERY_MS + TYPING_AFTER_SEND_MS;
   // The server relays this to everyone else and stamps the sender; the local
   // echo is what makes our own message feel instant despite the round trip.
   void deliverChat(gameId, kind, value, appendChat({ kind, value, fromUserId: userId }));
@@ -1569,14 +1605,48 @@ async function deliverChat(gameId: string, kind: ChatEvent["kind"], value: strin
   }
 }
 
+/** Who may be heard in this room. */
+function chatTrust(): ChatTrust {
+  const { userId, lobby, mutedUserIds } = useOnlineStore.getState();
+  return { seatedUserIds: lobby.map((p) => p.user_id), selfUserId: userId, mutedUserIds };
+}
+
 function receiveChat(payload: api.ChatPayload): void {
-  const { userId, lobby } = useOnlineStore.getState();
-  const ev = acceptChatPayload(payload, {
-    seatedUserIds: lobby.map((p) => p.user_id),
-    selfUserId: userId,
-    mutedUserIds: useOnlineStore.getState().mutedUserIds,
-  });
-  if (ev) appendChat(ev);
+  const ev = acceptChatPayload(payload, chatTrust());
+  if (!ev) return;
+  if (ev.kind === "text") dotsOut(ev.fromUserId);
+  appendChat(ev);
+}
+
+let lastTypingAt = 0;
+
+/** The dots beside this player, on everybody else's screen. Only worth a call when there
+ *  is somebody to see them, and never worth an error. */
+function sayTyping(): void {
+  const { gameId, status, userId, lobby } = useOnlineStore.getState();
+  if (!channel || !gameId || status === "idle" || status === "error") return;
+  if (!lobby.some((p) => p.user_id !== userId && !p.is_bot)) return;
+  const now = Date.now();
+  if (now - lastTypingAt < TYPING_EVERY_MS) return;
+  lastTypingAt = now;
+  void api.sendTyping(gameId).catch(() => {});
+}
+
+function receiveTyping(payload: api.TypingPayload): void {
+  const from = acceptTyping(payload, chatTrust());
+  if (!from) return;
+  const { typing, latestBubbles } = useOnlineStore.getState();
+  const last = latestBubbles[from];
+  if (last?.kind === "text" && Date.now() - last.at < TYPING_LATE_MS) return;
+  timers.set(`typing:${from}`, () => dotsOut(from), TYPING_STAYS_MS);
+  if (!typing.includes(from)) useOnlineStore.setState({ typing: [...typing, from] });
+}
+
+function dotsOut(userId: string): void {
+  timers.clear(`typing:${userId}`);
+  const { typing } = useOnlineStore.getState();
+  const next = stopTyping(typing, userId);
+  if (next !== typing) useOnlineStore.setState({ typing: next });
 }
 
 /** Returns the new event's id. */
@@ -1665,6 +1735,7 @@ function applyLobby(lobby: api.LobbyPlayer[]): void {
   const { gameId, isHost, status, lobby: prev } = useOnlineStore.getState();
   if (!gameId) return;
   if (!api.lobbyEqual(prev, lobby)) useOnlineStore.setState({ lobby });
+  for (const id of useOnlineStore.getState().typing) if (!lobby.some((p) => p.user_id === id)) dotsOut(id);
   void fetchProfiles(lobby);
   readRematchVotes(gameId, lobby);
   if (isHost && status === "lobby" && lobby.length === 4 && !useOnlineStore.getState().starting) {

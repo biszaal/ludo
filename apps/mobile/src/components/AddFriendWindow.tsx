@@ -18,6 +18,7 @@ import { Keyboard, Pressable, Share, Text, View, type ScrollViewInstance } from 
 import * as Clipboard from "expo-clipboard";
 import { DarkKey } from "./DarkKey";
 import { Field } from "./Field";
+import { LetterTile } from "./LetterTile";
 import { PersonRow } from "./PersonRow";
 import { KEYBOARD_MS, PictureWindow, WindowProblem, WindowWords } from "./PictureWindow";
 import { SkeletonBlock, SkeletonGroup } from "./Skeleton";
@@ -189,9 +190,9 @@ export function AddFriendWindow({ onClose }: { onClose: () => void }) {
             style={{ flexDirection: "row", justifyContent: "center", gap: LETTER_GAP, marginTop: 2, marginBottom: 2 }}
           >
             {Array.from({ length: CODE_LENGTH }, (_, i) => (
-              <Letter key={i} {...letter}>
+              <LetterTile key={i} {...letter}>
                 {myCode?.[i] ?? ""}
-              </Letter>
+              </LetterTile>
             ))}
           </Pressable>
           <View style={{ flexDirection: "row", gap }}>
@@ -261,19 +262,6 @@ function Label({ scale, children }: { scale: number; children: string }) {
     <Text accessibilityRole="header" maxFontSizeMultiplier={1.4} style={{ fontFamily: font.semibold, fontSize: 14 * scale, color: "#C3CBD8", paddingLeft: 4 }}>
       {children}
     </Text>
-  );
-}
-
-/** One letter of the code on a raised white tile. */
-function Letter({ width, height, children }: { width: number; height: number; children: string }) {
-  return (
-    <View style={{ borderRadius: 14, backgroundColor: "#97A0B0", paddingBottom: 4 }}>
-      <View style={{ width, height, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundImage: "linear-gradient(#FFFFFF, #E4E9F1)", borderTopWidth: 1.5, borderTopColor: "#FFFFFF" }}>
-        <Text allowFontScaling={false} style={{ fontFamily: font.mono, fontSize: Math.min(height * 0.48, width * 0.55), color: palette.feltCharcoal }}>
-          {children}
-        </Text>
-      </View>
-    </View>
   );
 }
 
