@@ -4,7 +4,7 @@
  * Someone typing has the die and their own avatar ring covered, so the one
  * thing they must not miss is said here: on their turn the header fills with
  * their colour and drains, counts the seconds, and offers the way back to the
- * board in one tap. On anybody else's turn it is just the title.
+ * board in one tap. On anybody else's turn, and before the game, it is just the title.
  */
 
 import { useEffect, useState } from "react";
@@ -22,12 +22,17 @@ import Animated, {
 } from "react-native-reanimated";
 import type { Color } from "@ludo/engine";
 import { CloseGlyph } from "./Sheet";
+import { Slab } from "./Slab";
+import { SmallKey } from "./SmallKey";
+import { arrive } from "../lib/arrive";
 import { CHAT_HEADER, isLowOnTime, turnLeft } from "../lib/chatLayout";
 import { clockSteps, steppedProgress } from "../lib/clockSteps";
-import { tapLight } from "../lib/haptics";
 import { useFullMotion } from "../lib/useMotion";
 import { useT } from "../i18n";
-import { font, palette, radius, space, teamColor } from "../theme";
+import { font, palette, teamColor } from "../theme";
+
+/** The sheet's upper corners. */
+export const CHAT_RADIUS = 26;
 
 export interface TurnClock {
   seq: number;
@@ -51,26 +56,26 @@ export interface ChatTurn {
 }
 
 interface ChatHeaderProps {
-  turn: ChatTurn;
+  turn?: ChatTurn;
   /** Close chat, then roll. */
-  onRoll: () => void;
+  onRoll?: () => void;
   onClose: () => void;
 }
 
 export function ChatHeader({ turn, onRoll, onClose }: ChatHeaderProps) {
   const t = useT();
-  const auto = turn.onTakeOver !== null;
-  const mine = turn.mine && !auto;
+  const auto = !!turn?.onTakeOver;
+  const mine = !!turn?.mine && !auto;
   const title = auto ? t("chat.autoplay") : mine ? t("chat.yourTurn") : t("chat.title");
   return (
-    <View style={{ height: CHAT_HEADER, overflow: "hidden", borderTopLeftRadius: radius.lg - 1, borderTopRightRadius: radius.lg - 1 }}>
-      {mine && turn.clock ? <TurnFill key={turn.clock.seq} clock={turn.clock} color={turn.color} /> : null}
-      <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 10, paddingLeft: 20, paddingRight: space.xs }}>
+    <View style={{ height: CHAT_HEADER, overflow: "hidden", borderTopLeftRadius: CHAT_RADIUS - 1, borderTopRightRadius: CHAT_RADIUS - 1 }}>
+      {mine && turn?.clock ? <TurnFill key={turn.clock.seq} clock={turn.clock} color={turn.color} /> : null}
+      <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 10, paddingLeft: 18, paddingRight: 8 }}>
         <Animated.Text
           key={title}
           accessibilityRole="header"
           numberOfLines={1}
-          entering={FadeInDown.duration(220).easing(Easing.out(Easing.cubic))}
+          entering={arrive(FadeInDown.duration(220).easing(Easing.out(Easing.cubic)))}
           style={{ flexShrink: 1, fontFamily: font.display, fontSize: 18, color: palette.porcelain }}
         >
           {title}
@@ -79,15 +84,15 @@ export function ChatHeader({ turn, onRoll, onClose }: ChatHeaderProps) {
           numberOfLines={1}
           style={{ flex: 1, textAlign: "right", fontFamily: font.medium, fontSize: 13, color: palette.mutedSteel }}
         >
-          {!auto && !mine && turn.name ? t("chat.turnOf", { name: turn.name }) : ""}
+          {!auto && !mine && turn?.name ? t("chat.turnOf", { name: turn.name }) : ""}
         </Text>
-        {mine && turn.clock ? <Seconds key={turn.clock.seq} clock={turn.clock} /> : null}
-        {turn.onTakeOver ? (
-          <HeaderButton label={t("chat.takeOver")} onPress={turn.onTakeOver} />
-        ) : mine && turn.action === "roll" ? (
-          <HeaderButton label={t("chat.roll")} onPress={onRoll} />
-        ) : mine && turn.action === "move" ? (
-          <HeaderButton label={t("chat.move")} onPress={onClose} />
+        {mine && turn?.clock ? <Seconds key={turn.clock.seq} clock={turn.clock} /> : null}
+        {turn?.onTakeOver ? (
+          <SmallKey label={t("chat.takeOver")} height={30} textSize={14} scale={1} onPress={turn.onTakeOver} />
+        ) : mine && turn?.action === "roll" && onRoll ? (
+          <SmallKey label={t("chat.roll")} height={30} textSize={14} scale={1} onPress={onRoll} />
+        ) : mine && turn?.action === "move" ? (
+          <SmallKey label={t("chat.move")} height={30} textSize={14} scale={1} onPress={onClose} />
         ) : null}
         <Pressable
           accessibilityRole="button"
@@ -95,36 +100,14 @@ export function ChatHeader({ turn, onRoll, onClose }: ChatHeaderProps) {
           onPress={onClose}
           style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
         >
-          <CloseGlyph size={16} color={mine ? palette.porcelain : palette.mutedSteel} />
+          {({ pressed }) => (
+            <Slab rad={16} edge={3} tone="tile" pressed={pressed} faceStyle={{ width: 32, height: 32, alignItems: "center", justifyContent: "center" }}>
+              <CloseGlyph size={12} color="#C3CBD8" />
+            </Slab>
+          )}
         </Pressable>
       </View>
     </View>
-  );
-}
-
-function HeaderButton({ label, onPress }: { label: string; onPress: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={() => {
-        tapLight();
-        onPress();
-      }}
-      hitSlop={{ top: 6, bottom: 6, left: 6 }}
-      style={({ pressed }) => ({
-        height: 32,
-        paddingHorizontal: space.lg,
-        borderRadius: radius.pill,
-        backgroundColor: palette.porcelain,
-        alignItems: "center",
-        justifyContent: "center",
-        transform: [{ scale: pressed ? 0.95 : 1 }],
-      })}
-    >
-      <Text numberOfLines={1} style={{ fontFamily: font.semibold, fontSize: 14, color: palette.feltCharcoal }}>
-        {label}
-      </Text>
-    </Pressable>
   );
 }
 

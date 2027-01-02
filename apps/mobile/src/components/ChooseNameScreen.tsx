@@ -1,3 +1,4 @@
+import { arrive } from "../lib/arrive";
 import { cleanDisplayName } from "../lib/displayName";
 /**
  * First launch: ask what to call this player, once.
@@ -78,7 +79,7 @@ export function ChooseNameScreen() {
 
   return (
     <Animated.View
-      entering={FadeIn.duration(220)}
+      entering={arrive(FadeIn.duration(220))}
       style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: palette.tableBlue }}
     >
       <TableBackground />

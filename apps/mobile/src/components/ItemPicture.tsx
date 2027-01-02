@@ -4,6 +4,7 @@
  * name.
  */
 
+import type { ReactNode } from "react";
 import { View } from "react-native";
 import { Canvas } from "@shopify/react-native-skia";
 import { AvatarGlyph } from "./Avatar";
@@ -31,17 +32,19 @@ export function ItemPicture({ category, id, size, chosen = false }: ItemPictureP
 }
 
 interface MedalProps {
-  /** The avatar's. */
-  id: string;
+  /** The avatar's. Null for no face: it has not arrived, or something else is on it. */
+  id: string | null;
   size: number;
   /** On a blue tile, where the medal is white. */
   chosen?: boolean;
   /** A green dot at its edge. */
   online?: boolean;
+  /** In place of a face. */
+  children?: ReactNode;
 }
 
 /** A face on a raised medal. */
-export function Medal({ id, size, chosen = false, online = false }: MedalProps) {
+export function Medal({ id, size, chosen = false, online = false, children }: MedalProps) {
   const edge = Math.max(3, Math.round(size * 0.045));
   const dot = Math.max(13, Math.round(size * 0.27));
   return (
@@ -58,7 +61,7 @@ export function Medal({ id, size, chosen = false, online = false }: MedalProps) 
           borderTopColor: chosen ? "#FFFFFF" : "rgba(255,255,255,0.4)",
         }}
       >
-        <AvatarGlyph id={id} size={Math.round(size * 0.88)} />
+        {id === null ? children : <AvatarGlyph id={id} size={Math.round(size * 0.88)} />}
       </View>
       {online ? (
         <View

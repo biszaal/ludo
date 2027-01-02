@@ -119,6 +119,31 @@ async function joinActiveGame(state: GameState, v = 1): Promise<void> {
   expect(store.getState().state).toEqual(state);
 }
 
+/** Join g1 and STAY in the lobby — the room exists but has not been dealt. */
+async function joinWaitingRoom(): Promise<void> {
+  vi.mocked(api.getLobby).mockResolvedValue([]);
+  vi.mocked(api.getProfiles).mockResolvedValue([]);
+  vi.mocked(api.upsertMyProfile).mockResolvedValue(null);
+  vi.mocked(api.leaveAction).mockResolvedValue(undefined);
+  vi.mocked(api.joinGame).mockResolvedValue({
+    gameId: "g1",
+    roomCode: "ABCD",
+    userId: "u1",
+    myPlayerId: "p1",
+  });
+  vi.mocked(api.fetchGame).mockResolvedValue({
+    ...row(freshGame(), 1),
+    status: "waiting",
+    state: null,
+  });
+  vi.mocked(api.subscribeGame).mockImplementation((_gameId, handlers) => {
+    subs = handlers;
+    return {} as RealtimeChannel;
+  });
+  await store.getState().join("ABCD");
+  expect(store.getState().status).toBe("lobby");
+}
+
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 /**
@@ -901,31 +926,6 @@ describe("keeping the game function awake", () => {
     expect(api.warmUp).toHaveBeenCalled();
   });
 
-  /** Join g1 and STAY in the lobby — the room exists but has not been dealt. */
-  async function joinWaitingRoom(): Promise<void> {
-    vi.mocked(api.getLobby).mockResolvedValue([]);
-    vi.mocked(api.getProfiles).mockResolvedValue([]);
-    vi.mocked(api.upsertMyProfile).mockResolvedValue(null);
-    vi.mocked(api.leaveAction).mockResolvedValue(undefined);
-    vi.mocked(api.joinGame).mockResolvedValue({
-      gameId: "g1",
-      roomCode: "ABCD",
-      userId: "u1",
-      myPlayerId: "p1",
-    });
-    vi.mocked(api.fetchGame).mockResolvedValue({
-      ...row(freshGame(), 1),
-      status: "waiting",
-      state: null,
-    });
-    vi.mocked(api.subscribeGame).mockImplementation((_gameId, handlers) => {
-      subs = handlers;
-      return {} as RealtimeChannel;
-    });
-    await store.getState().join("ABCD");
-    expect(store.getState().status).toBe("lobby");
-  }
-
   it("keeps knocking while the room is still waiting to start", async () => {
     vi.useFakeTimers();
     try {
@@ -964,6 +964,38 @@ describe("keeping the game function awake", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("what was said in the waiting room", () => {
+  const hi = { id: "c1", kind: "text" as const, value: "Ready?", fromUserId: "u2", at: 1 };
+
+  it("is still there when the game starts, and so is a half-typed message", async () => {
+    vi.useFakeTimers();
+    await joinWaitingRoom();
+    store.setState({ chat: [hi], chatDraft: "On my w" });
+    subs.onGame(row(freshGame(), 2));
+    await vi.advanceTimersByTimeAsync(2000); // past the row queue's hold
+    expect(store.getState().status).not.toBe("lobby");
+    expect(store.getState().chat).toEqual([hi]);
+    expect(store.getState().chatDraft).toBe("On my w");
+  });
+
+  it("does not follow the player into the next room", async () => {
+    await joinWaitingRoom();
+    store.setState({ chat: [hi], chatDraft: "On my w" });
+    store.getState().leave();
+    expect(store.getState().chat).toEqual([]);
+    expect(store.getState().chatDraft).toBe("");
+  });
+
+  it("is gone when another room is entered after the connection broke", async () => {
+    await joinWaitingRoom();
+    store.setState({ status: "error", chat: [hi], chatUnread: 1, chatDraft: "On my w" });
+    await joinWaitingRoom();
+    expect(store.getState().chat).toEqual([]);
+    expect(store.getState().chatUnread).toBe(0);
+    expect(store.getState().chatDraft).toBe("");
   });
 });
 

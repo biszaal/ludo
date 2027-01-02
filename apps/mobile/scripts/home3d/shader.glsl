@@ -295,6 +295,24 @@ float map(vec3 p){
  P(extr(r-1.10,p.y-.12,.12,.08),SC*.72,.14) P(length(vec2(r-1.04,p.y-.22))-.055,PORC,.12) P(extr(r-.94,p.y-.24,.05,.03),SC,.3)
 #endif
  }
+#elif ID==CHAT||ID==TALK // a speech bubble: green sends it in a chat, blue is the chat of this room
+ {vec3 q=p-vec3(0,1.12,0);q.xz=rot(-.26)*q.xz;q.xy=rot(.05)*q.xy;float b=rbox2(q.xy-vec2(0,.10),vec2(1.10,.80),.52);b=smin(b,tri2(q.xy,vec2(-.72,-.45),vec2(-.10,-.60),vec2(-.86,-1.08))-.05,.10);P(extr(b,q.z,.24,.15),ID==CHAT?vec3(.13,.74,.38):vec3(.30,.50,1.),.10)
+ for(int i=-1;i<2;i++)P(ell(q-vec3(float(i)*.50,.10,.24),vec3(.155,.155,.09)),PORC,.12)}
+#elif ID==LINK // a link
+ {vec3 q=p-vec3(0,1.06,0);q.xz=rot(-.25)*q.xz;q.xy=rot(.72)*q.xy;vec3 a=q-vec3(-.52,0,0);a.yz=rot(.62)*a.yz;vec3 g=vec3(max(abs(a.x)-.34,0.),a.y,a.z);P(length(vec2(length(g.xy)-.40,g.z))-.155,CB,.09)
+ a=q-vec3(.52,0,0);a.yz=rot(-.62)*a.yz;g=vec3(max(abs(a.x)-.34,0.),a.y,a.z);P(length(vec2(length(g.xy)-.40,g.z))-.155,PORC,.10)}
+#elif ID==BOT // a computer player
+ {vec3 q=p;q.xz=rot(.10)*q.xz;robot(q,CB,d);}
+#elif ID==PAIR // two friends, for a white key
+ {P(pawn((p-vec3(-.34,0,.18))/1.36)*1.36,CB,.10) P(pawn((p-vec3(.46,0,-.30))/1.22)*1.22,CG,.10)}
+#elif ID==FIND // find a player
+ {vec3 q=p-vec3(-.16,1.24,0);q.xz=rot(-.30)*q.xz;ME(length(vec2(length(q.xy)-.60,q.z))-.105,GOLD,.16) GL(ell(q,vec3(.56,.56,.10)),vec3(.62,.82,1.),.04) vec2 n=normalize(vec2(.70,-.72));vec3 a=vec3(n*.70,0),b=vec3(n*1.46,0);ME(cap(q,a,vec3(n*.90,0),.10),GOLD,.18) P(cap(q,vec3(n*.98,0),b,.155),VIO,.12)}
+#elif ID==CROWN // the winner's crown
+ {vec3 q=p;q.xz=rot(.18)*q.xz;q.yz=rot(-.10)*q.yz;float r=length(q.xz),a=atan(q.x,q.z);float k=TAU/5.;float w=abs(mod(a+k*.5,k)-k*.5)/(k*.5);float top=mix(1.34,.62,pow(w,.85));float rr=.80+.20*q.y;
+ float band=max(abs(r-rr)-.05,max(q.y-top,.10-q.y));P(band*.62,vec3(1.,.72,.16),.10) ME(length(vec2(r-.84,q.y-.14))-.115,vec3(1.,.85,.45),.15)
+ P(max(ell(q-vec3(0,.20,0),vec3(.74,.60,.74)),.10-q.y),vec3(.78,.12,.22),.45)
+ for(int i=0;i<5;i++){float t=float(i)*k;vec3 c=vec3(sin(t)*1.075,1.42,cos(t)*1.075);ME(length(q-c)-.135,vec3(1.,.87,.50),.14)
+  float u=t+k*.5;vec3 j=vec3(sin(u)*.93,.36,cos(u)*.93);int m=i%4;P(length((q-j)*vec3(1.,1.,1.))-.105,m==0?CB:m==1?CG:m==2?CR:CY,.05)}}
 #endif
  return d;}
 

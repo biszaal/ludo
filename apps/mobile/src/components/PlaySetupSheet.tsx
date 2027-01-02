@@ -14,6 +14,7 @@ import { SettingRow } from "./SettingRow";
 import { Choice, TileRow } from "./SetupParts";
 import { SetupSheet } from "./SetupSheet";
 import { WhiteKey } from "./WhiteKey";
+import { arrive } from "../lib/arrive";
 import { EXPOSED_RULES } from "../lib/exposedRules";
 import { whoPicture } from "../lib/homeArt";
 import { LINE, tileWidth } from "../lib/setupWindow";
@@ -101,7 +102,7 @@ export function PlaySetupSheet({ mode, onStart, onClose }: PlaySetupSheetProps) 
 
       {showRules && variant !== "frenzy" && (
         <Animated.View
-          entering={FadeIn.duration(140)}
+          entering={arrive(FadeIn.duration(140))}
           // They open below what can be seen, so bring them up under the finger.
           onLayout={() => scroller.current?.scrollTo({ y: rulesY.current, animated: true })}
           style={{ gap: 2, paddingHorizontal: 4 }}

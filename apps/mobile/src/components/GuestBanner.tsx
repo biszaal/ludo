@@ -24,6 +24,7 @@
 import { useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
+import { arrive } from "../lib/arrive";
 import { getIdentity } from "../lib/auth";
 import { useProfile } from "../store/profileStore";
 import { depth, font, palette, radius, space } from "../theme";
@@ -88,7 +89,7 @@ export function GuestBanner({ scale = 1, onSave, onDismiss }: GuestBannerProps) 
     // Entering only: the strip's block leaves the column the moment it is
     // dismissed, so there is no parent left for an exit to play inside.
     <Animated.View
-      entering={FadeInDown.duration(260)}
+      entering={arrive(FadeInDown.duration(260))}
       style={{
         paddingVertical: s(space.sm),
         paddingHorizontal: s(space.md),

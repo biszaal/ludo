@@ -12,6 +12,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AppState } from "react-native";
 import { getValidMoves } from "@ludo/engine";
 import { GameView, type GameChat } from "../components/GameView";
+import type { Bubble } from "../lib/chat";
 import { resolveEmoji } from "../lib/emoji";
 import { playSound } from "../lib/sound";
 import { useFrenzyStore } from "../store/frenzyStore";
@@ -36,7 +37,7 @@ export function FrenzyGameScreen() {
   const diceSkinId = useProfile((s) => s.diceSkinId);
   const markFirstRollDone = useProfile((s) => s.markFirstRollDone);
 
-  const [myBubble, setMyBubble] = useState<{ value: string; kind: "reaction"; seq: number } | null>(null);
+  const [myBubble, setMyBubble] = useState<Bubble | null>(null);
 
   useEffect(() => {
     const sub = AppState.addEventListener("change", (next) => {
@@ -74,7 +75,7 @@ export function FrenzyGameScreen() {
         onSendReaction: (value) => {
           const spec = resolveEmoji(value);
           if (spec) playSound(spec.sound);
-          setMyBubble({ value, kind: "reaction", seq: (myBubble?.seq ?? 0) + 1 });
+          setMyBubble({ value, kind: "reaction", seq: (myBubble?.seq ?? 0) + 1, at: Date.now() });
         },
         onSendMessage: () => false,
         reactionsOnly: true,

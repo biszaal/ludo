@@ -12,19 +12,26 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, FlatList, Platform, Pressable, Text, View } from "react-native";
 import Animated, { Easing, FadeInDown, FadeOut } from "react-native-reanimated";
+import { arrive } from "../lib/arrive";
 import { NEWEST_SLOP, transcript } from "../lib/chatLayout";
 import { displayPhrase } from "../lib/chatPhrases";
 import { useT } from "../i18n";
 import type { ChatEvent } from "../store/onlineStore";
+import { Medal } from "./ItemPicture";
 import { font, palette, radius, shade, space, teamColor } from "../theme";
 
 /** Only spam runs past this: a full 80-character message takes three. */
 const MAX_LINES = 4;
+/** The sender's face, and the room every message of theirs leaves for it. */
+const FACE = 30;
+const BESIDE_FACE = FACE + 8;
 
 export interface ChatSender {
   name: string;
   /** Seat colour, for the dot beside the name. */
   color: string;
+  /** Null until it has arrived: no face is shown. */
+  avatar: string | null;
 }
 
 interface ChatTranscriptProps {
@@ -111,6 +118,7 @@ export function ChatTranscript({ events, myUserId, senderOf, onRetry, onReport }
               arriving={event.at >= openedAt}
               name={sender?.name ?? ""}
               color={sender?.color ?? ""}
+              avatar={sender?.avatar ?? null}
               onHold={hold}
               onRetry={retry}
             />
@@ -140,7 +148,7 @@ export function ChatTranscript({ events, myUserId, senderOf, onRetry, onReport }
       />
       {missed ? (
         <Animated.View
-          entering={FadeInDown.duration(200)}
+          entering={arrive(FadeInDown.duration(200))}
           exiting={FadeOut.duration(140)}
           pointerEvents="box-none"
           style={{ position: "absolute", left: 0, right: 0, bottom: space.sm, alignItems: "center" }}
@@ -171,30 +179,33 @@ interface RowProps {
   userId: string;
   text: string;
   own: boolean;
-  /** First of a run: carries the sender's name. */
+  /** First of a run: carries the sender's face and name. */
   first: boolean;
   failed: boolean;
   /** Arrived while the list was open, so it slides in. */
   arriving: boolean;
   name: string;
   color: string;
+  avatar: string | null;
   onHold: (userId: string, message: string) => void;
   onRetry: (id: string) => void;
 }
 
-const Row = memo(function Row({ id, userId, text, own, first, failed, arriving, name, color, onHold, onRetry }: RowProps) {
+const Row = memo(function Row({ id, userId, text, own, first, failed, arriving, name, color, avatar, onHold, onRetry }: RowProps) {
   const t = useT();
   return (
     <Animated.View
-      entering={arriving ? FadeInDown.duration(220).easing(Easing.out(Easing.cubic)) : undefined}
-      style={{ maxWidth: "84%", marginTop: first ? space.sm : 3, alignSelf: own ? "flex-end" : "flex-start", alignItems: own ? "flex-end" : "flex-start" }}
+      entering={arrive(arriving ? FadeInDown.duration(220).easing(Easing.out(Easing.cubic)) : undefined)}
+      style={{
+        maxWidth: "86%",
+        marginTop: first ? space.sm : 3,
+        alignSelf: own ? "flex-end" : "flex-start",
+        paddingLeft: own ? 0 : BESIDE_FACE,
+      }}
     >
       {first && !own ? (
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginLeft: space.xs, marginBottom: 2 }}>
-          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color }} />
-          <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: font.semibold, fontSize: 12, lineHeight: 16, color: palette.mutedSteel }}>
-            {name}
-          </Text>
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ position: "absolute", left: 0, top: 2 }}>
+          <Medal id={avatar} size={FACE} />
         </View>
       ) : null}
       <Pressable
@@ -209,18 +220,25 @@ const Row = memo(function Row({ id, userId, text, own, first, failed, arriving, 
       >
         <View
           style={{
-            borderRadius: 14,
+            borderRadius: 16,
+            // The corner nearest whoever wrote it.
+            ...(own ? { borderBottomRightRadius: 5 } : { borderBottomLeftRadius: 5 }),
             paddingHorizontal: space.md,
-            paddingTop: 5,
-            paddingBottom: 6,
-            backgroundColor: own ? palette.porcelain : palette.liftedSlate,
+            paddingTop: 6,
+            paddingBottom: 7,
+            ...(own ? { backgroundImage: "linear-gradient(#5B7BF0, #3551BE)" } : { backgroundColor: "#3A4456" }),
             opacity: failed ? 0.55 : 1,
           }}
         >
-          <Text
-            numberOfLines={MAX_LINES}
-            style={{ fontFamily: font.regular, fontSize: 15, lineHeight: 20, color: own ? palette.feltCharcoal : palette.porcelain }}
-          >
+          {first && !own ? (
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 1 }}>
+              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color }} />
+              <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: font.semibold, fontSize: 12, color: "#B4BCC8" }}>
+                {name}
+              </Text>
+            </View>
+          ) : null}
+          <Text numberOfLines={MAX_LINES} style={{ fontFamily: font.medium, fontSize: 15, color: own ? "#FFFFFF" : palette.porcelain }}>
             {displayPhrase(text)}
           </Text>
         </View>

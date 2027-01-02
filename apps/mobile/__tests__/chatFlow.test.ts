@@ -43,8 +43,8 @@ describe("applyChatEvent", () => {
       { kind: "reaction", value: "😭", fromUserId: "b" },
       { kind: "reaction", value: "🎉", fromUserId: "a" },
     ]);
-    expect(st.latestBubbles["a"]).toEqual({ value: "🎉", kind: "reaction", seq: 3 });
-    expect(st.latestBubbles["b"]).toEqual({ value: "😭", kind: "reaction", seq: 2 });
+    expect(st.latestBubbles["a"]).toMatchObject({ value: "🎉", kind: "reaction", seq: 3 });
+    expect(st.latestBubbles["b"]).toMatchObject({ value: "😭", kind: "reaction", seq: 2 });
   });
 
   it("text messages also pop as bubbles, replacing the sender's prior reaction", () => {
@@ -52,7 +52,14 @@ describe("applyChatEvent", () => {
       { kind: "reaction", value: "🔥", fromUserId: "a" },
       { kind: "text", value: "Nice move!", fromUserId: "a" },
     ]);
-    expect(st.latestBubbles["a"]).toEqual({ value: "Nice move!", kind: "text", seq: 2 });
+    expect(st.latestBubbles["a"]).toMatchObject({ value: "Nice move!", kind: "text", seq: 2 });
+  });
+
+  it("says when a bubble was said, so a screen that opens later does not say it again", () => {
+    const before = Date.now();
+    const st = run(EMPTY, [{ kind: "text", value: "Ready?", fromUserId: "a" }]);
+    expect(st.latestBubbles["a"]!.at).toBeGreaterThanOrEqual(before);
+    expect(st.latestBubbles["a"]!.at).toBe(st.chat[0]!.at);
   });
 
   const texts = (n: number) =>

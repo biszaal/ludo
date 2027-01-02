@@ -75,6 +75,38 @@ export function acceptChatPayload(
   return { kind, value: clean, fromUserId };
 }
 
+/** How often the app says that the player is typing. */
+export const TYPING_EVERY_MS = 4_000;
+/** How long the dots stay without more news. Longer than the gap, for a slow connection. */
+export const TYPING_STAYS_MS = 6_000;
+/** Said before the message and heard after it: late news, not the next message. The app
+ *  that sends waits a little longer than this before it says it again. */
+export const TYPING_LATE_MS = 1_000;
+export const TYPING_AFTER_SEND_MS = 1_500;
+
+/** Who a "typing" payload is about, or null if its dots must not show. The same door as a
+ *  message: somebody at the table, not the player themselves, and nobody they blocked. */
+export function acceptTyping(payload: unknown, trust: ChatTrust): string | null {
+  return acceptChatPayload({ ...(payload as object | null), kind: "text", value: "…" }, trust)?.fromUserId ?? null;
+}
+
+/** The list without somebody; the same list if they were not in it. */
+export function stopTyping(typing: readonly string[], userId: string): readonly string[] {
+  return typing.includes(userId) ? typing.filter((id) => id !== userId) : typing;
+}
+
+/** What somebody said last. */
+export interface Bubble {
+  value: string;
+  kind: ChatEvent["kind"];
+  seq: number;
+  /** When it got here, so that it does not pop up again when another screen opens. */
+  at: number;
+}
+
+/** For somebody who has said nothing yet, and is typing. */
+export const NOTHING_SAID: Bubble = { value: "", kind: "text", seq: 0, at: 0 };
+
 export interface ChatState {
   chat: ChatEvent[];
   /** Bumps once per appended event — feedback/UI retrigger key. */
@@ -85,7 +117,7 @@ export interface ChatState {
   chatOpen?: boolean;
   /** Latest event per sender user_id — every reaction AND text pops as a
    *  speech bubble beside the sender's avatar (Ludo Club style). */
-  latestBubbles: Record<string, { value: string; kind: ChatEvent["kind"]; seq: number }>;
+  latestBubbles: Record<string, Bubble>;
 }
 
 /**
@@ -100,7 +132,8 @@ export function applyChatEvent(
   p: Omit<ChatEvent, "id" | "at">,
 ): ChatState {
   const seq = st.chatSeq + 1;
-  const ev: ChatEvent = { ...p, id: `${Date.now()}-${seq}`, at: Date.now() };
+  const at = Date.now();
+  const ev: ChatEvent = { ...p, id: `${at}-${seq}`, at };
   const own = p.fromUserId === st.userId;
   // Answering, even with an emoji, means the player has seen what they answer.
   const seen = own || st.chatOpen;
@@ -109,7 +142,7 @@ export function applyChatEvent(
     chat: ev.kind === "text" ? [...texts, ev].slice(-TEXT_CAP) : [...texts, ev],
     chatSeq: seq,
     chatUnread: seen ? 0 : p.kind === "text" ? st.chatUnread + 1 : st.chatUnread,
-    latestBubbles: { ...st.latestBubbles, [p.fromUserId]: { value: p.value, kind: p.kind, seq } },
+    latestBubbles: { ...st.latestBubbles, [p.fromUserId]: { value: p.value, kind: p.kind, seq, at } },
   };
 }
 

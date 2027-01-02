@@ -47,6 +47,10 @@ const PHRASE_KEYS = new Map<string, StringKey>([
   ["My turn!", "chat.q.myTurn"],
   ["Sorry!", "chat.q.sorry"],
   ["One more?", "chat.q.oneMore"],
+  ["Hi!", "chat.q.hi"],
+  ["Ready?", "chat.q.ready"],
+  ["Let's start!", "chat.q.letsStart"],
+  ["One minute", "chat.q.oneMinute"],
 ]);
 
 /**
@@ -73,6 +77,12 @@ export const QUICK_MESSAGES = [
   "GG",
   "One more?",
 ] as const;
+
+/**
+ * For a waiting room, where nobody has moved yet. People only: the server's own list is
+ * the one above. An app that doesn't know a line yet shows it in English.
+ */
+export const ROOM_MESSAGES = ["Hi!", "Ready?", "Let's start!", "One minute", "Good luck!", "Hurry up!"] as const;
 
 /**
  * How a chat line should READ here — translated when it is one of ours, and

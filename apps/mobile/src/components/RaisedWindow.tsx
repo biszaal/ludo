@@ -15,6 +15,7 @@ import { useSafeAreaFrame } from "react-native-safe-area-context";
 import { BackChevron } from "./ScreenHeader";
 import { CloseGlyph, Overlay, usePresented } from "./Sheet";
 import { Slab } from "./Slab";
+import { arrive } from "../lib/arrive";
 import { focusOut } from "../lib/screenMotion";
 import { useLayout } from "../lib/useLayout";
 import { CARD_EDGE, CARD_MARGIN, CARD_PAD, LINE, WINDOW_AIR } from "../lib/setupWindow";
@@ -91,7 +92,7 @@ export function RaisedWindow(props: RaisedWindowProps) {
       >
         <Animated.View
           // From 1% and not from nothing, for the reason in Sheet.tsx.
-          entering={ZoomIn.duration(180).easing(Easing.out(Easing.cubic)).withInitialValues({ transform: [{ scale: 0.01 }] })}
+          entering={arrive(ZoomIn.duration(180).easing(Easing.out(Easing.cubic)).withInitialValues({ transform: [{ scale: 0.01 }] }))}
           exiting={fades ? focusOut : ZoomOut.duration(140)}
           pointerEvents="box-none"
           style={{

@@ -1,10 +1,11 @@
 /**
- * In-room chat, over a game that keeps running.
+ * In-room chat, over a game that keeps running and over a room that is waiting for it.
  *
  * The sheet is limited to part of the screen and dims nothing, so the board
- * stays in sight above it (GameView slides the board up to meet it). From the
- * top: the header, which is also the turn clock; the messages; the text box; and
- * the quick texts in one row that scrolls sideways, nearest the thumb.
+ * stays in sight above it (GameView slides the board up to meet it, and the waiting
+ * room makes its table smaller). From the top: the header, which in a game is also
+ * the turn clock; the messages; the text box; and the quick texts in one row that
+ * scrolls sideways, nearest the thumb.
  *
  * Everything is ephemeral broadcast. Nothing is stored, so the list only holds
  * what arrived while you were in the room.
@@ -20,20 +21,25 @@ import Animated, {
   SlideInDown,
   SlideOutDown,
   makeMutable,
+  useAnimatedReaction,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
+  type SharedValue,
 } from "react-native-reanimated";
-import { ChatHeader, type ChatTurn } from "./ChatHeader";
+import { CHAT_RADIUS, ChatHeader, type ChatTurn } from "./ChatHeader";
 import { ChatTranscript, type ChatSender } from "./ChatTranscript";
+import { WELL } from "./Slab";
+import { SmallKey } from "./SmallKey";
+import { arrive } from "../lib/arrive";
 import { CHAT_MAX_LEN } from "../lib/chat";
 import { CHAT_COMPOSER, CHAT_QUICK_ROW, chatSheetHeight } from "../lib/chatLayout";
 import { QUICK_MESSAGES, displayPhrase } from "../lib/chatPhrases";
 import { useLayout } from "../lib/useLayout";
 import { useFullMotion } from "../lib/useMotion";
 import { useT } from "../i18n";
-import type { ChatEvent } from "../store/onlineStore";
-import { depth, font, palette, radius, space } from "../theme";
+import { useOnlineStore, type ChatEvent } from "../store/onlineStore";
+import { depth, font, palette, space } from "../theme";
 
 /**
  * How far the sheet carries on below what is seen of it, behind the keyboard.
@@ -53,10 +59,14 @@ interface ChatSheetProps {
   events: ChatEvent[];
   myUserId: string | null;
   senderOf: (userId: string) => ChatSender;
-  turn: ChatTurn;
-  /** What was typed when chat was last closed. */
-  initialDraft: string;
-  onDraftChange: (draft: string) => void;
+  /** Left out before the game: then the header only says that this is the chat. */
+  turn?: ChatTurn;
+  /** The texts that go out with one tap. */
+  quick?: readonly string[];
+  /** Of the room above the keyboard (lib/chatLayout.ts). */
+  share?: number;
+  /** Follows the sheet's upper edge, in points from the top of the window. */
+  top?: SharedValue<number>;
   /** False if the message was not taken, so the text box keeps it. */
   onSend: (text: string) => boolean;
   /** A quick text: closes chat and sends. */
@@ -64,17 +74,21 @@ interface ChatSheetProps {
   onRetry: (id: string) => void;
   onReport: (userId: string, message: string) => void;
   /** Close chat, then roll. */
-  onRoll: () => void;
+  onRoll?: () => void;
   onClose: () => void;
 }
+
+/** A change this large is the keyboard opening, and not a finger dragging it. */
+const LEAP = 40;
 
 export function ChatSheet({
   events,
   myUserId,
   senderOf,
   turn,
-  initialDraft,
-  onDraftChange,
+  quick = QUICK_MESSAGES,
+  share,
+  top,
   onSend,
   onQuick,
   onRetry,
@@ -151,10 +165,21 @@ export function ChatSheet({
           insetTop: insets.top,
           insetBottom: insets.bottom,
           keyboardHeight: room.value,
+          share,
         }),
       paddingBottom: BEHIND_KEYBOARD + Math.max(0, insets.bottom - room.value),
     }),
-    [height, insets.top, insets.bottom],
+    [height, insets.top, insets.bottom, share],
+  );
+  // Where the edge ends up, and not where it is while the keyboard moves, so that what
+  // makes room for the sheet moves there once.
+  useAnimatedReaction(
+    () => height - room.value - chatSheetHeight({ windowHeight: height, insetTop: insets.top, insetBottom: insets.bottom, keyboardHeight: room.value, share }),
+    (now, before) => {
+      if (!top || now === before) return;
+      top.value = before !== null && Math.abs(now - before) > LEAP ? withTiming(now, { duration: 260, easing: Easing.out(Easing.cubic) }) : now;
+    },
+    [height, insets.top, insets.bottom, share, top],
   );
   const riseStyle = useAnimatedStyle(() => ({ transform: [{ translateY: -keyboard.value }] }));
 
@@ -172,19 +197,19 @@ export function ChatSheet({
           would be drawn outside its parent, where a screen reader loses it. */}
       <Animated.View style={[{ width: "100%", maxWidth, marginBottom: -BEHIND_KEYBOARD }, riseStyle]}>
         <Animated.View
-          entering={full ? SlideInDown.duration(260).easing(Easing.out(Easing.cubic)) : FadeIn.duration(140)}
+          entering={arrive(full ? SlideInDown.duration(260).easing(Easing.out(Easing.cubic)) : FadeIn.duration(140))}
           exiting={full ? SlideOutDown.duration(220).easing(Easing.in(Easing.quad)) : FadeOut.duration(120)}
         >
           <Animated.View
             style={[
               {
-                backgroundColor: palette.raisedSlate,
-                borderTopLeftRadius: radius.lg,
-                borderTopRightRadius: radius.lg,
-                borderWidth: 1,
-                borderBottomWidth: 0,
-                borderColor: palette.hairline,
-                borderTopColor: depth.highlight,
+                // The colour too, for the shadow under it on Android.
+                backgroundColor: "#191E27",
+                backgroundImage: "linear-gradient(#2A3242, #191E27 60%)",
+                borderTopLeftRadius: CHAT_RADIUS,
+                borderTopRightRadius: CHAT_RADIUS,
+                borderTopWidth: 2,
+                borderTopColor: "rgba(255,255,255,0.16)",
                 shadowColor: "#000",
                 shadowOpacity: 0.4,
                 shadowRadius: 16,
@@ -196,8 +221,8 @@ export function ChatSheet({
           >
             <ChatHeader turn={turn} onRoll={onRoll} onClose={onClose} />
             <ChatTranscript events={events} myUserId={myUserId} senderOf={senderOf} onRetry={onRetry} onReport={onReport} />
-            <Composer initialDraft={initialDraft} onDraftChange={onDraftChange} onSend={onSend} />
-            <QuickRow onQuick={onQuick} />
+            <Composer onSend={onSend} />
+            <QuickRow texts={quick} onQuick={onQuick} />
           </Animated.View>
         </Animated.View>
       </Animated.View>
@@ -206,14 +231,15 @@ export function ChatSheet({
 }
 
 /** Holds the draft itself, so typing re-renders this row and not the list. */
-function Composer({ initialDraft, onDraftChange, onSend }: Pick<ChatSheetProps, "initialDraft" | "onDraftChange" | "onSend">) {
+function Composer({ onSend }: Pick<ChatSheetProps, "onSend">) {
   const t = useT();
-  const [draft, setDraft] = useState(initialDraft);
+  const [draft, setDraft] = useState(() => useOnlineStore.getState().chatDraft);
   const empty = draft.trim().length === 0;
 
   const change = (text: string) => {
     setDraft(text);
-    onDraftChange(text);
+    useOnlineStore.setState({ chatDraft: text });
+    if (text.trim()) useOnlineStore.getState().sayTyping();
   };
   const send = () => {
     if (!empty && onSend(draft)) change("");
@@ -235,57 +261,24 @@ function Composer({ initialDraft, onDraftChange, onSend }: Pick<ChatSheetProps, 
         onSubmitEditing={send}
         style={{
           flex: 1,
-          height: 42,
-          borderRadius: 21,
-          borderWidth: 1,
-          borderColor: "rgba(255,255,255,0.14)",
-          backgroundColor: palette.feltCharcoal,
+          ...WELL,
+          height: 44,
+          borderRadius: 15,
           paddingHorizontal: space.lg,
           paddingVertical: 0,
           color: palette.porcelain,
-          fontFamily: font.regular,
+          fontFamily: font.medium,
           fontSize: 16,
           // Or it keeps the room code box's spacing (see Field).
           letterSpacing: 0,
         }}
       />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t("chat.send")}
-        accessibilityState={{ disabled: empty }}
-        disabled={empty}
-        onPress={send}
-        hitSlop={4}
-        style={({ pressed }) => ({
-          width: 42,
-          height: 42,
-          borderRadius: 21,
-          backgroundColor: palette.porcelain,
-          alignItems: "center",
-          justifyContent: "center",
-          opacity: empty ? 0.35 : 1,
-          transform: [{ scale: pressed ? 0.92 : 1 }],
-        })}
-      >
-        <ArrowUp />
-      </Pressable>
+      <SmallKey label={t("chat.send")} height={37} textSize={15} scale={1} disabled={empty} onPress={send} />
     </View>
   );
 }
 
-/** Drawn, like every other glyph in the game's chrome. */
-function ArrowUp() {
-  const bar = { position: "absolute" as const, width: 2.5, borderRadius: 1.25, backgroundColor: palette.feltCharcoal };
-  return (
-    <View style={{ width: 18, height: 18 }}>
-      <View style={[bar, { left: 7.75, top: 2, height: 14 }]} />
-      <View style={[bar, { left: 5, top: 0.5, height: 9, transform: [{ rotate: "45deg" }] }]} />
-      <View style={[bar, { left: 10.5, top: 0.5, height: 9, transform: [{ rotate: "-45deg" }] }]} />
-    </View>
-  );
-}
-
-function QuickRow({ onQuick }: { onQuick: (text: string) => void }) {
+function QuickRow({ texts, onQuick }: { texts: readonly string[]; onQuick: (text: string) => void }) {
   return (
     <View style={{ height: CHAT_QUICK_ROW }}>
       <ScrollView
@@ -294,26 +287,16 @@ function QuickRow({ onQuick }: { onQuick: (text: string) => void }) {
         keyboardShouldPersistTaps="always"
         contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.md, paddingTop: 2 }}
       >
-        {QUICK_MESSAGES.map((q) => (
-          <Pressable
-            key={q}
-            accessibilityRole="button"
-            onPress={() => onQuick(q)}
-            style={({ pressed }) => ({
-              height: 36,
-              paddingHorizontal: 14,
-              borderRadius: radius.pill,
-              justifyContent: "center",
-              backgroundColor: pressed ? palette.porcelain : palette.liftedSlate,
-              borderTopWidth: 1,
-              borderTopColor: depth.highlight,
-              transform: [{ scale: pressed ? 0.95 : 1 }],
-            })}
-          >
+        {texts.map((q) => (
+          <Pressable key={q} accessibilityRole="button" onPress={() => onQuick(q)}>
             {({ pressed }) => (
-              <Text style={{ fontFamily: font.medium, fontSize: 14, color: pressed ? palette.feltCharcoal : palette.porcelain }}>
-                {displayPhrase(q)}
-              </Text>
+              <View style={{ borderRadius: 12, backgroundColor: "#10141B", paddingBottom: pressed ? 1 : 3, marginTop: pressed ? 2 : 0 }}>
+                <View style={{ height: 34, borderRadius: 12, paddingHorizontal: 13, justifyContent: "center", backgroundImage: "linear-gradient(#4B566B, #343D4C)", borderTopWidth: 1.5, borderTopColor: depth.highlight }}>
+                  <Text maxFontSizeMultiplier={1.4} style={{ fontFamily: font.semibold, fontSize: 14, color: palette.porcelain }}>
+                    {displayPhrase(q)}
+                  </Text>
+                </View>
+              </View>
             )}
           </Pressable>
         ))}

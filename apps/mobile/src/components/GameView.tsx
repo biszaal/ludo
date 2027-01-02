@@ -1,3 +1,4 @@
+import { arrive } from "../lib/arrive";
 import { trackProductEvent } from "../lib/analytics";
 import { rollCueFor } from "../lib/rollCue";
 /**
@@ -16,8 +17,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Text, View, useWindowDimensions } from "react-native";
 import Animated, { Easing, FadeOut, ZoomIn, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
-import type { Color, GameState, Move } from "@ludo/engine";
-import { Board } from "./Board";
+import { inPlayPlayers, type Color, type GameState, type Move } from "@ludo/engine";
+import { Board, VIEW_QUARTER } from "./Board";
 import { ChatBar } from "./ChatBar";
 import type { ChatTurn } from "./ChatHeader";
 import { ChatSheet } from "./ChatSheet";
@@ -35,10 +36,9 @@ import { PlayerChip } from "./PlayerChip";
 import { ReactionBar } from "./ReactionBar";
 import { ChatBubble } from "./ChatBubble";
 import { ResultsOverlay, type RematchVoting } from "./ResultsOverlay";
-import { WinnerCelebration } from "./WinnerCelebration";
 import { RechargeMeter } from "./RechargeMeter";
 import { ModeBadge } from "./ModeBadge";
-import { FinishedPrompt } from "./FinishedPrompt";
+import { FinishScreen } from "./FinishScreen";
 import { RemovedPrompt } from "./RemovedPrompt";
 import { TableBackground } from "./TableBackground";
 import { CoinGlyph } from "./CoinsPill";
@@ -63,6 +63,7 @@ import {
   trayHeight,
   traySpace,
 } from "../lib/layout";
+import { NOTHING_SAID, type ChatState } from "../lib/chat";
 import type { ChatEvent } from "../store/onlineStore";
 import type { SeatDie } from "../store/frenzyStore";
 import { font, palette, radius, space, teamColor } from "../theme";
@@ -73,7 +74,7 @@ import { setBackInterceptor } from "../store/navStore";
 import { useSettings } from "../store/settingsStore";
 import { payoutSplit, potFor } from "../lib/economy";
 import { formatCompact, formatExact, shortName } from "../lib/format";
-import { latestUnread } from "../lib/chatLayout";
+import { CHAT_CLOSE_MS, latestUnread } from "../lib/chatLayout";
 import { GameClock, IconButton, MenuButton } from "./GameControls";
 import { seatFinish } from "../lib/seatFinish";
 import { tokensToWin, variantOf } from "../lib/standings";
@@ -87,10 +88,6 @@ import { colorLabel, useT } from "../i18n";
  *  needs it: that one budgets the board's height by hand, where the stacked one
  *  lets flex do the measuring. */
 const TOP_BAR_HEIGHT = 40;
-
-/** How long chat takes to get out of the way. What the player asked for on the
- *  way out (a roll, a quick text) waits for it, so they see it happen. */
-const CHAT_CLOSE_MS = 260;
 
 /** Gap between the safe area and the seats once chat has slid the game up. */
 const LIFTED_GAP = 2;
@@ -148,8 +145,6 @@ interface GameViewProps {
   turnTimer?: { seq: number; seconds: number; startedAt: number | null } | null;
   /** Local seat on autopilot: BOT badge on that chip; tapping it reclaims control. */
   autoPilot?: { playerId: string; onTakeControl: () => void } | null;
-  /** Small line under the results buttons (e.g. "Waiting for the host…"). */
-  resultsFootnote?: string | null;
   /** Slot under the top bar for a transient status line. Online play passes the
    *  connection strip here; local play has no link to report on and passes
    *  nothing, so the row costs an empty fragment and no layout. */
@@ -192,7 +187,9 @@ export interface FrenzyView {
 export interface GameChat {
   events: ChatEvent[];
   unread: number;
-  latestBubbles: Record<string, { value: string; kind: "reaction" | "text"; seq: number }>;
+  latestBubbles: ChatState["latestBubbles"];
+  /** user_ids of the others who are writing something. */
+  typing?: readonly string[];
   myUserId: string | null;
   onSendReaction: (value: string) => void;
   /** False if nothing was sent, so the text box keeps what was typed. */
@@ -212,8 +209,6 @@ export interface GameChat {
 type TeamColor = "red" | "green" | "yellow" | "blue";
 /** Color whose yard sits at each screen corner (CW: 0=TL,1=TR,2=BR,3=BL) with no rotation. */
 const COLOR_BY_CORNER: TeamColor[] = ["red", "green", "yellow", "blue"];
-/** Quarter-turns (90° CW) that bring each color's yard to the bottom-left. Mirrors Board. */
-const VIEW_QUARTER: Record<TeamColor, number> = { red: 3, green: 2, yellow: 1, blue: 0 };
 const TL = 0;
 const TR = 1;
 const BR = 2;
@@ -244,7 +239,6 @@ export function GameView({
   leftFor,
   turnTimer,
   autoPilot,
-  resultsFootnote,
   notice,
   stake = 0,
   viewColor,
@@ -391,6 +385,12 @@ export function GameView({
   // Is the local seat still racing, and has it banked a place? Every end-of-race
   // screen below gates on this — see lib/seatFinish for why each is what it is.
   const { seat: mySeat, place: myPlaceIndex, stillPlaying, placed: iFinished, removed } = seatFinish(state, viewColor);
+  // The card has more room for a name than a seat on the board has.
+  const seatName = (p: { id: string; color: Color }) => shortName(nameFor?.(p.id) ?? colorLabel(p.color), 16);
+  /** Who is still on the board once somebody is home. Nobody after the game. */
+  const racing = finished ? [] : inPlayPlayers(state).map(seatName);
+  /** What each place pays. Nothing in a friendly game. */
+  const places = payoutSplit(stake, state.players.length);
 
   // Tell a player the server took out, once, the moment they are back to see
   // it. "Watch the rest" dismisses it for good; a rematch (removed goes false)
@@ -413,7 +413,7 @@ export function GameView({
   // done racing. Someone else's win used to throw this full-screen sheet over
   // every player mid-race, asking whether they wanted to keep playing or leave;
   // a player still walking tokens home now plays on undisturbed, and gets the
-  // same question from FinishedPrompt once they bring their last token in.
+  // same question once they bring their last token in.
   // With 2 players the winning move ends the game, so both seats are placed and
   // both see it — and there the sheet only leads on to the results leaderboard.
   const [celebrating, setCelebrating] = useState(false);
@@ -472,7 +472,7 @@ export function GameView({
   // Ask a player who has just come home whether they want to stay for the rest.
   // Only the champion used to be offered anything; a 2nd or 3rd place finisher
   // was left spectating a match they were done with, with no indication that
-  // leaving keeps their placement (it does — see FinishedPrompt).
+  // leaving keeps their placement (it does — see FinishScreen).
   const [finishPrompt, setFinishPrompt] = useState(false);
   const dismissedFinish = useRef(false);
   useEffect(() => {
@@ -485,9 +485,8 @@ export function GameView({
     }
     if (dismissedFinish.current) return;
     dismissedFinish.current = true;
-    // The champion is asked the very same question by WinnerCelebration ("See
-    // standings" / "Watch the rest" / "Leave"), so only the minor places need
-    // this.
+    // The champion is asked the very same question by the card above, so only
+    // the minor places need this.
     if (myPlaceIndex > 0) setFinishPrompt(true);
   }, [myPlaceIndex]);
 
@@ -596,8 +595,8 @@ export function GameView({
   /** Who sent a message, as the seat they sit at. */
   const senderOf = (userId: string) => {
     const pl = state.players.find((p) => p.userId === userId);
-    if (!pl) return { name: t("game.player"), color: palette.mutedSteel };
-    return { name: shortName(nameFor?.(pl.id) ?? colorLabel(pl.color)), color: teamColor[pl.color] };
+    if (!pl) return { name: t("game.player"), color: palette.mutedSteel, avatar: null };
+    return { name: shortName(nameFor?.(pl.id) ?? colorLabel(pl.color)), color: teamColor[pl.color], avatar: avatarFor?.(pl.id) ?? null };
   };
 
   // Chat gives way to anything that has the player's full attention: the pause
@@ -615,8 +614,6 @@ export function GameView({
     onChatOpenChange.current?.(true);
     return () => onChatOpenChange.current?.(false);
   }, [chatShown]);
-  // A half-typed message outlives the sheet: rolling mid-sentence is normal.
-  const chatDraft = useRef("");
 
   /** Close chat, then do this once the board is back in view. */
   const chatExit = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -724,7 +721,8 @@ export function GameView({
     // Frenzy has no turn: nobody's chip is "active".
     const isActive = !frenzy && p.id === state.currentTurnPlayerId && !finished;
     const gone = leftFor?.(p.id) ?? false;
-    const bubble = gone ? undefined : chat?.latestBubbles[p.userId];
+    const writes = !gone && !!chat?.typing?.includes(p.userId);
+    const bubble = gone ? undefined : chat?.latestBubbles[p.userId] ?? (writes ? NOTHING_SAID : undefined);
     const canRoll = isActive && canAct && !paused && state.phase === "awaiting-roll";
     // Autopilot seat: BOT badge, tap reclaims, and no countdown ring — the bot
     // acts long before any deadline, so a ticking ring would be noise.
@@ -768,7 +766,9 @@ export function GameView({
               value={bubble.value}
               kind={bubble.kind}
               seq={bubble.seq}
+              at={bubble.at}
               own={p.userId === chat?.myUserId}
+              typing={writes}
               hideText={chatShown}
               align={align}
               vAlign={vAlign}
@@ -857,7 +857,7 @@ export function GameView({
         {toast ? (
           <Animated.View
             key={toast.seq}
-            entering={ZoomIn.delay(350).duration(220).easing(Easing.out(Easing.back(1.6)))}
+            entering={arrive(ZoomIn.delay(350).duration(220).easing(Easing.out(Easing.back(1.6))))}
             exiting={FadeOut.duration(180)}
             pointerEvents="none"
             style={{
@@ -1082,14 +1082,15 @@ export function GameView({
       </ContentColumn>
 
       {celebrating && champion && (
-        <WinnerCelebration
-          winnerName={nameFor?.(champion.id) ?? colorLabel(champion.color)}
-          winnerColor={champion.color}
-          winnerAvatar={avatarFor?.(champion.id) ?? null}
-          gameOver={finished}
-          iWon={!!mySeat && champion.id === mySeat.id}
-          onSeeResults={finished ? undefined : openStandings}
-          pot={pot}
+        <FinishScreen
+          place={1}
+          name={champion.id === mySeat?.id ? null : seatName(champion)}
+          color={champion.color}
+          avatar={avatarFor?.(champion.id) ?? null}
+          coins={places[0] ?? 0}
+          racing={racing}
+          shared={!mySeat}
+          onStandings={iFinished ? openStandings : undefined}
           onStay={() => {
             fromCelebration.current = finished;
             // Staying on the board is never an ad moment, finished or not: the
@@ -1103,17 +1104,21 @@ export function GameView({
         />
       )}
 
-      {/* Only while the game runs on: once it's over the results leaderboard is
-          the better answer, and the champion already has WinnerCelebration. */}
+      {/* Only while the game runs on: once it's over the results are the better
+          answer, and the champion has the card above. Only second place ever gets
+          here, because the game is over when the third of four is home. */}
       {finishPrompt && !finished && !celebrating && mySeat && (
-        <FinishedPrompt
-          place={myPlaceIndex + 1}
+        <FinishScreen
+          place={myPlaceIndex === 1 ? 2 : 3}
+          name={null}
           color={mySeat.color}
-          avatarId={avatarFor?.(mySeat.id) ?? null}
-          reward={payoutSplit(stake, state.players.length)[myPlaceIndex] ?? 0}
-          onSeeResults={openStandings}
+          avatar={avatarFor?.(mySeat.id) ?? null}
+          coins={places[myPlaceIndex] ?? 0}
+          racing={racing}
+          shared={!mySeat}
+          onStandings={openStandings}
           // Staying to watch is mid-match by definition — never an ad here.
-          onWatch={() => setFinishPrompt(false)}
+          onStay={() => setFinishPrompt(false)}
           onLeave={() => {
             setFinishPrompt(false);
             leaveAfterAd();
@@ -1136,12 +1141,12 @@ export function GameView({
       {((finished && !celebrating) || liveStandings) && (
         <ResultsOverlay
           state={state}
+          me={mySeat?.id ?? null}
           nameFor={nameFor}
           avatarFor={avatarFor}
           countryFor={countryFor}
           onRematch={finished ? onRematch : undefined}
           rematch={finished ? rematch : undefined}
-          footnote={finished ? resultsFootnote : null}
           canAddFriends={!!chat && !chat.reactionsOnly}
           stake={stake}
           live={!finished}
@@ -1156,14 +1161,10 @@ export function GameView({
                 }
               : undefined
           }
-          onCollect={
-            finished
-              ? (sheet) => {
-                  useHomeSheet.getState().request(sheet);
-                  leaveAfterAd();
-                }
-              : undefined
-          }
+          onCollect={(sheet) => {
+            useHomeSheet.getState().request(sheet);
+            leaveAfterAd();
+          }}
           onHome={leaveAfterAd}
         />
       )}
@@ -1206,10 +1207,6 @@ export function GameView({
           myUserId={chat.myUserId}
           senderOf={senderOf}
           turn={chatTurn}
-          initialDraft={chatDraft.current}
-          onDraftChange={(draft) => {
-            chatDraft.current = draft;
-          }}
           onSend={chat.onSendMessage}
           // One tap says it and gets back to the game, where it pops up by the
           // player's own avatar.

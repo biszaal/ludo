@@ -1,50 +1,39 @@
 /**
- * The results screen's reason to open the app tomorrow (growth plan a2).
+ * The reason to open the app tomorrow, as one strip of the results (growth plan a2).
  *
- * With today's bonus claimed, it shows exactly what tomorrow's claim pays (the
- * next rung of the ladder, plus the finale's gems when tomorrow arrives at
- * them) and the free spin when spin is on, over a 7-dot streak with tomorrow's
- * dot marked. With today's still unclaimed it only points at it: the app can't
- * tell whether the streak survived, so it promises no amount (lib/economy
- * tomorrowsBonus). Nothing at all until the wallet has been read.
+ * When something can be collected right now, the strip is a gold key that opens it. Otherwise
+ * it says exactly what tomorrow's claim pays, and the free spin when spin is on, with the
+ * days of the streak beside it: those banked filled, tomorrow's ringed.
+ *
+ * Nothing until the wallet has been read.
  */
 
-import { Text, View } from "react-native";
-import { Button } from "./Button";
-import { CoinGlyph } from "./CoinsPill";
-import { GemGlyph } from "./GemGlyph";
+import { Pressable, Text, View } from "react-native";
+import { TallPiece } from "./HomePiece";
+import { Slab } from "./Slab";
 import { MiniWheel } from "./SpinWheel";
 import { tomorrowsBonus } from "../lib/economy";
+import { endSizes } from "../lib/endSizes";
+import { formatExact } from "../lib/format";
+import { tapLight } from "../lib/haptics";
+import { collectNow } from "../lib/results";
+import { playSound } from "../lib/sound";
 import { tileView } from "../lib/spin";
+import { useLayout } from "../lib/useLayout";
 import type { HomeSheet } from "../store/homeSheetStore";
 import { useConfig } from "../store/configStore";
 import { useSpin } from "../store/spinStore";
 import { useWallet } from "../store/walletStore";
-import { font, palette, radius, space } from "../theme";
+import { font, palette } from "../theme";
 import { useT } from "../i18n";
 
-const GOLD = "#F5C542";
+const GOLD = "#FFC83A";
+const EDGE = 5;
 
-interface ComeBackTomorrowProps {
-  /** Leave for Home and open that sheet there. Without it the rewards waiting
-   *  right now are only named, not offered. */
-  onCollect?: (sheet: HomeSheet) => void;
-}
-
-/**
- * What is waiting right now comes first, as a button: the first-game spin,
- * then today's unclaimed chest, then any other spin owed. One button at most,
- * so the column never grows by more than one row.
- */
-function collectNow(firstSpinOwed: boolean, bonusClaimable: boolean, spinReady: boolean): HomeSheet | null {
-  if (firstSpinOwed) return "spin";
-  if (bonusClaimable) return "bonus";
-  if (spinReady) return "spin";
-  return null;
-}
-
-export function ComeBackTomorrow({ onCollect }: ComeBackTomorrowProps = {}) {
+/** `onCollect`: leave for Home and open that window there. */
+export function ComeBackTomorrow({ onCollect }: { onCollect: (sheet: HomeSheet) => void }) {
   const t = useT();
+  const { slim, scale } = endSizes(useLayout());
   const loaded = useWallet((s) => s.balance !== null);
   const streakDay = useWallet((s) => s.streakDay);
   const bonusClaimable = useWallet((s) => s.bonusClaimable);
@@ -55,95 +44,70 @@ export function ComeBackTomorrow({ onCollect }: ComeBackTomorrowProps = {}) {
   const spinReady = useSpin((s) => tileView(s.state, Date.now()).kind === "ready");
   if (!loaded) return null;
 
-  const now = onCollect ? collectNow(firstSpinOwed, bonusClaimable, spinReady) : null;
-  const collect = now && onCollect ? (
-    <Button
-      label={now === "spin" ? t("results.takeSpin") : t("results.collectChest")}
-      onPress={() => onCollect(now)}
-    />
-  ) : null;
+  const art = (slim ? 36 : 44) * scale;
+  const face = { minHeight: ((slim ? 45 : 57) - EDGE) * scale, flexDirection: "row", alignItems: "center", gap: 11 * scale, paddingLeft: 8 * scale, paddingRight: 12 * scale } as const;
 
-  const bonus = tomorrowsBonus({ streakDay, bonusClaimable }, economy, gemsOn);
-  if (bonus.kind === "waiting") {
-    if (collect) return collect;
+  const now = collectNow({ firstSpinOwed, bonusClaimable, spinReady });
+  if (now) {
+    const label = t(now === "spin" ? "results.takeSpin" : "results.collectChest");
     return (
-      <Text style={{ fontFamily: font.medium, fontSize: 13, color: palette.mutedSteel, textAlign: "center" }}>
-        {t("results.bonusWaiting")}
-      </Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        onPress={() => onCollect(now)}
+        onPressIn={() => {
+          playSound("tap");
+          tapLight();
+        }}
+      >
+        {({ pressed }) => (
+          <Slab rad={18} edge={EDGE} tone="gold" pressed={pressed} faceStyle={face}>
+            {now === "spin" ? <MiniWheel size={art} wheel="bronze" /> : <TallPiece name="chestOpen" height={art} />}
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={1.2} style={{ flex: 1, fontFamily: font.display, fontSize: 17 * scale, color: "#3A2300" }}>
+              {label}
+            </Text>
+          </Slab>
+        )}
+      </Pressable>
     );
   }
 
+  const bonus = tomorrowsBonus({ streakDay, bonusClaimable }, economy, gemsOn);
+  if (bonus.kind === "waiting") return null;
+  const pays = { coins: formatExact(bonus.coins), gems: bonus.gems };
+  const line =
+    bonus.gems > 0
+      ? t(spinOn ? "results.coinsGemsSpin" : "results.coinsGems", pays)
+      : t(spinOn ? "results.coinsSpin" : "gems.gainedCoins", pays);
   return (
-    <View style={{ alignItems: "center", gap: space.sm, paddingVertical: space.xs }}>
-      {collect ? <View style={{ alignSelf: "stretch" }}>{collect}</View> : null}
-      <Text style={{ fontFamily: font.semibold, fontSize: 14, color: palette.porcelain, textAlign: "center" }}>
-        {t("home.keepStreak")}
-      </Text>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: space.sm }}>
-        <Chip>
-          <CoinGlyph size={14} />
-          <Text style={{ fontFamily: font.mono, fontSize: 13, color: GOLD }}>+{bonus.coins}</Text>
-        </Chip>
-        {bonus.gems > 0 ? (
-          <Chip>
-            <GemGlyph size={14} />
-            <Text style={{ fontFamily: font.mono, fontSize: 13, color: palette.porcelain }}>+{bonus.gems}</Text>
-          </Chip>
-        ) : null}
-        {spinOn ? (
-          <Chip>
-            <MiniWheel size={16} wheel="bronze" />
-            <Text style={{ fontFamily: font.medium, fontSize: 13, color: palette.porcelain }}>{t("spin.tileReadyTitle")}</Text>
-          </Chip>
-        ) : null}
-      </View>
-      <StreakDots streak={bonus.streak} max={bonus.maxDay} label={`${t("home.dayN", { day: bonus.streak })} / ${bonus.maxDay}`} />
+    <View accessible accessibilityLabel={`${t("results.tomorrow")}, ${line}. ${t("home.dayN", { day: bonus.streak })} / ${bonus.maxDay}`}>
+      <Slab rad={18} edge={EDGE} tone="tile" faceStyle={face}>
+        <TallPiece name="chestShut" height={art * 0.88} />
+        <View style={{ flex: 1, paddingVertical: 3, gap: 1 }}>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={1.3} style={{ fontFamily: font.semibold, fontSize: 15 * scale, color: palette.porcelain }}>
+            {t("results.tomorrow")}
+          </Text>
+          <Text numberOfLines={2} maxFontSizeMultiplier={1.3} style={{ fontFamily: font.medium, fontSize: 13 * scale, color: palette.mutedSteel }}>
+            {line}
+          </Text>
+        </View>
+        <Days banked={bonus.streak} of={bonus.maxDay} scale={scale} />
+      </Slab>
     </View>
   );
 }
 
-function Chip({ children }: { children: React.ReactNode }) {
+/** At the top of the ladder every day is filled and none is ringed (tomorrow repeats the top). */
+function Days({ banked, of, scale }: { banked: number; of: number; scale: number }) {
+  const size = 9 * scale;
   return (
-    <View
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 5,
-        paddingHorizontal: space.sm + 2,
-        paddingVertical: 5,
-        borderRadius: radius.pill,
-        backgroundColor: palette.liftedSlate,
-        borderTopWidth: 1,
-        borderTopColor: "rgba(255,255,255,0.10)",
-      }}
-    >
-      {children}
-    </View>
-  );
-}
-
-/** Banked days filled gold; tomorrow's ringed; the rest empty. At the top of the
- *  ladder every dot is filled and none is ringed (tomorrow repeats the top). */
-function StreakDots({ streak, max, label }: { streak: number; max: number; label: string }) {
-  return (
-    <View accessible accessibilityLabel={label} style={{ flexDirection: "row", gap: 6 }}>
-      {Array.from({ length: max }, (_, i) => {
-        const banked = i < streak;
-        const next = i === streak && streak < max;
-        return (
-          <View
-            key={i}
-            style={{
-              width: 9,
-              height: 9,
-              borderRadius: 4.5,
-              backgroundColor: banked ? GOLD : "transparent",
-              borderWidth: banked ? 0 : 1.5,
-              borderColor: next ? GOLD : palette.hairline,
-            }}
-          />
-        );
-      })}
+    <View style={{ flexDirection: "row", gap: 4 * scale }}>
+      {Array.from({ length: of }, (_, day) => (
+        <View
+          key={day}
+          style={{ width: size, height: size, borderRadius: size, backgroundColor: day < banked ? GOLD : "transparent", borderWidth: day < banked ? 0 : day === banked ? 2 : 1.6, borderColor: day === banked ? GOLD : "#5B677D" }}
+        />
+      ))}
     </View>
   );
 }

@@ -509,3 +509,14 @@ export function pollPresence(): () => void {
   const timer = setInterval(refresh, PRESENCE_POLL_MS);
   return () => clearInterval(timer);
 }
+
+/**
+ * The plus beside a player at the table: accepts them if they asked first, and asks them if
+ * not. There is nowhere there to say why it failed. The plus simply comes back.
+ */
+export function befriend(userId: string): void {
+  const { friendships, userId: me, accept, sendRequest } = useFriends.getState();
+  const rel = relationshipTo(friendships, me, userId);
+  if (rel.kind === "incoming") void accept(rel.id).catch(() => {});
+  else if (rel.kind === "none") void sendRequest(userId).catch(() => {});
+}

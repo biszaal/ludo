@@ -80,9 +80,9 @@ export function SmallKey({ label, spoken = label, tone = "white", icon, height =
 }
 
 /** The plus on "Add". */
-export function PlusGlyph({ size }: { size: number }) {
+export function PlusGlyph({ size, color = "#1F9A55" }: { size: number; color?: string }) {
   const thick = Math.max(2, Math.round(size * 0.24));
-  const bar = { position: "absolute" as const, borderRadius: 1, backgroundColor: "#1F9A55" };
+  const bar = { position: "absolute" as const, borderRadius: 1, backgroundColor: color };
   return (
     <View style={{ width: size, height: size }}>
       <View style={{ ...bar, left: 0, right: 0, top: (size - thick) / 2, height: thick }} />
