@@ -17,6 +17,7 @@ import { AvatarGlyph } from "./Avatar";
 import { PrizeDie } from "./PrizeDie";
 import { PRIZE_PICTURE } from "./SpinWheel";
 import { SpinNote, SpinTitle } from "./SpinWindow";
+import { arrive } from "../lib/arrive";
 import { wearable } from "../lib/cosmetics";
 import { boxAt, BOX_BURST_MS, BOX_OPEN_MS, rockAt } from "../lib/prizeMotion";
 import type { Prize } from "../lib/spin";
@@ -140,7 +141,7 @@ export function PrizeReveal({ layout, prize, stage, won, small, onOpen, onBurst,
 
   return (
     <Animated.View
-      entering={FadeIn.duration(180)}
+      entering={arrive(FadeIn.duration(180))}
       accessibilityLiveRegion="polite"
       style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0, backgroundColor: "rgba(16,5,42,0.9)", overflow: "hidden" }}
     >

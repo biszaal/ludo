@@ -14,6 +14,7 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import Animated, { Easing, FadeIn, FadeOut, LinearTransition, ZoomIn } from "react-native-reanimated";
+import { arrive } from "../lib/arrive";
 import { bubbleHoldMs } from "../lib/chatLayout";
 import { displayPhrase } from "../lib/chatPhrases";
 import { resolveEmoji } from "../lib/emoji";
@@ -132,7 +133,7 @@ function Bubble({ value, kind, seq, newest, holdMs, align, above, onDone }: Bubb
   const emoji = kind === "reaction" ? resolveEmoji(value) : null;
   return (
     <Animated.View
-      entering={full ? POP_IN : FadeIn.duration(140)}
+      entering={arrive(full ? POP_IN : FadeIn.duration(140))}
       exiting={FadeOut.duration(260)}
       layout={full ? LinearTransition.duration(260).easing(Easing.out(Easing.cubic)) : undefined}
       style={{

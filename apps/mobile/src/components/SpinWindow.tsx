@@ -17,6 +17,7 @@ import { showerSample } from "./CoinShower";
 import { GemGlyph } from "./GemGlyph";
 import { CloseGlyph } from "./Sheet";
 import { useWalletPulse } from "./WalletPulse";
+import { arrive } from "../lib/arrive";
 import { formatCompact } from "../lib/format";
 import { STREAK_METALS, type RimMetal, type Streak } from "../lib/spin";
 import { LAMPS, spinLayout, type SpinLayout } from "../lib/spinLayout";
@@ -39,7 +40,7 @@ export function SpinWindow({ onClose, children }: { onClose: () => void; childre
   const window = (
     <Animated.View
       onAccessibilityEscape={onClose}
-      entering={FadeIn.duration(200).easing(Easing.out(Easing.quad))}
+      entering={arrive(FadeIn.duration(200).easing(Easing.out(Easing.quad)))}
       exiting={FadeOut.duration(170)}
       style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0, backgroundColor: "#12062D", overflow: "hidden" }}
     >

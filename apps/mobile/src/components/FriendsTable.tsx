@@ -11,6 +11,7 @@ import Animated, { Easing, FadeIn, FadeOut, withSequence, withTiming } from "rea
 import { BoardScene } from "./HeroDiorama";
 import { HomePiece } from "./HomePiece";
 import { Medal } from "./ItemPicture";
+import { arrive } from "../lib/arrive";
 import { heroLayout, PICTURE_SIZE, type HomePicture } from "../lib/homeArt";
 import type { TableSeat } from "../lib/friendTable";
 import type { Person } from "../lib/usePeople";
@@ -100,7 +101,7 @@ export function FriendsTable({ k, seats, person, isOn, isBot, nobody, note, onSe
         {note ? (
           <Animated.View
             key={note}
-            entering={FadeIn.duration(140)}
+            entering={arrive(FadeIn.duration(140))}
             exiting={FadeOut.duration(200)}
             accessibilityLiveRegion="polite"
             style={{ maxWidth: 320, borderRadius: 18, paddingVertical: 9, paddingHorizontal: 16, backgroundColor: palette.porcelain, boxShadow: "0 8px 18px rgba(0,3,14,0.5)" }}
@@ -161,7 +162,7 @@ function Sitting({ k, avatar, name, online = false, here = false, drops = false 
   const text = Math.max(11.5, 13 * k);
   return (
     <>
-      <Animated.View entering={drops && !still ? drop : undefined} style={{ position: "absolute", left: 21 * k, bottom: 27 * k }}>
+      <Animated.View entering={arrive(drops && !still ? drop : undefined)} style={{ position: "absolute", left: 21 * k, bottom: 27 * k }}>
         <Medal id={avatar} size={Math.round(70 * k)} online={online} />
       </Animated.View>
       <View pointerEvents="none" style={{ position: "absolute", left: -8 * k, right: -8 * k, bottom: -3 * k, alignItems: "center" }}>

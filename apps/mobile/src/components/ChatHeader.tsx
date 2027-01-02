@@ -22,6 +22,7 @@ import Animated, {
 } from "react-native-reanimated";
 import type { Color } from "@ludo/engine";
 import { CloseGlyph } from "./Sheet";
+import { arrive } from "../lib/arrive";
 import { CHAT_HEADER, isLowOnTime, turnLeft } from "../lib/chatLayout";
 import { clockSteps, steppedProgress } from "../lib/clockSteps";
 import { tapLight } from "../lib/haptics";
@@ -70,7 +71,7 @@ export function ChatHeader({ turn, onRoll, onClose }: ChatHeaderProps) {
           key={title}
           accessibilityRole="header"
           numberOfLines={1}
-          entering={FadeInDown.duration(220).easing(Easing.out(Easing.cubic))}
+          entering={arrive(FadeInDown.duration(220).easing(Easing.out(Easing.cubic)))}
           style={{ flexShrink: 1, fontFamily: font.display, fontSize: 18, color: palette.porcelain }}
         >
           {title}

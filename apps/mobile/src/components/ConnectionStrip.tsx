@@ -12,6 +12,7 @@
 import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import Animated, { Easing, FadeIn, FadeOut } from "react-native-reanimated";
+import { arrive } from "../lib/arrive";
 import { useConnection } from "../store/connectionStore";
 import { useOnlineStore } from "../store/onlineStore";
 import { font, palette, radius, space, teamColor } from "../theme";
@@ -95,7 +96,7 @@ export function ConnectionStrip({ showErrors = true }: ConnectionStripProps = {}
 
   return (
     <Animated.View
-      entering={FadeIn.duration(200).easing(Easing.out(Easing.cubic))}
+      entering={arrive(FadeIn.duration(200).easing(Easing.out(Easing.cubic)))}
       exiting={FadeOut.duration(160)}
       pointerEvents="none"
       style={{

@@ -12,6 +12,7 @@ import { AvatarGlyph } from "./Avatar";
 import { Button } from "./Button";
 import { CoinGlyph } from "./CoinsPill";
 import { useFriends } from "../store/friendsStore";
+import { arrive } from "../lib/arrive";
 import { formatCompact } from "../lib/format";
 import { depth, font, palette, radius, space } from "../theme";
 import { useT } from "../i18n";
@@ -33,7 +34,7 @@ export function InviteBanner() {
     <SafeAreaView pointerEvents="box-none" style={{ position: "absolute", left: 0, right: 0, top: 0 }}>
       <Animated.View
         key={invite.id}
-        entering={FadeInUp.duration(240).easing(Easing.out(Easing.cubic))}
+        entering={arrive(FadeInUp.duration(240).easing(Easing.out(Easing.cubic)))}
         exiting={FadeOut.duration(160)}
         style={{ paddingHorizontal: space.lg, paddingTop: space.sm }}
       >

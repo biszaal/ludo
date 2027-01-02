@@ -24,6 +24,7 @@ import { Surface3D } from "./Surface3D";
 import { TableSeats } from "./TableSeats";
 import { CoinGlyph } from "./CoinsPill";
 import { CaptureDiagram, RollSixDiagram } from "./HowToPlayDiagrams";
+import { arrive } from "../lib/arrive";
 import { formatCompact } from "../lib/format";
 import { useLayout } from "../lib/useLayout";
 import { resolveBoardTheme } from "../render/boardThemes";
@@ -118,7 +119,7 @@ export function WelcomeIntro({ entry, onPick, onSkip, onHaveCode, onScreen }: We
 
           <View style={{ flex: 1, justifyContent: "center", gap: space.lg }}>
             {card ? (
-              <Animated.View key={step} entering={FadeIn.duration(260)} style={{ gap: space.lg }}>
+              <Animated.View key={step} entering={arrive(FadeIn.duration(260))} style={{ gap: space.lg }}>
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={`${t(card.title)}. ${t(card.body)}`}
@@ -142,7 +143,7 @@ export function WelcomeIntro({ entry, onPick, onSkip, onHaveCode, onScreen }: We
                 <Button label={t("intro.next")} onPress={next} />
               </Animated.View>
             ) : (
-              <Animated.View entering={FadeIn.duration(260)} style={{ gap: space.lg }}>
+              <Animated.View entering={arrive(FadeIn.duration(260))} style={{ gap: space.lg }}>
                 <Text
                   accessibilityRole="header"
                   style={{ fontFamily: font.display, fontSize: 28, color: palette.porcelain, textAlign: "center" }}

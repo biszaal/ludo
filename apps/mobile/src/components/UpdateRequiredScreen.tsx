@@ -17,6 +17,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Button } from "./Button";
 import { ContentColumn } from "./ContentColumn";
 import { TableBackground } from "./TableBackground";
+import { arrive } from "../lib/arrive";
 import { AppVersionGate } from "../lib/appVersionGate";
 import { useConfig } from "../store/configStore";
 import { font, palette, space } from "../theme";
@@ -49,7 +50,7 @@ export function UpdateRequiredScreen() {
 
   return (
     <Animated.View
-      entering={FadeIn.duration(220)}
+      entering={arrive(FadeIn.duration(220))}
       accessibilityViewIsModal
       style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: palette.tableBlue, zIndex: 50 }}
     >

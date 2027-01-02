@@ -8,6 +8,7 @@
 import { Image, Pressable, View } from "react-native";
 import Animated, { Easing, FadeIn, FadeOut } from "react-native-reanimated";
 import { Surface3D } from "./Surface3D";
+import { arrive } from "../lib/arrive";
 import { EMOJIS } from "../lib/emoji";
 import { playSound, warmReactionSound } from "../lib/sound";
 import { tapLight } from "../lib/haptics";
@@ -41,7 +42,7 @@ export function ReactionBar({ columnWidth, bottom, cell, columns, railWidth, onS
     <View style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, zIndex: 20 }}>
       <Pressable accessibilityLabel={t("react.close")} style={{ flex: 1 }} onPress={onClose} />
       <Animated.View
-        entering={FadeIn.duration(140).easing(Easing.out(Easing.cubic))}
+        entering={arrive(FadeIn.duration(140).easing(Easing.out(Easing.cubic)))}
         exiting={FadeOut.duration(120)}
         // A tap beside the strip still reaches the backdrop and closes it.
         pointerEvents="box-none"

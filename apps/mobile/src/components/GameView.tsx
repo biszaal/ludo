@@ -1,3 +1,4 @@
+import { arrive } from "../lib/arrive";
 import { trackProductEvent } from "../lib/analytics";
 import { rollCueFor } from "../lib/rollCue";
 /**
@@ -857,7 +858,7 @@ export function GameView({
         {toast ? (
           <Animated.View
             key={toast.seq}
-            entering={ZoomIn.delay(350).duration(220).easing(Easing.out(Easing.back(1.6)))}
+            entering={arrive(ZoomIn.delay(350).duration(220).easing(Easing.out(Easing.back(1.6))))}
             exiting={FadeOut.duration(180)}
             pointerEvents="none"
             style={{
