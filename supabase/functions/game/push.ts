@@ -23,6 +23,9 @@ export interface PushMessage {
   body: string;
   /** Routed by the client's response listener (e.g. { type, roomCode }). */
   data?: Record<string, unknown>;
+  /** Seconds to keep trying a phone that is off or offline. Without it the
+   *  message can arrive the next day, when there is nothing left to join. */
+  ttl?: number;
 }
 
 interface ExpoTicket {
@@ -66,6 +69,7 @@ export async function sendPush(
             data: message.data ?? {},
             sound: "default",
             channelId: "default",
+            ...(message.ttl ? { ttl: message.ttl } : {}),
           })),
         ),
       });

@@ -252,6 +252,8 @@ export const bn: Strings = {
   "lobby.closeRoom": "ঘর বন্ধ করুন",
   "lobby.closeRoomTitle": "এই ঘর বন্ধ করবেন?",
   "lobby.closeRoomBody": "অপেক্ষায় থাকা সবাইকে হোম স্ক্রিনে পাঠানো হবে।",
+  "lobby.roomGoneTitle": "এই ঘর বন্ধ",
+  "lobby.roomGoneBody": "হোস্ট ঘরটি বন্ধ করেছেন, অথবা আপনাকে ছাড়াই খেলা শুরু হয়েছে।",
   "lobby.friendly": "বন্ধুত্বপূর্ণ",
   "lobby.host": "হোস্ট",
   "lobby.you": "আপনি",

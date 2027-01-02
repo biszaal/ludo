@@ -257,6 +257,8 @@ export const hi: Strings = {
   "lobby.closeRoom": "कमरा बंद करें",
   "lobby.closeRoomTitle": "यह कमरा बंद करें?",
   "lobby.closeRoomBody": "इंतज़ार कर रहे सब लोग होम स्क्रीन पर भेज दिए जाएँगे।",
+  "lobby.roomGoneTitle": "यह कमरा बंद है",
+  "lobby.roomGoneBody": "होस्ट ने इसे बंद कर दिया या खेल आपके बिना शुरू हो गया।",
   "lobby.friendly": "दोस्ताना",
   "lobby.host": "होस्ट",
   "lobby.you": "आप",

@@ -82,7 +82,8 @@ export async function listMyInvites(): Promise<RoomInvite[]> {
     .select("id, from_user_id, to_user_id, room_code, stake, created_at")
     .eq("to_user_id", me)
     .order("created_at", { ascending: false });
-  if (error) return [];
+  // As with the friendships: a failed read is not an empty list.
+  if (error) throw new Error(error.message);
   return (data ?? []) as RoomInvite[];
 }
 
@@ -172,6 +173,8 @@ export async function getPresence(friendIds: string[]): Promise<Record<string, n
 export interface FriendEventHandlers {
   onFriendships: () => void;
   onInvite: () => void;
+  /** An invite to you was taken back: its room started or closed, or you answered it. */
+  onInviteGone: (id: string) => void;
   /** A friendship row was deleted — anyone's. Keep only the ones you hold. */
   onFriendshipRemoved: (id: string) => void;
 }
@@ -197,5 +200,9 @@ export function subscribeFriendEvents(userId: string, handlers: FriendEventHandl
     })
     // Room invites addressed to me.
     .on("postgres_changes", { event: "INSERT", schema: "public", table: "room_invites", filter: `to_user_id=eq.${userId}` }, () => handlers.onInvite())
+    .on("postgres_changes", { event: "DELETE", schema: "public", table: "room_invites", filter: `to_user_id=eq.${userId}` }, (payload) => {
+      const id = (payload.old as { id?: unknown }).id;
+      if (typeof id === "string") handlers.onInviteGone(id);
+    })
     .subscribe();
 }

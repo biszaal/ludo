@@ -253,6 +253,8 @@ export const ne: Strings = {
   "lobby.closeRoom": "बन्द गर्नुहोस्",
   "lobby.closeRoomTitle": "यो कोठा बन्द गर्ने?",
   "lobby.closeRoomBody": "पर्खिरहेका सबैलाई गृह पृष्ठमा पठाइन्छ।",
+  "lobby.roomGoneTitle": "यो कोठा बन्द छ",
+  "lobby.roomGoneBody": "होस्टले यसलाई बन्द गर्नुभयो वा खेल तपाईंबिना नै सुरु भयो।",
   "lobby.friendly": "मित्रवत्",
   "lobby.host": "होस्ट",
   "lobby.you": "तपाईं",
