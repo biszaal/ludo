@@ -163,8 +163,8 @@ describe("useReferrals", () => {
 describe("referral promo (0092)", () => {
   it("names the promo's last day from its exclusive end", () => {
     expect(promoLastDay("2026-12-15T00:00:00Z", "en-GB")).toBe("14 Dec");
-    expect(promoLastDay(undefined)).toBeNull();
-    expect(promoLastDay("not a date")).toBeNull();
+    expect(promoLastDay(undefined, "en")).toBeNull();
+    expect(promoLastDay("not a date", "en")).toBeNull();
   });
 
   it("announces what a referral actually paid, not the current offer", () => {

@@ -18,13 +18,14 @@ import { cardRows, friendShareMessage, promoLastDay } from "../lib/referrals";
 import { friendInviteUrl } from "../lib/inviteLinks";
 import { tapLight } from "../lib/haptics";
 import { font, palette } from "../theme";
-import { useT } from "../i18n";
+import { useLocale, useT } from "../i18n";
 
 /** Quieter words on violet. */
 const SOFT = "#D5CCFF";
 
 export function InviteCard({ scale }: { scale: number }) {
   const t = useT();
+  const locale = useLocale((s) => s.locale);
   const data = useReferrals((s) => s.data);
   const myCode = useFriends((s) => s.myCode);
   const displayName = useProfile((s) => s.displayName);
@@ -36,7 +37,7 @@ export function InviteCard({ scale }: { scale: number }) {
   if (!data || !data.config.enabled) return null;
   const { inviterCoins, inviteeCoins, gamesRequired } = data.config;
   const rows = cardRows(data, t);
-  const promoUntil = promoLastDay(data.config.promoEndsAt);
+  const promoUntil = promoLastDay(data.config.promoEndsAt, locale);
 
   const onShare = async () => {
     if (!myCode) return;

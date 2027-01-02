@@ -7,6 +7,7 @@
  */
 
 import type { useT } from "../i18n";
+import { shortDate } from "./format";
 
 export type Translate = ReturnType<typeof useT>;
 
@@ -108,10 +109,10 @@ export function challengeShareMessage(t: Translate, name: string, code: string, 
   return t(rewardOn ? "invite.challengeMessageReward" : "invite.challengeMessage", { name, code, url });
 }
 
-/** The promo's last day, short and local ("14 Dec"), from its exclusive end. */
-export function promoLastDay(endsAt: string | undefined, locale?: string): string | null {
+/** The promo's last day ("14 Dec"), from its exclusive end. */
+export function promoLastDay(endsAt: string | undefined, locale: string): string | null {
   if (!endsAt) return null;
   const end = Date.parse(endsAt);
   if (!Number.isFinite(end)) return null;
-  return new Date(end - 1000).toLocaleDateString(locale, { day: "numeric", month: "short", timeZone: "UTC" });
+  return shortDate(end - 1000, locale, "UTC");
 }

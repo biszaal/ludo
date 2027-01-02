@@ -4,6 +4,7 @@ import { Text, View } from "react-native";
 import { FitPiece } from "./PictureTile";
 import { WELL } from "./Slab";
 import { howLongAgo } from "../lib/accountCard";
+import { shortDate } from "../lib/format";
 import type { HomePicture } from "../lib/homeArt";
 import type { MatchMode, MatchRecord } from "../store/statsStore";
 import { font, palette } from "../theme";
@@ -68,5 +69,5 @@ function when(at: number): string {
   if (unit === "min") return say("stats.minAgo", { n });
   if (unit === "hour") return plural("stats.hourAgo_one", "stats.hourAgo_other", n);
   if (unit === "day") return plural("stats.dayAgo_one", "stats.dayAgo_other", n);
-  return new Date(at).toLocaleDateString(useLocale.getState().locale, { day: "numeric", month: "short" });
+  return shortDate(at, useLocale.getState().locale);
 }

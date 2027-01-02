@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { formatCompact, formatExact, NAME_MAX, shortName } from "../src/lib/format";
+import { formatCompact, formatExact, NAME_MAX, shortDate, shortName } from "../src/lib/format";
 
 describe("formatCompact", () => {
   it("shows small balances exactly", () => {
@@ -77,5 +77,20 @@ describe("shortName", () => {
   it("never splits an emoji, and trims stray spaces", () => {
     expect(shortName("😀😀😀😀😀😀😀😀😀😀😀")).toBe("😀😀😀😀😀😀😀😀😀…");
     expect(shortName("  Sam  ")).toBe("Sam");
+  });
+});
+
+describe("shortDate", () => {
+  const day = Date.UTC(2026, 11, 14, 12);
+
+  it("says the month in the player's language", () => {
+    expect(shortDate(day, "en", "UTC")).toBe("Dec 14");
+    expect(shortDate(day, "es", "UTC")).toBe("14 dic");
+  });
+
+  it("keeps the digits 0 to 9 where the language has its own", () => {
+    for (const locale of ["ne", "bn", "hi", "ur"]) expect(shortDate(day, locale, "UTC"), locale).toContain("14");
+    // Every digit, in the two that bring their own.
+    for (const locale of ["ne", "bn"]) for (let d = 1; d <= 31; d++) expect(shortDate(Date.UTC(2026, 11, d), locale, "UTC").match(/[0-9]+/)?.[0], `${locale} ${d}`).toBe(String(d));
   });
 });
