@@ -34,6 +34,7 @@ export function SetupSheet({ window, fit, ...rest }: SetupSheetProps) {
   return (
     <RaisedWindow
       {...rest}
+      fades
       scale={scale}
       gap={gap}
       padTop={inside + ART_AIR}
