@@ -23,6 +23,8 @@ import { SettingRow } from "../components/SettingRow";
 import { InviteFriendsSheet } from "../components/InviteFriendsSheet";
 import { Surface3D } from "../components/Surface3D";
 import { QuickMatchSearch } from "../components/QuickMatchSearch";
+import { ChatSheet } from "../components/ChatSheet";
+import { TypingDotsRow } from "../components/TypingDots";
 import { useOnlineStore } from "../store/onlineStore";
 import { setBackInterceptor } from "../store/navStore";
 import { confirm } from "../store/confirmStore";
@@ -49,6 +51,22 @@ export function LobbyScreen() {
   const error = useOnlineStore((s) => s.error);
   const start = useOnlineStore((s) => s.start);
   const leave = useOnlineStore((s) => s.leave);
+  const chat = useOnlineStore((s) => s.chat);
+  const chatUnread = useOnlineStore((s) => s.chatUnread);
+  const latestBubbles = useOnlineStore((s) => s.latestBubbles);
+  const typing = useOnlineStore((s) => s.typing);
+  const sendMessage = useOnlineStore((s) => s.sendMessage);
+  const retryMessage = useOnlineStore((s) => s.retryMessage);
+  const reportPlayer = useOnlineStore((s) => s.reportPlayer);
+  const notifyTyping = useOnlineStore((s) => s.notifyTyping);
+  const setChatOpenInStore = useOnlineStore((s) => s.setChatOpen);
+
+  const [chatOpen, setChatOpen] = useState(false);
+  const chatDraft = useRef("");
+  useEffect(() => {
+    setChatOpenInStore(chatOpen);
+    return () => setChatOpenInStore(false);
+  }, [chatOpen, setChatOpenInStore]);
 
   const [copied, setCopied] = useState(false);
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -95,11 +113,12 @@ export function LobbyScreen() {
   // pop — through the same confirmation as the button.
   useEffect(() => {
     setBackInterceptor(() => {
-      confirmLeave();
+      if (chatOpen) setChatOpen(false);
+      else confirmLeave();
       return true;
     });
     return () => setBackInterceptor(null);
-  }, [confirmLeave]);
+  }, [confirmLeave, chatOpen]);
 
   const [fillWithBots, setFillWithBots] = useState(false);
   const [inviting, setInviting] = useState(false);
@@ -121,6 +140,14 @@ export function LobbyScreen() {
   const fourUp = seatColors(4, gameId);
   const previewColors =
     fill && lobby.length === 2 ? [fourUp[0]!, fourUp[2]!] : seatColors(lobby.length, gameId);
+
+  /** Who said it, as the seat they hold. */
+  const senderOf = (uid: string) => {
+    const seat = lobby.find((p) => p.user_id === uid);
+    if (!seat) return { name: t("game.player"), color: palette.mutedSteel };
+    const name = profiles[seat.user_id]?.display_name ?? colorLabel(seat.color);
+    return { name, color: teamColor[seat.color] };
+  };
 
   // Quick match: no shareable code, no start button — just the search state.
   // The game starts on its own the moment the table fills.
@@ -226,9 +253,34 @@ export function LobbyScreen() {
 
         {/* Players */}
         <View style={[{ gap: space.sm }, isTablet ? { marginVertical: space.xxl } : { flexGrow: 1, justifyContent: "center" }]}>
-          <Text style={{ fontFamily: font.medium, fontSize: 13, color: palette.mutedSteel }}>
-            {t("game.players").toUpperCase()} ({lobby.length}/4)
-          </Text>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+            <Text style={{ fontFamily: font.medium, fontSize: 13, color: palette.mutedSteel }}>
+              {t("game.players").toUpperCase()} ({lobby.length}/4)
+            </Text>
+            {lobby.some((p) => !p.is_bot && p.user_id !== userId) ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t("chat.title")}
+                onPress={() => setChatOpen(true)}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: space.xs,
+                  paddingHorizontal: space.md,
+                  paddingVertical: space.xs,
+                  borderRadius: radius.pill,
+                  backgroundColor: palette.liftedSlate,
+                }}
+              >
+                <Text style={{ fontFamily: font.semibold, fontSize: 13, color: palette.porcelain }}>{t("chat.title")}</Text>
+                {chatUnread > 0 ? (
+                  <View style={{ minWidth: 18, height: 18, paddingHorizontal: 5, borderRadius: 9, backgroundColor: teamColor.red, alignItems: "center", justifyContent: "center" }}>
+                    <Text style={{ fontFamily: font.semibold, fontSize: 11, color: "#FFFFFF" }}>{chatUnread > 9 ? "9+" : chatUnread}</Text>
+                  </View>
+                ) : null}
+              </Pressable>
+            ) : null}
+          </View>
           {lobby.map((p, i) => {
             const color = previewColors[i] ?? p.color;
             // A filled bot seat is a colour and a tag, never a name and a face.
@@ -236,24 +288,52 @@ export function LobbyScreen() {
             // quick-match one (0062); showing a borrowed name here is how a
             // player would learn to spot the same name in matchmaking.
             const profile = p.is_bot ? undefined : profiles[p.user_id];
+            const said = latestBubbles[p.user_id];
+            const isTyping = !p.is_bot && p.user_id !== userId && p.user_id in typing;
             return (
               <Surface3D
                 key={p.id}
                 edge={2}
                 faceStyle={{ flexDirection: "row", alignItems: "center", gap: space.md, padding: space.md }}
               >
-                {profile ? (
-                  <AvatarGlyph id={profile.avatar_id} size={32} />
-                ) : (
-                  <View style={{ width: 18, height: 18, borderRadius: radius.pill, backgroundColor: teamColor[color] }} />
-                )}
-                <View style={{ flex: 1, gap: 1 }}>
+                {/* The seat's colour rings the face, so who sits where reads at a glance. */}
+                <View
+                  style={{
+                    width: 48,
+                    height: 48,
+                    borderRadius: radius.pill,
+                    borderWidth: 3,
+                    borderColor: teamColor[color],
+                    alignItems: "center",
+                    justifyContent: "center",
+                    backgroundColor: palette.liftedSlate,
+                  }}
+                >
+                  {profile ? (
+                    <AvatarGlyph id={profile.avatar_id} size={34} />
+                  ) : (
+                    <View style={{ width: 18, height: 18, borderRadius: radius.pill, backgroundColor: teamColor[color] }} />
+                  )}
+                </View>
+                <View style={{ flex: 1, gap: 2 }}>
                   <Text numberOfLines={1} style={{ fontFamily: font.semibold, fontSize: 16, color: palette.porcelain }}>
                     {profile?.display_name ?? colorLabel(color)}
                   </Text>
-                  {profile ? (
-                    <Text style={{ fontFamily: font.regular, fontSize: 12, color: palette.mutedSteel }}>{colorLabel(color)}</Text>
-                  ) : null}
+                  {/* One fixed-height line, so a message or the typing dots
+                      arriving never moves the rows below. */}
+                  <View style={{ height: 18, justifyContent: "center" }}>
+                    {isTyping ? (
+                      <TypingDotsRow />
+                    ) : said?.kind === "text" ? (
+                      <Text numberOfLines={1} style={{ fontFamily: font.regular, fontSize: 13, color: palette.porcelain }}>
+                        {said.value}
+                      </Text>
+                    ) : said?.kind === "reaction" ? (
+                      <Text numberOfLines={1} style={{ fontSize: 13 }}>{said.value}</Text>
+                    ) : profile ? (
+                      <Text style={{ fontFamily: font.regular, fontSize: 12, color: palette.mutedSteel }}>{colorLabel(color)}</Text>
+                    ) : null}
+                  </View>
                 </View>
                 {p.is_bot ? <Tag label={t("lobby.bot")} /> : null}
                 {!p.is_bot && !p.is_connected && p.user_id !== userId ? <Tag label={t("lobby.away")} /> : null}
@@ -322,6 +402,29 @@ export function LobbyScreen() {
           )}
         </View>
       </ScrollView>
+
+      {chatOpen ? (
+        <ChatSheet
+          events={chat}
+          myUserId={userId}
+          senderOf={senderOf}
+          turn={{ mine: false, name: null, color: "blue", clock: null, action: null, onTakeOver: null }}
+          initialDraft={chatDraft.current}
+          onDraftChange={(draft) => {
+            chatDraft.current = draft;
+          }}
+          onTyping={notifyTyping}
+          onSend={sendMessage}
+          onQuick={(text) => {
+            setChatOpen(false);
+            sendMessage(text);
+          }}
+          onRetry={retryMessage}
+          onReport={(uid, message) => void reportPlayer(uid, message)}
+          onRoll={() => setChatOpen(false)}
+          onClose={() => setChatOpen(false)}
+        />
+      ) : null}
 
       {inviting && roomCode ? (
         <InviteFriendsSheet

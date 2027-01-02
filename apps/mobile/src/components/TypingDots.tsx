@@ -25,7 +25,7 @@ import { palette } from "../theme";
 const BELOW_AVATAR = 66;
 const DOT = 7;
 
-function Dot({ index, animate }: { index: number; animate: boolean }) {
+function Dot({ index, animate, color = palette.mutedSteel }: { index: number; animate: boolean; color?: string }) {
   const lift = useSharedValue(0);
   useEffect(() => {
     if (!animate) {
@@ -48,8 +48,20 @@ function Dot({ index, animate }: { index: number; animate: boolean }) {
   const style = useAnimatedStyle(() => ({ transform: [{ translateY: lift.value }] }));
   return (
     <Animated.View
-      style={[{ width: DOT, height: DOT, borderRadius: DOT / 2, backgroundColor: palette.mutedSteel }, style]}
+      style={[{ width: DOT, height: DOT, borderRadius: DOT / 2, backgroundColor: color }, style]}
     />
+  );
+}
+
+/** The dots alone, in flow: for a row that has room for them (the waiting room). */
+export function TypingDotsRow({ color = palette.mutedSteel }: { color?: string }) {
+  const full = useFullMotion();
+  return (
+    <View style={{ flexDirection: "row", gap: 5, alignItems: "center", height: 18 }}>
+      {[0, 1, 2].map((i) => (
+        <Dot key={i} index={i} animate={full} color={color} />
+      ))}
+    </View>
   );
 }
 
