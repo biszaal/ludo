@@ -66,8 +66,8 @@ Roll, race, and knock rivals back to the yard. Quick match in seconds, private r
 both stores.
 
 **What's New in 1.3.7** — the same text on both stores (461 of Google
-Play's 500 characters; draft of 2 Jan 2027, waiting for approval). It replaces
-the spin-wheel text, which has been live since 1.3.4.
+Play's 500 characters; approved 2 Jan 2027). It replaces the spin-wheel text,
+which has been live since 1.3.4.
 
 ```
 A fresh new look, all in 3D!
@@ -93,8 +93,8 @@ version, on both stores (checked 29 Dec 2026). There are 22 boards, 30 dice and
 **Screenshots change with 1.3.7.** The live ones show the flat avatars, emojis and
 die, a "Five boards" headline, and a Premium row the shop no longer has. The new
 set was approved on 29 Dec 2026 (kept outside the repo) and is not uploaded yet.
-Pictures 3, 5 and 6 were retaken on 2 Jan 2027 to show the new Home and shop, and
-wait for approval. Picture 2 needs retaking once the new waiting room is in.
+Pictures 3, 5 and 6 (new Home and shop) and the phone versions of 4 (emoji tray)
+were retaken and approved on 2 Jan 2027. Picture 2 needs retaking once the new waiting room is in.
 The set shows 1.3.7, so upload it with that version, in this order:
 
 | # | Headline | Line below |
