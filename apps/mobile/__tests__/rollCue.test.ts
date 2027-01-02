@@ -83,9 +83,9 @@ describe("the roll line", () => {
   // and Bengali lines without their last word: "tap the die" came out as
   // "die". At 20, iOS cut the tops off the letters.
   it("sets no line height, so no language is cut", () => {
-    const source = readFileSync(join(SRC, "components", "GameView.tsx"), "utf8");
-    const block = source.slice(source.indexOf("const messageBlock = ("), source.indexOf("const unread = "));
-    expect(block).toContain('t("game.tapDieToRoll")');
-    expect(block).not.toMatch(/lineHeight:/);
+    const line = readFileSync(join(SRC, "lib", "statusLine.ts"), "utf8");
+    expect(line).toContain('t("game.tapDieToRoll")');
+    const drawn = readFileSync(join(SRC, "components", "StatusLine.tsx"), "utf8");
+    expect(drawn).not.toMatch(/lineHeight:/);
   });
 });

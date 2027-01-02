@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { spinLayout, WHEEL_AIR } from "../src/lib/spinLayout";
+import { LAMPS, spinLayout, WHEEL_AIR } from "../src/lib/spinLayout";
 import { HALF } from "../src/render/wheelView";
 
 const SCREENS: [string, number, number, number, number][] = [
@@ -14,6 +14,7 @@ const SCREENS: [string, number, number, number, number][] = [
   ["iPhone Pro Max", 440, 956, 62, 34],
   ["iPad", 820, 1180, 24, 20],
   ["iPad on its side", 1180, 820, 24, 20],
+  ["Android tablet on its side", 960, 600, 24, 0],
 ];
 
 describe("the spin window", () => {
@@ -28,8 +29,12 @@ describe("the spin window", () => {
     expect(l.barTop).toBeGreaterThanOrEqual(top);
     expect(l.titleTop).toBeGreaterThanOrEqual(l.barTop + 44);
     expect(wheelFrom).toBeGreaterThanOrEqual(l.titleTop + (l.tight ? 65 : 79));
-    expect(l.lampsTop).toBeGreaterThanOrEqual(wheelTo);
-    expect(l.noteTop).toBeGreaterThanOrEqual(l.lampsTop + 62);
+    expect(l.lampsTop).toBeGreaterThanOrEqual(wheelTo + 7.9);
+    // The lamps, 3 between, and a line of text with room for the tallest letters.
+    expect(l.noteTop).toBeGreaterThanOrEqual(l.lampsTop + LAMPS.height * l.lampScale + 3 + l.streakText * 1.5);
+    expect(l.streakText).toBeGreaterThanOrEqual(18);
+    // The canvas has 28 of empty room at each end; the lamps themselves stay on the screen.
+    expect((LAMPS.width - 2 * 12) * l.lampScale).toBeLessThanOrEqual(width);
     expect(l.buttonTop).toBeGreaterThanOrEqual(l.noteTop + l.noteHeight);
     expect(l.buttonTop + l.button + 5).toBeLessThanOrEqual(height - bottom);
     expect(l.buttonSide).toBeGreaterThanOrEqual(0);

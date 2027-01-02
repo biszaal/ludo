@@ -12,6 +12,7 @@
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import Animated, { Easing, FadeIn, FadeOut, SlideInDown, SlideOutDown } from "react-native-reanimated";
+import { arrive } from "../lib/arrive";
 import { Button } from "./Button";
 import { SettingRow } from "./SettingRow";
 import { useNav } from "../store/navStore";
@@ -46,7 +47,7 @@ export function PauseMenu({ onResume, onLeave, confirmLeave = false, forfeitCoin
     // bubbles) and would otherwise draw over this sheet on iOS.
     <View style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, zIndex: 40 }}>
       <Animated.View
-        entering={FadeIn.duration(160)}
+        entering={arrive(FadeIn.duration(160))}
         exiting={FadeOut.duration(160)}
         style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: "rgba(20,23,28,0.72)" }}
       >
@@ -54,7 +55,7 @@ export function PauseMenu({ onResume, onLeave, confirmLeave = false, forfeitCoin
       </Animated.View>
 
       <Animated.View
-        entering={SlideInDown.duration(260).easing(Easing.out(Easing.cubic))}
+        entering={arrive(SlideInDown.duration(260).easing(Easing.out(Easing.cubic)))}
         exiting={SlideOutDown.duration(180)}
         style={{
           position: "absolute",

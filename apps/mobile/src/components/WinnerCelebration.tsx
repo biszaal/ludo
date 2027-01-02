@@ -13,6 +13,7 @@
 import { Text, View, useWindowDimensions } from "react-native";
 import Animated, { Easing, FadeIn, FadeInDown, withDelay, withRepeat, withSequence, withTiming, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { useEffect, useState } from "react";
+import { arrive } from "../lib/arrive";
 import { useFullMotion } from "../lib/useMotion";
 import type { Color } from "@ludo/engine";
 import { Button } from "./Button";
@@ -57,7 +58,7 @@ export function WinnerCelebration({ winnerName, winnerColor, winnerAvatar, gameO
   return (
     <Animated.View
       onTouchStart={fireworksOn ? () => setFireworksOn(false) : undefined}
-      entering={FadeIn.delay(REVEAL_DELAY_MS).duration(400)}
+      entering={arrive(FadeIn.delay(REVEAL_DELAY_MS).duration(400))}
       style={{
         position: "absolute",
         left: 0,
@@ -89,7 +90,7 @@ export function WinnerCelebration({ winnerName, winnerColor, winnerAvatar, gameO
 
       {/* Winner block */}
       <Animated.View
-        entering={FadeInDown.delay(850).duration(320).easing(Easing.out(Easing.cubic))}
+        entering={arrive(FadeInDown.delay(850).duration(320).easing(Easing.out(Easing.cubic)))}
         style={{ alignItems: "center", marginTop: height * 0.16, gap: space.md }}
       >
         <CrownedAvatar color={winnerColor} avatarId={winnerAvatar} />
@@ -112,7 +113,7 @@ export function WinnerCelebration({ winnerName, winnerColor, winnerAvatar, gameO
       </Animated.View>
 
       {/* The choice: stay for the rest, or head home. */}
-      <Animated.View entering={FadeIn.delay(1400).duration(300)} style={{ gap: space.sm, marginBottom: space.xxl, width: "100%", maxWidth, alignSelf: "center" }}>
+      <Animated.View entering={arrive(FadeIn.delay(1400).duration(300))} style={{ gap: space.sm, marginBottom: space.xxl, width: "100%", maxWidth, alignSelf: "center" }}>
         {gameOver ? (
           <Button label={t("game.seeResults")} onPress={onStay} />
         ) : (

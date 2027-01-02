@@ -8,6 +8,9 @@
  *  light, which other things may stand on. */
 export const WHEEL_AIR = { top: 0.03, bottom: 0.05 } as const;
 
+/** The seven lamps as drawn, before `lampScale`. */
+export const LAMPS = { width: 302, height: 44 } as const;
+
 export interface SpinLayout {
   /** The whole window. */
   width: number;
@@ -20,8 +23,12 @@ export interface SpinLayout {
    *  only its light runs off the edges. */
   wheel: number;
   wheelTop: number;
-  /** The lamps and their line. */
+  /** The lamps and their line, and the room they have above the note. */
   lampsTop: number;
+  lampsHeight: number;
+  lampScale: number;
+  /** Type size of the line under the lamps. */
+  streakText: number;
   /** The hint, the prize, or when the next spin comes. */
   noteTop: number;
   noteHeight: number;
@@ -43,12 +50,33 @@ export function spinLayout(width: number, height: number, insetTop: number, inse
   const buttonTop = height - Math.max(insetBottom, 12) - (tight ? 8 : 14) - button - 5;
   const noteHeight = tight ? 58 : 66;
   const noteTop = buttonTop - (tight ? 4 : 10) - noteHeight;
-  const lampsTop = noteTop - 64;
+  // A tablet is held further away. On its side a small one has no height to give.
+  const large = width >= 700 && !tight;
+  const lampsHeight = tight ? 84 : large ? 122 : 94;
+  const lampsTop = noteTop - lampsHeight;
   // What is left, and the wheel that fills it.
   const from = titleTop + titleHeight + (tight ? 2 : 8);
-  const free = lampsTop - 2 - from;
+  const free = lampsTop - 8 - from;
   const wheel = Math.floor(Math.min(free / (1 - WHEEL_AIR.top - WHEEL_AIR.bottom), width * 1.12, 640));
   const seen = wheel * (1 - WHEEL_AIR.top - WHEEL_AIR.bottom);
   const wheelTop = from + (free - seen) / 2 - wheel * WHEEL_AIR.top;
-  return { width, height, side, barTop, titleTop, wheel, wheelTop, lampsTop, noteTop, noteHeight, button, buttonTop, buttonSide: (width - Math.min(column - 40, 420)) / 2, tight };
+  return {
+    width,
+    height,
+    side,
+    barTop,
+    titleTop,
+    wheel,
+    wheelTop,
+    lampsTop,
+    lampsHeight,
+    lampScale: Math.min(large ? 1.45 : 1.1, (width - 16) / LAMPS.width),
+    streakText: large ? 23 : 18,
+    noteTop,
+    noteHeight,
+    button,
+    buttonTop,
+    buttonSide: (width - Math.min(column - 40, 420)) / 2,
+    tight,
+  };
 }

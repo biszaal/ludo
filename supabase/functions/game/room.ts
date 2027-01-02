@@ -97,6 +97,16 @@ export async function opCreate(
   return json({ gameId: game.id, roomCode: game.roomCode, playerId: player.id, stake, mode });
 }
 
+/**
+ * Take back the invites to a room: all of them once nobody can join it any more,
+ * or one player's once they are sitting in it. Errors are left alone, because
+ * the cleanup in 0108 removes whatever this misses.
+ */
+async function clearInvites(admin: SupabaseClient, roomCode: string, toUserId?: string): Promise<void> {
+  const gone = admin.from("room_invites").delete().eq("room_code", roomCode);
+  await (toUserId ? gone.eq("to_user_id", toUserId) : gone);
+}
+
 /** Every chair at a table, in order. */
 const SEATS = COLOR_ORDER.map((_, seat) => seat);
 
@@ -190,6 +200,9 @@ export async function opJoin(
   // SQL refuses old accounts, bots and a disabled programme by itself.
   const host = game.host_user_id ? String(game.host_user_id) : null;
   if (host && host !== userId) afterResponse(attachReferral(admin, userId, host, "room"));
+  // They may have come by the code or a link, with the same friend's invite
+  // still waiting, or have been asked by two people in the room.
+  afterResponse(clearInvites(admin, roomCode, userId));
 
   return json({ gameId: game.id, roomCode, playerId, stake, mode });
 }
@@ -261,7 +274,7 @@ export async function opStart(
 ): Promise<Response> {
   const { data: game } = await admin
     .from("games")
-    .select("id, host_user_id, status, stake")
+    .select("id, room_code, host_user_id, status, stake")
     .eq("id", gameId)
     .single();
   if (!game) return json({ error: "Game not found." });
@@ -282,6 +295,7 @@ export async function opStart(
   }
 
   const started = await startGameNow(admin, gameId);
+  if (!("error" in started)) afterResponse(clearInvites(admin, String(game.room_code)));
   return json(started);
 }
 
@@ -308,7 +322,8 @@ async function refundSeats(
  * A player quits the room for good. Active game: the engine removes their
  * tokens and skips their turns from now on (2-player: the opponent wins) — the
  * stake is forfeited, which the client warns about before calling this.
- * Waiting lobby: the seat is freed and any quick-match entry is refunded.
+ * Waiting lobby: the seat is freed and any quick-match entry is refunded; a
+ * friend room closes when its host leaves.
  * Idempotent and safe to call as a fire-and-forget on the way out.
  */
 /** Extra attempts for a mid-game Leave that loses the state_version race. */
@@ -372,8 +387,21 @@ export async function opLeave(
       if (stake > 0) await refundSeats(admin, gameId, stake, (seated ?? []).map((p) => String(p.user_id)));
       return json({ ok: true });
     }
-    // Free the seat so someone else can take it. The host's seat stays (the
-    // room is theirs); their absence just leaves the lobby idle.
+    // The host leaving is "Close room" on their screen, which tells them that
+    // everyone waiting goes home. The seats go with the row, and that is how the
+    // guests' apps hear of it. No coins ride on a friend room before it starts.
+    if (!game.is_quick && game.host_user_id === userId) {
+      const { data: closed, error } = await admin
+        .from("games")
+        .delete()
+        .eq("id", gameId)
+        .eq("status", "waiting")
+        .select("room_code");
+      if (error) return safeError("room.close", error, WRITE_FAILED);
+      if (closed?.length) afterResponse(clearInvites(admin, String(closed[0]!.room_code)));
+      return json({ ok: true });
+    }
+    // Free the seat so someone else can take it.
     if (game.host_user_id !== userId) {
       const { data: removed } = await admin
         .from("players")

@@ -15,6 +15,8 @@ import { useSafeAreaFrame } from "react-native-safe-area-context";
 import { BackChevron } from "./ScreenHeader";
 import { CloseGlyph, Overlay, usePresented } from "./Sheet";
 import { Slab } from "./Slab";
+import { arrive } from "../lib/arrive";
+import { focusOut } from "../lib/screenMotion";
 import { useLayout } from "../lib/useLayout";
 import { CARD_EDGE, CARD_MARGIN, CARD_PAD, LINE, WINDOW_AIR } from "../lib/setupWindow";
 import { font, palette } from "../theme";
@@ -47,6 +49,9 @@ interface RaisedWindowProps {
   over?: ReactNode;
   /** Kept below the scrolling part. */
   footer?: ReactNode;
+  /** It opens the next screen: it leaves as the screen under it does, in step with it.
+   *  Any other window shrinks away, which in front of a changing screen looks like a jolt. */
+  fades?: boolean;
   /** The window has a text field. */
   keyboardAvoiding?: boolean;
   scrollRef?: RefObject<ScrollViewInstance | null>;
@@ -54,7 +59,7 @@ interface RaisedWindowProps {
 }
 
 export function RaisedWindow(props: RaisedWindowProps) {
-  const { title, subtitle, onClose, onBack, scale, gap, padTop, padBottom, art, corner, over, footer, keyboardAvoiding = false, scrollRef, children } = props;
+  const { title, subtitle, onClose, onBack, scale, gap, padTop, padBottom, art, corner, over, footer, fades = false, keyboardAvoiding = false, scrollRef, children } = props;
   const t = useT();
   const { insets, maxWidth } = useLayout();
   const { height } = useSafeAreaFrame();
@@ -87,8 +92,8 @@ export function RaisedWindow(props: RaisedWindowProps) {
       >
         <Animated.View
           // From 1% and not from nothing, for the reason in Sheet.tsx.
-          entering={ZoomIn.duration(180).easing(Easing.out(Easing.cubic)).withInitialValues({ transform: [{ scale: 0.01 }] })}
-          exiting={ZoomOut.duration(140)}
+          entering={arrive(ZoomIn.duration(180).easing(Easing.out(Easing.cubic)).withInitialValues({ transform: [{ scale: 0.01 }] }))}
+          exiting={fades ? focusOut : ZoomOut.duration(140)}
           pointerEvents="box-none"
           style={{
             width: "100%",

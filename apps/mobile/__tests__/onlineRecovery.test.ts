@@ -51,6 +51,7 @@ vi.mock("../src/net/api", () => ({
 import * as api from "../src/net/api";
 import { TURN_SECONDS, useOnlineStore } from "../src/store/onlineStore";
 import { useNav } from "../src/store/navStore";
+import { useConfirm } from "../src/store/confirmStore";
 
 const store = useOnlineStore;
 
@@ -235,20 +236,24 @@ describe("coming back to a waiting room after the seat was freed", () => {
     vi.mocked(api.joinGame).mockReset();
     vi.mocked(api.fetchGame).mockReset();
     vi.mocked(api.getLobby).mockReset().mockResolvedValue([]);
+    useConfirm.setState({ request: null, resolve: null });
   });
 
-  async function sitInRoom(mySeat = seat("p1", "u1", 1)): Promise<void> {
+  /** Sits down, and returns what the room is listening with. */
+  async function sitInRoom(mySeat = seat("p1", "u1", 1)): Promise<api.GameSubscription> {
     vi.mocked(api.subscribeGame).mockImplementation(() => ({}) as RealtimeChannel);
     vi.mocked(api.joinGame).mockResolvedValueOnce(membership("p1"));
     vi.mocked(api.getLobby).mockResolvedValueOnce([HOST_SEAT, mySeat]);
     vi.mocked(api.fetchGame).mockResolvedValueOnce(waitingRow);
     await store.getState().join("ABCD");
     expect(store.getState().status).toBe("lobby");
+    const hears = vi.mocked(api.subscribeGame).mock.lastCall![1];
     vi.mocked(api.joinGame).mockClear();
     vi.mocked(api.subscribeGame).mockClear();
     // From here on the room is invisible, as it is to anyone without a seat.
     vi.mocked(api.getLobby).mockResolvedValueOnce([]);
     vi.mocked(api.fetchGame).mockRejectedValueOnce(new api.RowGoneError());
+    return hears;
   }
 
   async function returnToApp(): Promise<void> {
@@ -275,15 +280,67 @@ describe("coming back to a waiting room after the seat was freed", () => {
     expect(api.subscribeGame).toHaveBeenCalledTimes(1);
   });
 
-  it("says the room is gone when it has closed, filled or started, and asks only once", async () => {
+  const home = () => useNav.getState().stack.at(-1)!.name;
+  const closed = new Error("That code isn't open. Check it and try again.");
+
+  it("sends the player home and says so when the room has closed, filled or started, and asks only once", async () => {
     vi.useFakeTimers();
     await sitInRoom();
-    vi.mocked(api.joinGame).mockRejectedValueOnce(new Error("That code isn't open. Check it and try again."));
+    useNav.getState().push("lobby");
+    vi.mocked(api.joinGame).mockRejectedValueOnce(closed);
     await returnToApp();
     await vi.advanceTimersByTimeAsync(60_000);
     expect(api.joinGame).toHaveBeenCalledTimes(1);
-    expect(store.getState().status).toBe("error");
-    expect(store.getState().error).toBeTruthy();
+    const st = store.getState();
+    expect([st.status, st.gameId, st.roomCode, home()]).toEqual(["idle", null, null, "home"]);
+    expect(useConfirm.getState().request).toMatchObject({ title: "This room is closed", notice: true });
+  });
+
+  it("hears the host close the room while sitting in it", async () => {
+    vi.useFakeTimers();
+    const { onLobby } = await sitInRoom();
+    useNav.getState().push("lobby");
+    vi.mocked(api.joinGame).mockRejectedValueOnce(closed);
+    // Every seat goes with the room, the player's own among them.
+    onLobby({ type: "gone", id: "p2" });
+    onLobby({ type: "gone", id: "p1" });
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect([store.getState().status, home()]).toEqual(["idle", "home"]);
+    expect(useConfirm.getState().request).toMatchObject({ title: "This room is closed" });
+  });
+
+  it("does not take the seat back while the app is in the background", async () => {
+    vi.useFakeTimers();
+    const { onLobby } = await sitInRoom();
+    store.getState().setAway(true);
+    onLobby({ type: "gone", id: "p1" });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(api.joinGame).not.toHaveBeenCalled();
+
+    store.getState().setAway(false);
+    vi.mocked(api.joinGame).mockResolvedValueOnce(membership("p1-again"));
+    vi.mocked(api.fetchGame).mockResolvedValueOnce(waitingRow);
+    await returnToApp();
+    expect(api.joinGame).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays in the room when somebody else leaves it", async () => {
+    vi.useFakeTimers();
+    const { onLobby } = await sitInRoom();
+    vi.mocked(api.fetchGame).mockClear();
+    onLobby({ type: "gone", id: "p9" });
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(api.fetchGame).not.toHaveBeenCalled();
+    expect(store.getState().status).toBe("lobby");
+  });
+
+  it("does not call a room closed when it could not ask", async () => {
+    vi.useFakeTimers();
+    await sitInRoom();
+    vi.mocked(api.joinGame).mockRejectedValueOnce(timeoutError());
+    await returnToApp();
+    expect([store.getState().status, store.getState().gameId]).toEqual(["error", "g1"]);
+    expect(useConfirm.getState().request).toBeNull();
   });
 
   it("does not walk into a different room that has since been given the same code", async () => {

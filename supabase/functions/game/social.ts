@@ -85,8 +85,8 @@ export async function opDeleteAccount(
     for (const s of seats ?? []) {
       await leave(admin, userId, String(s.game_id)).catch(() => {});
     }
-    // opLeave keeps a friend-room host's seat (the room is theirs), which is
-    // right for a host stepping out and wrong for one who no longer exists.
+    // opLeave closes a friend room its host leaves. Again here for any it could
+    // not: a room must not go on waiting for a host who no longer exists.
     // Nothing is debited before a friend room starts (deal.ts), so closing it
     // owes nobody anything.
     await admin.from("games").delete().eq("host_user_id", userId).eq("status", "waiting").eq("is_quick", false);
@@ -300,6 +300,9 @@ export async function opFriendRequest(admin: SupabaseClient, userId: string, toU
   return json({ ok: true, status: "pending" });
 }
 
+/** How long an invite is good for. The same half hour as the cleanup in 0108. */
+const INVITE_SECONDS = 30 * 60;
+
 /**
  * Invite a friend to a room, and push it to them.
  *
@@ -340,6 +343,22 @@ export async function opRoomInvite(
     .maybeSingle();
   if (!friendship) return json({ error: "You can only invite friends." });
 
+  // From inside a room that can still be joined, and only there. Asked through
+  // the sender's own seat, so it says nothing about rooms they are not in.
+  const { data: seat } = await admin
+    .from("players")
+    .select("id, games!inner(id)")
+    .eq("user_id", userId)
+    .eq("games.room_code", code)
+    .eq("games.status", "waiting")
+    .eq("games.is_quick", false)
+    .maybeSingle();
+  if (!seat) return json({ error: "That room is no longer open." });
+
+  // One invite per room: a second ask takes the place of the first, so that
+  // closing the banner does not bring up the same room again.
+  await admin.from("room_invites").delete().eq("to_user_id", toUserId).eq("room_code", code);
+
   const pot = Number.isFinite(stake) && stake > 0 ? Math.floor(stake) : 0;
   const { error } = await admin
     .from("room_invites")
@@ -356,6 +375,7 @@ export async function opRoomInvite(
         title: `${name} invited you to play`,
         body: pot > 0 ? `Room ${code} · ${pot} coins on the line` : `Room ${code} · friendly game`,
         data: { type: "invite", roomCode: code },
+        ttl: INVITE_SECONDS,
       });
     })(),
   );

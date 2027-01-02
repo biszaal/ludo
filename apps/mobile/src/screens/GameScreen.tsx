@@ -32,6 +32,7 @@ export function GameScreen() {
   const rollSeq = useGameStore((s) => s.rollSeq);
   const bustHold = useGameStore((s) => s.bustHold);
   const message = useGameStore((s) => s.message);
+  const news = useGameStore((s) => s.news);
   const botIds = useGameStore((s) => s.botIds);
   const lastConfig = useGameStore((s) => s.lastConfig);
   const roll = useGameStore((s) => s.roll);
@@ -53,8 +54,6 @@ export function GameScreen() {
 
   const botTurn = isCurrentBot();
   const vsAI = botIds.length > 0;
-  const active = state.players.find((p) => p.id === state.currentTurnPlayerId)!;
-  const botLabel = t("status.thinking", { color: colorLabel(active.color) });
 
   // vs AI: rotate the board so the human's seat is bottom-left. Pass & play keeps
   // the fixed orientation (the device is shared, so there's no single "you").
@@ -105,7 +104,7 @@ export function GameScreen() {
       message={message}
       canAct={!botTurn && !bustHold && state.status === "active"}
       bustHold={bustHold}
-      waitingLabel={botTurn ? botLabel : null}
+      news={news}
       // A roll against the computer teaches the die as well as an online one,
       // so it retires the online first-roll cue too (lib/rollCue.ts).
       onRoll={() => {

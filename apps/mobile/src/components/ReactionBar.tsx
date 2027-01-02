@@ -8,16 +8,14 @@
 import { Image, Pressable, View } from "react-native";
 import Animated, { Easing, FadeIn, FadeOut } from "react-native-reanimated";
 import { Surface3D } from "./Surface3D";
+import { arrive } from "../lib/arrive";
 import { EMOJIS } from "../lib/emoji";
 import { playSound, warmReactionSound } from "../lib/sound";
 import { tapLight } from "../lib/haptics";
+import { TRAY_EDGE, TRAY_PAD } from "../lib/layout";
 import { radius, space } from "../theme";
 import { useT } from "../i18n";
 
-/** Six to a row on every phone. A hair under a sixth: a true sixth can round up
- *  and push the last one onto the next line. */
-const BUTTON_WIDTH = "16.66%";
-const BUTTON_HEIGHT = 54;
 /** At most; it gives way to the button on a narrow phone. */
 const PICTURE = 52;
 /** On a tablet the strip stops growing here, above the button that opened it. */
@@ -29,27 +27,32 @@ interface ReactionBarProps {
   columnWidth: number;
   /** Distance from the bottom of the screen; see layout.ts. */
   bottom: number;
+  /** How tall a key is, and how many stand in a row. */
+  cell: number;
+  columns: number;
+  /** In landscape: as wide as the rail, at the column's right edge. */
+  railWidth?: number;
   onSend: (value: string) => void;
   onClose: () => void;
 }
 
-export function ReactionBar({ columnWidth, bottom, onSend, onClose }: ReactionBarProps) {
+export function ReactionBar({ columnWidth, bottom, cell, columns, railWidth, onSend, onClose }: ReactionBarProps) {
   const t = useT();
   return (
     <View style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, zIndex: 20 }}>
       <Pressable accessibilityLabel={t("react.close")} style={{ flex: 1 }} onPress={onClose} />
       <Animated.View
-        entering={FadeIn.duration(140).easing(Easing.out(Easing.cubic))}
+        entering={arrive(FadeIn.duration(140).easing(Easing.out(Easing.cubic)))}
         exiting={FadeOut.duration(120)}
         // A tap beside the strip still reaches the backdrop and closes it.
         pointerEvents="box-none"
-        style={{ position: "absolute", bottom, width: "100%", maxWidth: columnWidth, alignSelf: "center", paddingHorizontal: space.xl }}
+        style={{ position: "absolute", bottom, width: "100%", maxWidth: columnWidth, alignSelf: "center", paddingHorizontal: space.xl, alignItems: railWidth ? "flex-end" : "flex-start" }}
       >
         <Surface3D
           rad={radius.lg}
-          edge={3}
-          style={{ width: "100%", maxWidth: STRIP_MAX_WIDTH }}
-          faceStyle={{ flexDirection: "row", flexWrap: "wrap", paddingHorizontal: space.sm, paddingVertical: 6 }}
+          edge={TRAY_EDGE}
+          style={{ width: railWidth ?? "100%", maxWidth: STRIP_MAX_WIDTH }}
+          faceStyle={{ flexDirection: "row", flexWrap: "wrap", paddingHorizontal: space.sm, paddingVertical: TRAY_PAD }}
         >
           {EMOJIS.map((emoji) => (
             <Pressable
@@ -64,8 +67,10 @@ export function ReactionBar({ columnWidth, bottom, onSend, onClose }: ReactionBa
                 onClose();
               }}
               style={({ pressed }) => ({
-                width: BUTTON_WIDTH,
-                height: BUTTON_HEIGHT,
+                // A hair under its share: a true sixth can round up and push the
+                // last one onto the next line.
+                width: `${99.96 / columns}%`,
+                height: cell,
                 alignItems: "center",
                 justifyContent: "center",
                 transform: [{ scale: pressed ? 1.18 : 1 }],

@@ -12,6 +12,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, FlatList, Platform, Pressable, Text, View } from "react-native";
 import Animated, { Easing, FadeInDown, FadeOut } from "react-native-reanimated";
+import { arrive } from "../lib/arrive";
 import { NEWEST_SLOP, transcript } from "../lib/chatLayout";
 import { displayPhrase } from "../lib/chatPhrases";
 import { useT } from "../i18n";
@@ -140,7 +141,7 @@ export function ChatTranscript({ events, myUserId, senderOf, onRetry, onReport }
       />
       {missed ? (
         <Animated.View
-          entering={FadeInDown.duration(200)}
+          entering={arrive(FadeInDown.duration(200))}
           exiting={FadeOut.duration(140)}
           pointerEvents="box-none"
           style={{ position: "absolute", left: 0, right: 0, bottom: space.sm, alignItems: "center" }}
@@ -186,7 +187,7 @@ const Row = memo(function Row({ id, userId, text, own, first, failed, arriving, 
   const t = useT();
   return (
     <Animated.View
-      entering={arriving ? FadeInDown.duration(220).easing(Easing.out(Easing.cubic)) : undefined}
+      entering={arrive(arriving ? FadeInDown.duration(220).easing(Easing.out(Easing.cubic)) : undefined)}
       style={{ maxWidth: "84%", marginTop: first ? space.sm : 3, alignSelf: own ? "flex-end" : "flex-start", alignItems: own ? "flex-end" : "flex-start" }}
     >
       {first && !own ? (

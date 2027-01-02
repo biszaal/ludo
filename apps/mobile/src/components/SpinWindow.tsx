@@ -17,9 +17,10 @@ import { showerSample } from "./CoinShower";
 import { GemGlyph } from "./GemGlyph";
 import { CloseGlyph } from "./Sheet";
 import { useWalletPulse } from "./WalletPulse";
+import { arrive } from "../lib/arrive";
 import { formatCompact } from "../lib/format";
 import { STREAK_METALS, type RimMetal, type Streak } from "../lib/spin";
-import { spinLayout, type SpinLayout } from "../lib/spinLayout";
+import { LAMPS, spinLayout, type SpinLayout } from "../lib/spinLayout";
 import { SLOW_FILL, useEffectsTier } from "../lib/useMotion";
 import { drawAhead, prepareWheel, wheelIsReady } from "../render/wheelReady";
 import { useSheetHost } from "../store/sheetHost";
@@ -39,7 +40,7 @@ export function SpinWindow({ onClose, children }: { onClose: () => void; childre
   const window = (
     <Animated.View
       onAccessibilityEscape={onClose}
-      entering={FadeIn.duration(200).easing(Easing.out(Easing.quad))}
+      entering={arrive(FadeIn.duration(200).easing(Easing.out(Easing.quad)))}
       exiting={FadeOut.duration(170)}
       style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0, backgroundColor: "#12062D", overflow: "hidden" }}
     >
@@ -88,10 +89,10 @@ export function useSpinWindowReady(owed: boolean): void {
     const timer = setTimeout(() => {
       const density = PixelRatio.get();
       prepareWheel(density, () => {
-        const width = Math.max(LAMPS_WIDE, stage.width);
-        const height = Math.max(LAMPS_HIGH, stage.button);
+        const width = Math.max(LAMPS.width * stage.lampScale, stage.width);
+        const height = Math.max(LAMPS.height * stage.lampScale, stage.button);
         const area = Skia.XYWHRect(0, 0, width, height);
-        const drawings = [roomGlow(stage), lamps(3), buttonFace(stage.width - 2 * stage.buttonSide, stage.button, false)];
+        const drawings = [roomGlow(stage), lamps(3, stage.lampScale), buttonFace(stage.width - 2 * stage.buttonSide, stage.button, false)];
         Promise.all(drawings.map((drawing) => drawAsPicture(drawing, area)))
           .then((pictures) => drawAhead([...pictures, showerSample(area)], width, height, density))
           .catch(() => {}); // Then each is built when it is first shown.
@@ -193,17 +194,17 @@ const LAMP: Record<RimMetal, { colors: [string, string, string]; ring: string; g
   gold: { colors: ["#FFF8D0", "#FFC21A", "#A86A00"], ring: "#FFF1A8", glow: "rgba(255,194,26,0.8)" },
 };
 const LAMP_GAP = 41;
-const LAMPS_WIDE = LAMP_GAP * 6 + 56;
-const LAMPS_HIGH = 44;
+/** From the canvas's edge to the middle of the first lamp: room for its light. */
+const LAMP_SIDE = (LAMPS.width - LAMP_GAP * 6) / 2;
 
 /** `day` of the seven lit. */
-function lamps(day: number) {
-  const y = LAMPS_HIGH / 2;
+function lamps(day: number, scale: number) {
+  const y = LAMPS.height / 2;
   return (
-    <>
-      <RoundedRect x={28} y={y - 2.5} width={LAMP_GAP * 6} height={5} r={2.5} color="#1A0838" />
+    <Group transform={[{ scale }]}>
+      <RoundedRect x={LAMP_SIDE} y={y - 2.5} width={LAMP_GAP * 6} height={5} r={2.5} color="#1A0838" />
       {STREAK_METALS.map((metal, i) => {
-        const x = 28 + i * LAMP_GAP;
+        const x = LAMP_SIDE + i * LAMP_GAP;
         const r = i === 2 || i === 6 ? 14.5 : 11.5;
         const l = LAMP[metal];
         return i < day ? (
@@ -225,13 +226,13 @@ function lamps(day: number) {
           </Group>
         );
       })}
-    </>
+    </Group>
   );
 }
 
 /** Seven lamps, one a day: how close the player is to the silver and gold wheels.
  *  Those two days have bigger lamps. */
-export function StreakLamps({ streak }: { streak: Streak }) {
+export function StreakLamps({ streak, layout }: { streak: Streak; layout: SpinLayout }) {
   const t = useT();
   const { day, next } = streak;
   const words = !next
@@ -241,10 +242,16 @@ export function StreakLamps({ streak }: { streak: Streak }) {
       : t(next.days === 1 ? "spin.streakGoldNext" : "spin.streakGold", { day, n: next.days });
   return (
     <View accessible accessibilityLabel={words} style={{ alignItems: "center" }}>
-      <Canvas style={{ width: LAMPS_WIDE, height: LAMPS_HIGH }}>
-        {lamps(day)}
+      <Canvas style={{ width: LAMPS.width * layout.lampScale, height: LAMPS.height * layout.lampScale }}>
+        {lamps(day, layout.lampScale)}
       </Canvas>
-      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ fontFamily: font.medium, fontSize: 14, color: "#E6D8FF" }}>
+      <Text
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.7}
+        maxFontSizeMultiplier={1.2}
+        style={{ marginTop: 3, fontFamily: font.semibold, fontSize: layout.streakText, color: "#FFFFFF" }}
+      >
         {words}
       </Text>
     </View>

@@ -21,6 +21,7 @@ import Animated, {
   withSequence,
   withTiming,
 } from "react-native-reanimated";
+import { arrive } from "../lib/arrive";
 import { displayPhrase } from "../lib/chatPhrases";
 import { useT } from "../i18n";
 import { depth, font, palette, radius, space, teamColor } from "../theme";
@@ -75,7 +76,7 @@ export function ChatBar({ message, unread, onPress, style }: ChatBarProps) {
         <Animated.View
           // A new message is a new line: the old one goes and this one rises in.
           key={message?.id ?? "empty"}
-          entering={FadeInDown.duration(240).easing(Easing.out(Easing.cubic))}
+          entering={arrive(FadeInDown.duration(240).easing(Easing.out(Easing.cubic)))}
           exiting={FadeOut.duration(120)}
           style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, justifyContent: "center" }}
         >
@@ -91,7 +92,7 @@ export function ChatBar({ message, unread, onPress, style }: ChatBarProps) {
       {unread > 1 ? (
         <Animated.View
           key={unread}
-          entering={ZoomIn.duration(180)}
+          entering={arrive(ZoomIn.duration(180))}
           style={{ minWidth: 20, height: 20, borderRadius: radius.pill, paddingHorizontal: 5, backgroundColor: teamColor.red, alignItems: "center", justifyContent: "center" }}
         >
           <Text style={{ fontFamily: font.semibold, fontSize: 12, color: palette.porcelain }}>{unread}</Text>
