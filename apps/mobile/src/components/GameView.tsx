@@ -24,9 +24,11 @@ import { ChatSheet } from "./ChatSheet";
 import { Dice } from "./Dice";
 import { RollCue } from "./RollCue";
 import { SixCue } from "./SixCue";
+import { StatusLine } from "./StatusLine";
 import { homeArrival } from "../render/boardMoments";
 import { DICE_TONES, type DiceTone } from "../lib/diceSound";
 import { sixCue } from "../lib/sixCue";
+import { spokenStatus, statusLine } from "../lib/statusLine";
 import { setDiceTable } from "../lib/sound";
 import { PauseMenu } from "./PauseMenu";
 import { PlayerChip } from "./PlayerChip";
@@ -108,8 +110,10 @@ interface GameViewProps {
    * roll draws the swirl, wiping the six the hold exists to let people read.
    */
   bustHold?: boolean;
-  /** Shown in the action area when it's not the local user's turn (and not finished). */
-  waitingLabel?: string | null;
+  /** What just happened, when it is worth a line of its own (lib/statusLine.ts). */
+  news?: string | null;
+  /** Said while somebody else plays, such as a bot holding this player's seat. */
+  note?: string | null;
   onRoll: () => void;
   onSelectToken: (tokenId: string) => void;
   onLeave: () => void;
@@ -218,7 +222,8 @@ export function GameView({
   bustHold = false,
   message,
   canAct,
-  waitingLabel,
+  news = null,
+  note = null,
   onRoll,
   onSelectToken,
   onLeave,
@@ -339,10 +344,6 @@ export function GameView({
   // The first-roll cue: only the local player's own untouched die, this turn.
   // dieIdle already rules out a held die, a roll in flight and a bust hold.
   const rollCue = rollCueFor(firstRollDone, !frenzy && !finished && canAct && !paused && dieIdle);
-  // Whether this game may show the cue's larger roll line. Fixed when the board
-  // opens: the room it needs is then held for the whole game, so the board does
-  // not move on the first roll, and nobody else's layout changes.
-  const [rollLineRoom] = useState(!firstRollDone);
   const goal = tokensToWin(state);
   // Asked by SixCue as a die starts to land, so it always reads this render.
   const cueForSeat = (rollerId: string) => (value: number) =>
@@ -856,38 +857,18 @@ export function GameView({
       </View>
   );
 
+  const line = statusLine(t, {
+    finished,
+    rollCue,
+    hint,
+    news,
+    canAct,
+    phase: state.phase,
+    moves: validMoves.length,
+    note,
+  });
   const messageBlock = (
-    <View style={{ gap: space.xs, marginBottom: space.sm, alignItems: "center" }}>
-      <Text accessibilityLiveRegion="polite" style={{ fontFamily: font.medium, fontSize: Math.round(16 * scale), color: palette.porcelain, textAlign: "center" }}>{message}</Text>
-      {/* The row holds the room for the cue's larger line, not a line height on
-          the text: with one set, Android dropped the last word of the Hindi,
-          Nepali and Bengali lines and iOS cut the tops off the letters. 28 fits
-          the tallest language, Urdu on Android. */}
-      <View style={{ minHeight: rollLineRoom ? Math.round(28 * scale) : undefined, justifyContent: "center" }}>
-        <Text
-          style={[
-            { textAlign: "center" },
-            rollCue
-              ? { fontFamily: font.semibold, fontSize: Math.round(16 * scale), color: palette.porcelain }
-              : { fontFamily: font.medium, fontSize: Math.round(13 * scale), color: palette.mutedSteel },
-          ]}
-        >
-          {finished
-            ? " "
-            : rollCue
-              ? t("game.tapDieToRoll")
-              : hint !== undefined
-              ? hint
-              : !canAct
-              ? waitingLabel ?? t("common.waiting")
-              : state.phase === "awaiting-roll"
-                ? t("game.tapDieToRoll")
-                : validMoves.length === 0
-                  ? t("game.noMovesPassing")
-                  : t("game.tapGlowingToken")}
-        </Text>
-      </View>
-    </View>
+    <StatusLine text={line} spoken={spokenStatus(message, line)} loud={rollCue} bright={canAct || hint !== undefined} scale={scale} railed={railed} />
   );
 
   // Reactions, the message bar and menu. Stacked keeps them in the thumb zone
@@ -978,9 +959,12 @@ export function GameView({
       {/* Centered column on tablet so the board and the corner chips share one
           readable width instead of spanning the whole iPad; full-width on phone. */}
       <ContentColumn style={{ flex: 1, paddingHorizontal: space.xl, paddingTop: space.sm, maxWidth: colWidth }}>
-        <Animated.View style={topBarStyle} pointerEvents={lifted ? "none" : "auto"}>
+        <Animated.View style={[{ zIndex: 3 }, topBarStyle]} pointerEvents={lifted ? "none" : "auto"}>
           {topBar}
-          {notice}
+          {/* Over the game, not above it: pushing the board down would move it mid-turn. */}
+          <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: "100%", marginTop: space.xs, alignItems: "center" }}>
+            {notice}
+          </View>
         </Animated.View>
 
         {railed ? (
