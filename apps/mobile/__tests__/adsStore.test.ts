@@ -3,6 +3,7 @@
  * exactly one input away from a known-passing baseline.
  */
 
+import { readFileSync } from "node:fs";
 import { describe, it, expect, vi } from "vitest";
 
 // configStore pulls in net/api -> lib/supabase -> react-native-url-polyfill,
@@ -10,7 +11,7 @@ import { describe, it, expect, vi } from "vitest";
 // store test here stubs the api module for the same reason.
 vi.mock("../src/net/api", () => ({ getConfig: vi.fn() }));
 
-import { AD_FREE_GAMES, canShowInterstitial, adsEnabled, anchoredBannerHeight, pastAdFreeGames, useAds } from "../src/store/adsStore";
+import { AD_FREE_GAMES, canShowInterstitial, adsEnabled, anchoredBannerHeight, bannerExpected, pastAdFreeGames, useAds } from "../src/store/adsStore";
 import { DEFAULT_CONFIG, type AppConfig } from "../src/store/configStore";
 
 const NOW = 1_000_000_000;
@@ -145,7 +146,6 @@ describe("ads bookkeeping", () => {
   });
 });
 
-
 describe("the first games are ad-free", () => {
   it("holds interstitials until five games are finished", () => {
     expect(canShowInterstitial(ready({ matchesCompleted: AD_FREE_GAMES - 1 }), cfg({ minMatchesBeforeFirst: 0 }), false, NOW)).toBe(false);
@@ -161,6 +161,24 @@ describe("the first games are ad-free", () => {
 
   it("takes the larger count, so a game is never counted twice", () => {
     expect(pastAdFreeGames({ matchesCompleted: 3, serverGamesPlayed: 3 })).toBe(false);
+  });
+
+  it("expects no banner until five games are finished", () => {
+    const on: AppConfig = { ...DEFAULT_CONFIG, ads: { ...DEFAULT_CONFIG.ads, enabled: true, banner: { ...DEFAULT_CONFIG.ads.banner, home: true, lobby: false } } };
+    const games = (n: number) => ({ matchesCompleted: n, serverGamesPlayed: 0 });
+    expect(bannerExpected(on, false, "home", games(AD_FREE_GAMES - 1))).toBe(false);
+    expect(bannerExpected(on, false, "home", games(AD_FREE_GAMES))).toBe(true);
+    expect(bannerExpected(on, false, "lobby", games(AD_FREE_GAMES))).toBe(false);
+    expect(bannerExpected(on, true, "home", games(AD_FREE_GAMES))).toBe(false);
+  });
+
+  it("decides the banner and the room kept for it in one place", () => {
+    // Home and Quick match lay themselves out around the room. With two rules, a
+    // new player saw an empty gap where no banner was ever coming.
+    const slot = readFileSync(new URL("../src/components/AdSlot.tsx", import.meta.url), "utf8");
+    expect(slot.match(/bannerExpected\(/g)).toHaveLength(1);
+    expect(slot).not.toMatch(/adsEnabled\(/);
+    expect(slot.match(/useExpected\(slot\)/g)).toHaveLength(2);
   });
 
   it("only ever raises the server count", () => {

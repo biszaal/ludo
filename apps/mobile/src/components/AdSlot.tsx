@@ -1,9 +1,9 @@
 /**
- * Declarative banner. Renders nothing when no ad is expected here — no SDK, ads
- * off in config, this slot switched off, or a "remove ads" entitlement. When one
- * IS expected it holds the banner's full height from the first frame, with a
- * skeleton while a request is out, so the screen never moves when an ad lands or
- * fails to.
+ * Declarative banner. Renders nothing when no ad is expected here: no SDK, ads
+ * off in config, this slot switched off, a "remove ads" entitlement, or a player
+ * still in their first, ad-free games. When one IS expected it holds the banner's
+ * full height from the first frame, with a skeleton while a request is out, so
+ * the screen never moves when an ad lands or fails to.
  *
  * The entitlement only reaches that first check, so whatever turns ads off for a
  * player — the one-off purchase today, a subscription later — takes the reserved
@@ -22,7 +22,7 @@ import { PromoCard } from "./PromoCard";
 import { useT } from "../i18n";
 import { radius } from "../theme";
 import { useConfig } from "../store/configStore";
-import { adsEnabled, anchoredBannerHeight, usePastAdFreeGames } from "../store/adsStore";
+import { anchoredBannerHeight, bannerExpected, useAds } from "../store/adsStore";
 import { useNoAds } from "../store/entitlementsStore";
 import { SkeletonBlock, SkeletonGroup } from "./Skeleton";
 
@@ -59,6 +59,15 @@ const useGaveUp = create<{ slots: Partial<Record<BannerSlot, true>>; give: (slot
   give: (slot) => set((s) => ({ slots: { ...s.slots, [slot]: true } })),
 }));
 
+/** Is a banner coming in this slot? Everything here is subscribed: a purchase made from
+ *  the shop, or the last of the ad-free games, counts without a remount. */
+function useExpected(slot: BannerSlot): boolean {
+  const config = useConfig((s) => s.config);
+  // The real entitlement (0063).
+  const entitled = useNoAds();
+  return useAds((games) => adsSdk !== null && bannerExpected(config, entitled, slot, games));
+}
+
 /**
  * The height a slot holds from its first frame — 0 when it renders nothing (ads
  * off, Remove Ads owned, or a client without the ads SDK).
@@ -69,18 +78,15 @@ const useGaveUp = create<{ slots: Partial<Record<BannerSlot, true>>; give: (slot
  * definition, shared with AdSlot below, so the two cannot drift.
  */
 export function useAdSlotHeight(slot: BannerSlot): number {
-  const config = useConfig((s) => s.config);
-  const entitled = useNoAds();
   const { width: screenWidth } = useWindowDimensions();
   const gaveUp = useGaveUp((s) => s.slots[slot] === true);
-  const expected = adsSdk !== null && adsEnabled(config, entitled) && config.ads.banner[slot];
+  const expected = useExpected(slot);
   if (!expected || gaveUp) return 0;
   return slot === "lobby" ? RECT.height : anchoredBannerHeight(screenWidth);
 }
 
 export function AdSlot({ slot }: AdSlotProps) {
   const t = useT();
-  const config = useConfig((s) => s.config);
   // Subscribed, not just read: this mounts well before initAds() resolves, and
   // a plain adsReady() call left the slot stuck on its first `false`.
   const ready = useAdsReady();
@@ -119,14 +125,7 @@ export function AdSlot({ slot }: AdSlotProps) {
     return () => clearTimeout(timer);
   }, [waiting, attempt, promo, giveUp, slot]);
 
-  // The real entitlement (0063). Subscribed rather than read once: a purchase
-  // made from the shop has to take the banner off this screen without a
-  // remount, and the sheet the player bought from is mounted over it.
-  const entitled = useNoAds();
-  // No banners either until the first few games are done.
-  const pastFreeGames = usePastAdFreeGames();
-
-  const expected = adsSdk !== null && pastFreeGames && adsEnabled(config, entitled) && config.ads.banner[slot];
+  const expected = useExpected(slot);
   if (!expected || gaveUp || !adsSdk) return null;
   const { BannerAd, BannerAdSize } = adsSdk;
 

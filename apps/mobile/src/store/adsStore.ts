@@ -120,15 +120,20 @@ export function pastAdFreeGames(s: Pick<AdsState, "matchesCompleted" | "serverGa
   return Math.max(s.matchesCompleted, s.serverGamesPlayed ?? 0) >= AD_FREE_GAMES;
 }
 
-/** The same rule as React state, for the banner slots. */
-export function usePastAdFreeGames(): boolean {
-  return useAds((s) => pastAdFreeGames(s));
-}
-
 /** Are ads shown at all? `entitled` is the future "remove ads" purchase —
  *  wired from day one so the SKU only has to be switched on, never plumbed. */
 export function adsEnabled(cfg: AppConfig, entitled: boolean): boolean {
   return cfg.ads.enabled && !entitled;
+}
+
+/** Does this slot get a banner? The room a screen keeps for it goes by the same answer. */
+export function bannerExpected(
+  cfg: AppConfig,
+  entitled: boolean,
+  slot: keyof AppConfig["ads"]["banner"],
+  games: Pick<AdsState, "matchesCompleted" | "serverGamesPlayed">,
+): boolean {
+  return adsEnabled(cfg, entitled) && cfg.ads.banner[slot] && pastAdFreeGames(games);
 }
 
 /**
