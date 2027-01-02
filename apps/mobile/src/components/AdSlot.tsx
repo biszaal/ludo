@@ -22,7 +22,7 @@ import { PromoCard } from "./PromoCard";
 import { useT } from "../i18n";
 import { radius } from "../theme";
 import { useConfig } from "../store/configStore";
-import { adsEnabled, anchoredBannerHeight } from "../store/adsStore";
+import { adsEnabled, anchoredBannerHeight, usePastAdFreeGames } from "../store/adsStore";
 import { useNoAds } from "../store/entitlementsStore";
 import { SkeletonBlock, SkeletonGroup } from "./Skeleton";
 
@@ -123,8 +123,10 @@ export function AdSlot({ slot }: AdSlotProps) {
   // made from the shop has to take the banner off this screen without a
   // remount, and the sheet the player bought from is mounted over it.
   const entitled = useNoAds();
+  // No banners either until the first few games are done.
+  const pastFreeGames = usePastAdFreeGames();
 
-  const expected = adsSdk !== null && adsEnabled(config, entitled) && config.ads.banner[slot];
+  const expected = adsSdk !== null && pastFreeGames && adsEnabled(config, entitled) && config.ads.banner[slot];
   if (!expected || gaveUp || !adsSdk) return null;
   const { BannerAd, BannerAdSize } = adsSdk;
 

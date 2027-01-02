@@ -23,6 +23,10 @@ interface AdsState {
   sessionCount: number;
   /** Matches finished across all sessions, likewise. */
   matchesCompleted: number;
+  /** Online games this account has finished, as the server counts them. Survives
+   *  a reinstall, which the local count does not. Absent in state saved by an
+   *  older build, which reads as 0. */
+  serverGamesPlayed?: number;
   interstitialsThisSession: number;
   /** Epoch ms; 0 = never. */
   lastInterstitialAt: number;
@@ -32,6 +36,8 @@ interface AdsState {
 
   bumpSession: () => void;
   noteMatchFinished: (staked: boolean, won: boolean) => void;
+  /** The server's count of finished online games. Only ever goes up. */
+  noteServerGames: (n: number) => void;
   noteInterstitialShown: () => void;
   noteRewardedShown: () => void;
 }
@@ -67,6 +73,9 @@ export const useAds = create<AdsState>()(
           lastStakedLossAt: staked && !won ? Date.now() : s.lastStakedLossAt,
         })),
 
+      noteServerGames: (n) =>
+        set((s) => (n > (s.serverGamesPlayed ?? 0) ? { serverGamesPlayed: n } : s)),
+
       noteInterstitialShown: () =>
         set((s) => ({
           interstitialsThisSession: s.interstitialsThisSession + 1,
@@ -84,6 +93,7 @@ export const useAds = create<AdsState>()(
         ({
           sessionCount: s.sessionCount,
           matchesCompleted: s.matchesCompleted,
+          serverGamesPlayed: s.serverGamesPlayed,
           lastInterstitialAt: s.lastInterstitialAt,
           lastRewardedAt: s.lastRewardedAt,
           lastStakedLossAt: s.lastStakedLossAt,
@@ -91,6 +101,29 @@ export const useAds = create<AdsState>()(
     },
   ),
 );
+
+/** A new player sees no interstitial and no banner until this many games are
+ *  finished, online and offline together. Rewarded ads, which the player picks,
+ *  are not held back. */
+export const AD_FREE_GAMES = 5;
+
+/**
+ * Has the player finished enough games for ads to start?
+ *
+ * The larger of two counts, not their sum: the device counts every finished
+ * game (offline and online), the server counts online ones only but keeps them
+ * across a reinstall. Taking the larger never counts one game twice, and a
+ * reinstall cannot send a regular back into the ad-free stretch for longer than
+ * it takes the server count to arrive.
+ */
+export function pastAdFreeGames(s: Pick<AdsState, "matchesCompleted" | "serverGamesPlayed">): boolean {
+  return Math.max(s.matchesCompleted, s.serverGamesPlayed ?? 0) >= AD_FREE_GAMES;
+}
+
+/** The same rule as React state, for the banner slots. */
+export function usePastAdFreeGames(): boolean {
+  return useAds((s) => pastAdFreeGames(s));
+}
 
 /** Are ads shown at all? `entitled` is the future "remove ads" purchase —
  *  wired from day one so the SKU only has to be switched on, never plumbed. */
@@ -145,6 +178,7 @@ export function canShowInterstitial(
   // call time, so these read as "sessions/matches completed before now".
   if (s.sessionCount < i.minSessionsBeforeFirst) return false;
   if (s.matchesCompleted < i.minMatchesBeforeFirst) return false;
+  if (!pastAdFreeGames(s)) return false;
 
   if (s.interstitialsThisSession >= i.maxPerSession) return false;
   if (now - s.lastInterstitialAt < i.minSecondsBetween * 1000) return false;

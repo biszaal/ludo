@@ -10,7 +10,7 @@ import { describe, it, expect, vi } from "vitest";
 // store test here stubs the api module for the same reason.
 vi.mock("../src/net/api", () => ({ getConfig: vi.fn() }));
 
-import { canShowInterstitial, adsEnabled, anchoredBannerHeight, useAds } from "../src/store/adsStore";
+import { AD_FREE_GAMES, canShowInterstitial, adsEnabled, anchoredBannerHeight, pastAdFreeGames, useAds } from "../src/store/adsStore";
 import { DEFAULT_CONFIG, type AppConfig } from "../src/store/configStore";
 
 const NOW = 1_000_000_000;
@@ -142,5 +142,31 @@ describe("ads bookkeeping", () => {
     useAds.setState({ lastStakedLossAt: 0 });
     useAds.getState().noteMatchFinished(false, false);
     expect(useAds.getState().lastStakedLossAt).toBe(0);
+  });
+});
+
+
+describe("the first games are ad-free", () => {
+  it("holds interstitials until five games are finished", () => {
+    expect(canShowInterstitial(ready({ matchesCompleted: AD_FREE_GAMES - 1 }), cfg({ minMatchesBeforeFirst: 0 }), false, NOW)).toBe(false);
+    expect(canShowInterstitial(ready({ matchesCompleted: AD_FREE_GAMES }), cfg({ minMatchesBeforeFirst: 0 }), false, NOW)).toBe(true);
+  });
+
+  it("counts the server's games after a reinstall wiped the local count", () => {
+    const fresh = { matchesCompleted: 0, serverGamesPlayed: 7 };
+    expect(pastAdFreeGames(fresh)).toBe(true);
+    expect(pastAdFreeGames({ matchesCompleted: 0, serverGamesPlayed: 4 })).toBe(false);
+    expect(pastAdFreeGames({ matchesCompleted: 0 })).toBe(false);
+  });
+
+  it("takes the larger count, so a game is never counted twice", () => {
+    expect(pastAdFreeGames({ matchesCompleted: 3, serverGamesPlayed: 3 })).toBe(false);
+  });
+
+  it("only ever raises the server count", () => {
+    const st = useAds.getState();
+    st.noteServerGames(6);
+    st.noteServerGames(2);
+    expect(useAds.getState().serverGamesPlayed).toBe(6);
   });
 });
