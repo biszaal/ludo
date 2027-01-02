@@ -272,6 +272,8 @@ export const en = {
   "lobby.closeRoom": "Close room",
   "lobby.closeRoomTitle": "Close this room?",
   "lobby.closeRoomBody": "Everyone waiting will be sent back to the home screen.",
+  "lobby.roomGoneTitle": "This room is closed",
+  "lobby.roomGoneBody": "The host closed it, or the game started without you.",
   "lobby.friendly": "Friendly",
   "lobby.host": "Host",
   "lobby.you": "You",

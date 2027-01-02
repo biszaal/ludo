@@ -256,6 +256,8 @@ export const ur: Strings = {
   "lobby.closeRoom": "بند کریں",
   "lobby.closeRoomTitle": "یہ کمرہ بند کریں؟",
   "lobby.closeRoomBody": "انتظار کرنے والے سب لوگ ہوم اسکرین پر بھیج دیے جائیں گے۔",
+  "lobby.roomGoneTitle": "یہ کمرہ بند ہے",
+  "lobby.roomGoneBody": "میزبان نے اسے بند کر دیا یا کھیل آپ کے بغیر شروع ہو گیا۔",
   "lobby.friendly": "دوستانہ",
   "lobby.host": "میزبان",
   "lobby.you": "آپ",

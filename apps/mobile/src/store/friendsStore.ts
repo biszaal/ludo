@@ -210,7 +210,11 @@ export const useFriends = create<FriendsStore>((set, get) => ({
     await get().refresh();
     channel = friends.subscribeFriendEvents(userId, {
       onFriendships: () => void refreshFriendshipsWithChime(get),
-      onInvite: () => void refreshInvitesWithChime(get, set),
+      onInvite: () => void refreshInvites(get, set, true).catch(() => {}),
+      onInviteGone: (id) => {
+        const rows = get().invites;
+        if (rows.some((i) => i.id === id)) set({ invites: rows.filter((i) => i.id !== id) });
+      },
       // Every friendship delete in the app arrives here (see net/friends), so
       // only a row this list actually holds may leave it.
       onFriendshipRemoved: (id) => {
@@ -222,7 +226,11 @@ export const useFriends = create<FriendsStore>((set, get) => ({
 
   refresh: async () => {
     try {
-      const [rows, invites] = await Promise.all([friends.listFriendships(), friends.listMyInvites()]);
+      const [rows, invites] = await Promise.all([
+        friends.listFriendships(),
+        // Not worth losing the friends over, nor the invite already on screen.
+        friends.listMyInvites().catch(() => get().invites),
+      ]);
       const friendships = withLocal(rows, get().userId, get().friendships);
       set({ friendships, invites });
       await mergeProfiles(get, set, friendships, invites);
@@ -356,7 +364,8 @@ export const useFriends = create<FriendsStore>((set, get) => ({
   },
 
   acceptInvite: async (invite) => {
-    set({ invites: get().invites.filter((i) => i.id !== invite.id) });
+    // Two people in one room can both ask; going in answers them both.
+    set({ invites: get().invites.filter((i) => i.room_code !== invite.room_code) });
     void friends.clearInvite(invite.id);
     await useOnlineStore.getState().join(invite.room_code);
   },
@@ -412,22 +421,33 @@ async function refreshFriendshipsWithChime(get: () => FriendsStore): Promise<voi
   if (after > before) playSound("ding");
 }
 
-/** A new invite arrived via realtime — reload and chime softly. */
-async function refreshInvitesWithChime(
+/** Read the invites again. `chime` is for one that has just arrived. */
+async function refreshInvites(
   get: () => FriendsStore,
   set: (partial: Partial<FriendsStore>) => void,
+  chime: boolean,
 ): Promise<void> {
   const before = get().invites.length;
   const invites = await friends.listMyInvites();
   set({ invites });
   await mergeProfiles(get, set, get().friendships, invites);
-  if (invites.length > before) playSound("ding");
+  if (chime && invites.length > before) playSound("ding");
 }
 
 /** Subscribe the friends store at app start. Returns an unsubscribe. */
 export function initFriends(): () => void {
   void useFriends.getState().init();
+  // Nothing is heard while the app is away, and a room can come and go in that
+  // time. So no invite is kept over it: yesterday's would be the first thing on
+  // screen. The ones still good are read again on the way back in.
+  const sub = AppState.addEventListener("change", (next) => {
+    if (next === "background") useFriends.setState({ invites: [] });
+    else if (next === "active" && useFriends.getState().ready) {
+      void refreshInvites(useFriends.getState, useFriends.setState, false).catch(() => {});
+    }
+  });
   return () => {
+    sub.remove();
     if (channel) {
       channel.unsubscribe();
       channel = null;

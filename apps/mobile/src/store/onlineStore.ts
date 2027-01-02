@@ -28,6 +28,7 @@ import { ROLL_PACING_MS, dieHandoverMs, stateAnimationMs } from "../lib/moveTimi
 import { BUST_HOLD_MS, bustedRollDice, colorOf, isBustHandoff, project } from "../lib/projection";
 import { isOverdue, readProposal, type Proposal, type RematchVote } from "../lib/rematch";
 import { GameReleasedError, OnlineAccount } from "../lib/onlineAccount";
+import { notice } from "./confirmStore";
 import { useNav } from "./navStore";
 import { useProfile } from "./profileStore";
 import { useWallet } from "./walletStore";
@@ -592,6 +593,7 @@ export const useOnlineStore = create<OnlineStore>((set, get) => ({
   },
 
   setAway: (away) => {
+    appAway = away;
     const { gameId, userId } = get();
     if (gameId && userId)
       void api.setConnected(gameId, userId, !away).catch(() => {});
@@ -1593,6 +1595,9 @@ function clearLobbyTimer(): void {
   timers.clear("lobby");
 }
 
+/** The app is in the background (setAway). */
+let appAway = false;
+
 /**
  * A seat changed.
  *
@@ -1622,6 +1627,15 @@ function refreshLobby(event?: api.LobbyEvent): void {
       return;
     }
     if (event.type === "gone") {
+      const { gameId, myPlayerId, status, isQuick } = useOnlineStore.getState();
+      // The player's own seat: the host has closed the room. Find out now rather
+      // than show a room without them. Not while the app is away: that is the
+      // seat being freed (0101), and asking would take it straight back for
+      // somebody who is not there. Coming back to the app asks by itself.
+      if (gameId && event.id === myPlayerId && status === "lobby" && !isQuick && !appAway) {
+        scheduleResync(gameId);
+        return;
+      }
       applyLobby(prev.filter((p) => p.id !== event.id));
       return;
     }
@@ -2161,15 +2175,27 @@ async function runResync(gameId: string): Promise<void> {
  * them an error and make them type it.
  *
  * Asked once: a room that has closed, filled up or started refuses, and the
- * caller then says the room is gone. Returns true when there is nothing left to
- * tell the player.
+ * player goes home and is told so. Returns true when there is nothing left for
+ * the caller to tell them.
  */
 async function retakeSeat(gameId: string): Promise<boolean> {
   const st = useOnlineStore.getState();
   if (st.gameId !== gameId || st.status !== "lobby" || st.isQuick || st.isHost || !st.roomCode) return false;
   const generation = OnlineAccount.generationNow();
+  let m: api.Membership;
   try {
-    const m = await api.joinGame(st.roomCode);
+    m = await api.joinGame(st.roomCode);
+  } catch (e) {
+    if (!isCurrentGame(gameId)) return true;
+    // No answer is not a no.
+    if (api.isTimeout(e)) return false;
+    disposeSession();
+    useOnlineStore.setState({ ...INITIAL });
+    useNav.getState().popTo("home");
+    void notice({ title: t("lobby.roomGoneTitle"), message: t("lobby.roomGoneBody") });
+    return true;
+  }
+  try {
     if (accountMoved(generation)) return true;
     // They tapped Leave while this was in flight, or the code now belongs to
     // another room. Either way this seat is not wanted, so it must not be held.

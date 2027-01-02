@@ -255,6 +255,8 @@ export const es: Strings = {
   "lobby.closeRoom": "Cerrar sala",
   "lobby.closeRoomTitle": "¿Cerrar esta sala?",
   "lobby.closeRoomBody": "Todos los que esperan volverán a la pantalla de inicio.",
+  "lobby.roomGoneTitle": "Esta sala está cerrada",
+  "lobby.roomGoneBody": "El anfitrión la cerró o la partida empezó sin ti.",
   "lobby.friendly": "Amistosa",
   "lobby.host": "Anfitrión",
   "lobby.you": "Tú",

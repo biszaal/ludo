@@ -253,6 +253,8 @@ export const ptBR: Strings = {
   "lobby.closeRoom": "Fechar sala",
   "lobby.closeRoomTitle": "Fechar esta sala?",
   "lobby.closeRoomBody": "Todo mundo que está esperando volta para a tela inicial.",
+  "lobby.roomGoneTitle": "Esta sala está fechada",
+  "lobby.roomGoneBody": "O anfitrião fechou a sala ou a partida começou sem você.",
   "lobby.friendly": "Amistosa",
   "lobby.host": "Anfitrião",
   "lobby.you": "Você",
