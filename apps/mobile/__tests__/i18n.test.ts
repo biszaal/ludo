@@ -22,7 +22,7 @@ import { ur } from "../src/i18n/locales/ur";
 import { es } from "../src/i18n/locales/es";
 import { ptBR } from "../src/i18n/locales/pt-BR";
 import { EXPOSED_RULES } from "../src/lib/exposedRules";
-import { QUICK_MESSAGES, displayPhrase } from "../src/lib/chatPhrases";
+import { QUICK_MESSAGES, ROOM_MESSAGES, displayPhrase } from "../src/lib/chatPhrases";
 
 const TABLES: Record<Locale, Record<string, string>> = { en, hi, ne, bn, ur, es, "pt-BR": ptBR };
 
@@ -133,12 +133,12 @@ describe("catalogs", () => {
     // borrowed them, which is why the allowance is PER LOCALE — "Online" is
     // the right Portuguese word and would be a missing translation in Hindi.
     // "stats.gamesAndWins" is two finished phrases and the comma between them.
-    const PROPER_NOUNS = new Set(["account.google", "account.apple", "shop.avatar", "lobby.bot", "stats.gamesAndWins"]);
+    const PROPER_NOUNS = new Set(["account.google", "account.apple", "shop.avatar", "lobby.bot", "stats.gamesAndWins", "invite.whatsappShort"]);
     const LOANWORDS: Partial<Record<Locale, string[]>> = {
       // "Blitz" is the chess word, borrowed as-is in Portuguese and Spanish.
       // "Bronze" is the Portuguese word for bronze, spelled the same, and so
-      // is "Menu". "Chat" is the everyday word in both languages.
-      "pt-BR": ["friends.online", "friends.offline", "stats.modeOnline", "mode.blitz", "rules.blitz", "spin.tier.bronze", "game.menu", "chat.title"],
+      // is "Menu", and "Link". "Chat" is the everyday word in both languages.
+      "pt-BR": ["friends.online", "friends.offline", "stats.modeOnline", "mode.blitz", "rules.blitz", "spin.tier.bronze", "game.menu", "chat.title", "invite.linkShort"],
       es: ["mode.blitz", "rules.blitz", "chat.title"],
       // "AI" is said and written as AI in all four — Spanish and Portuguese
       // are the ones that localise it (IA), and they are not listed here.
@@ -225,7 +225,7 @@ describe("chat phrases", () => {
     const previous = useLocale.getState().chosen;
     useLocale.getState().setLocale("hi");
     try {
-      for (const wire of QUICK_MESSAGES) {
+      for (const wire of [...QUICK_MESSAGES, ...ROOM_MESSAGES]) {
         if (wire === "GG") continue;
         expect(displayPhrase(wire), `${wire} has no catalog entry`).not.toBe(wire);
       }

@@ -1,7 +1,8 @@
 /** Help improve Ludo: what is collected and what never is, and the switch. */
 
-import { Pressable, Text, View } from "react-native";
+import { Pressable, Text } from "react-native";
 import { DarkKey } from "./DarkKey";
+import { GripSwitch } from "./GripSwitch";
 import { PictureWindow, WindowProblem, WindowWords } from "./PictureWindow";
 import { Slab } from "./Slab";
 import { useLayout } from "../lib/useLayout";
@@ -37,23 +38,12 @@ export function HelpImproveWindow({ on, onChange, failed, onRetry, busy, onClose
             <Text maxFontSizeMultiplier={1.5} style={{ flex: 1, fontFamily: font.semibold, fontSize: 16 * scale, color: palette.porcelain }}>
               {t("settings.shareGames")}
             </Text>
-            <Switch on={on} />
+            <GripSwitch on={on} />
           </Slab>
         )}
       </Pressable>
       <WindowProblem scale={scale}>{failed ? t("common.somethingWentWrong") : null}</WindowProblem>
       {onRetry ? <DarkKey label={t("common.retry")} height={50 * scale} scale={scale} working={busy} onPress={onRetry} /> : null}
     </PictureWindow>
-  );
-}
-
-/** Sunk into the key, with a grip that slides: green when on. */
-function Switch({ on }: { on: boolean }) {
-  return (
-    <View style={{ width: 58, height: 33, borderRadius: 12, backgroundColor: on ? "#1F7D48" : "#0E1218", borderTopWidth: 1.5, borderTopColor: "rgba(0,0,0,0.45)", justifyContent: "center", alignItems: on ? "flex-end" : "flex-start", paddingHorizontal: 4 }}>
-      <View style={{ width: 25, borderRadius: 9, backgroundColor: on ? "#97A0B0" : "#5C6574", paddingBottom: 3 }}>
-        <View style={{ height: 21, borderRadius: 9, backgroundImage: on ? "linear-gradient(#FFFFFF, #DDE3EC)" : "linear-gradient(#C6CDD9, #99A2B2)" }} />
-      </View>
-    </View>
   );
 }

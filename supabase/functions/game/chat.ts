@@ -113,7 +113,7 @@ export async function relayChat(
 }
 
 /**
- * Send a reaction or a short message to a room you hold a seat in.
+ * Why this player may not speak in this room, or null if they may.
  *
  * The seat lookup is the authorization: 0037 lets any participant JOIN the
  * topic (they must, to receive), so "can reach the channel" is not "may speak
@@ -125,6 +125,18 @@ export async function relayChat(
  * them as "Left". The engine's `hasLeft` is the record of walking out; a player
  * who merely finished is still at the table and may keep talking.
  */
+async function silenced(admin: SupabaseClient, userId: string, gameId: string): Promise<string | null> {
+  const [{ data: seat }, { data: game }] = await Promise.all([
+    admin.from("players").select("id").eq("game_id", gameId).eq("user_id", userId).maybeSingle(),
+    // Just the seats, not the whole state document. Null until the deal.
+    admin.from("games").select("players:state->players").eq("id", gameId).maybeSingle(),
+  ]);
+  if (!seat) return "You're not in that room.";
+  const seats = (game?.players ?? null) as Array<{ userId?: string; hasLeft?: boolean }> | null;
+  return seats?.some((p) => p.userId === userId && p.hasLeft) ? "You've left this game." : null;
+}
+
+/** Send a reaction or a short message to a room you hold a seat in. */
 export async function opChat(admin: SupabaseClient, userId: string, req: ChatRequest): Promise<Response> {
   const gameId = String(req.gameId ?? "");
   if (!UUID_RE.test(gameId)) return json({ error: "That isn't a valid room." });
@@ -137,19 +149,30 @@ export async function opChat(admin: SupabaseClient, userId: string, req: ChatReq
 
   if (!(await rateOk(admin, userId, "chat", LIMITS.chat))) return rateLimited();
 
-  const [{ data: seat }, { data: game }] = await Promise.all([
-    admin.from("players").select("id").eq("game_id", gameId).eq("user_id", userId).maybeSingle(),
-    // Just the seats, not the whole state document. Null until the deal.
-    admin.from("games").select("players:state->players").eq("id", gameId).maybeSingle(),
-  ]);
-  if (!seat) return json({ error: "You're not in that room." });
-  const seats = (game?.players ?? null) as Array<{ userId?: string; hasLeft?: boolean }> | null;
-  if (seats?.some((p) => p.userId === userId && p.hasLeft)) return json({ error: "You've left this game." });
+  const no = await silenced(admin, userId, gameId);
+  if (no) return json({ error: no });
 
   // fromUserId is set HERE, from the verified JWT — never read from the body.
   const ok = await broadcast(gameId, { kind, value, fromUserId: userId });
   if (!ok) return json({ error: "Message didn't send. Try again." });
 
+  return json({ ok: true });
+}
+
+/**
+ * Tell the room that this player is writing something.
+ *
+ * The same door as a message, for the same reason: what the server says about
+ * who is typing can be believed. An event of its own, which an app that does not
+ * know it never hears. Nothing is stored, and a lost one costs nobody anything.
+ */
+export async function opTyping(admin: SupabaseClient, userId: string, rawGameId: unknown): Promise<Response> {
+  const gameId = String(rawGameId ?? "");
+  if (!UUID_RE.test(gameId)) return json({ error: "That isn't a valid room." });
+  if (!(await rateOk(admin, userId, "typing", LIMITS.typing))) return rateLimited();
+  const no = await silenced(admin, userId, gameId);
+  if (no) return json({ error: no });
+  await broadcastToRoom(gameId, "typing", { fromUserId: userId });
   return json({ ok: true });
 }
 

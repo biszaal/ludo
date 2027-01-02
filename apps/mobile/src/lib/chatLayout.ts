@@ -28,17 +28,27 @@ export function bubbleHoldMs(kind: ChatEvent["kind"], text: string, own: boolean
   return own ? Math.max(BUBBLE_OWN_MIN_MS, Math.round(read * 0.6)) : read;
 }
 
+/** What is left of that time. None, once it has been up long enough: a new screen does not say it again. */
+export function bubbleLeftMs({ kind, text, own, at, now }: { kind: ChatEvent["kind"]; text: string; own: boolean; at: number; now: number }): number {
+  return Math.max(0, bubbleHoldMs(kind, text, own) - Math.max(0, now - at));
+}
+
 // --- The sheet ----------------------------------------------------------------
 
 /** Heights of the rows that never scroll away. ChatSheet draws them at these. */
 export const CHAT_HEADER = 46;
 export const CHAT_COMPOSER = 52;
 export const CHAT_QUICK_ROW = 47;
+/** How long chat takes to get out of the way. What the player asked for on the way out (a
+ *  roll, a quick text) waits for it, so they see it happen. */
+export const CHAT_CLOSE_MS = 260;
 /** The list never gets less than about two messages, if the screen has it. */
 const CHAT_LIST_MIN = 84;
 
 /** Share of the room above the keyboard the sheet takes; the game keeps the rest. */
 const SHARE_OF_FREE = 0.6;
+/** In a waiting room, where a whole table has to stay in sight above it. */
+export const ROOM_SHARE = 0.5;
 /** Cap on the share of the whole window, which is what decides it keyboard down. */
 const SHARE_OF_WINDOW = 0.52;
 
@@ -48,6 +58,8 @@ interface SheetRoom {
   insetBottom: number;
   /** 0 when the keyboard is down. */
   keyboardHeight: number;
+  /** Of the room above the keyboard. */
+  share?: number;
 }
 
 /**
@@ -58,10 +70,10 @@ interface SheetRoom {
  * One formula for every keyboard position rather than one per state, so the
  * sheet can follow the keyboard frame by frame and never jump between two sizes.
  */
-export function chatSheetHeight({ windowHeight, insetTop, insetBottom, keyboardHeight }: SheetRoom): number {
+export function chatSheetHeight({ windowHeight, insetTop, insetBottom, keyboardHeight, share }: SheetRoom): number {
   "worklet";
   const free = Math.max(0, windowHeight - insetTop - keyboardHeight);
-  const wanted = Math.min(free * SHARE_OF_FREE, windowHeight * SHARE_OF_WINDOW);
+  const wanted = Math.min(free * (share ?? SHARE_OF_FREE), windowHeight * SHARE_OF_WINDOW);
   const inset = Math.max(0, insetBottom - keyboardHeight);
   const least = CHAT_HEADER + CHAT_COMPOSER + CHAT_QUICK_ROW + CHAT_LIST_MIN + inset;
   return Math.round(Math.min(free, Math.max(wanted, least)));

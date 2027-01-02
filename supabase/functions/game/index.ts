@@ -67,7 +67,7 @@ import { opReferrals, settleReferrals } from "./referral.ts";
 import { opDeviceSeen, opInstallSource } from "./install.ts";
 import { opFirstGameReward } from "./firstGameReward.ts";
 import { opSpinClaim, opSpinState } from "./spin.ts";
-import { opBlockedList, opChat, opReportPlayer } from "./chat.ts";
+import { opBlockedList, opChat, opReportPlayer, opTyping } from "./chat.ts";
 import { opPushDisable, opPushRegister } from "./push.ts";
 import { opOfflinePlay } from "./offlinePlay.ts";
 import { opFirstRun } from "./firstRun.ts";
@@ -217,6 +217,8 @@ Deno.serve(async (req: Request) => {
         );
       case "chat":
         return await opChat(admin, userId, { gameId: body.gameId, kind: body.kind, value: body.value });
+      case "typing":
+        return await opTyping(admin, userId, body.gameId);
       case "reportPlayer":
         return await opReportPlayer(admin, userId, {
           userId: body.userId,

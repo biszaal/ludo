@@ -1,44 +1,66 @@
 /**
- * Lobby — shows the shareable room code, the pot, who has joined, and (for the
- * host) the Start control. The host can start with 2–3 players or wait; the room
- * auto-starts when a 4th joins. A host cannot start alone.
+ * The waiting room: the player's own table, and friends who sit down at it.
  *
- * The pot line quotes stake × seats and says plainly that everyone pays at
- * start. It deliberately does NOT show who can afford it: balances are
- * self-read-only under RLS, and surfacing other players' coin counts to settle
- * a UI question would be a worse trade than the start-time error, which names
- * whoever is short and costs nothing until someone actually presses start.
+ * From the top: the code, the table, and the keys. lib/roomTable.ts says who sits where and
+ * what the white key does; lib/roomFit.ts how big everything is, so that all of it shows at
+ * once on a normal phone. The host can start with two or three. A fourth person starts the
+ * game by themselves.
+ *
+ * Nobody is told who can pay. Balances can only be read by their owner, and showing other
+ * players' coins to settle a question of layout would be a worse trade than the error at
+ * the start, which names whoever is short.
+ *
+ * The chat is the game's own. While it is open, and while the emojis are, the table gets
+ * smaller and stays in sight above them.
  */
 
-import { ConnectionStrip } from "../components/ConnectionStrip";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { TableBackground } from "../components/TableBackground";
-import { Button } from "../components/Button";
+import { AccessibilityInfo, Platform, ScrollView, Text, View } from "react-native";
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import { ChatSheet } from "../components/ChatSheet";
+import { ConnectionStrip } from "../components/ConnectionStrip";
+import { ContentColumn } from "../components/ContentColumn";
+import { InviteFriendsWindow } from "../components/InviteFriendsWindow";
 import { ModeBadge } from "../components/ModeBadge";
-import { AvatarGlyph } from "../components/Avatar";
-import { AddFriendButton } from "../components/AddFriendButton";
-import { SettingRow } from "../components/SettingRow";
-import { InviteFriendsSheet } from "../components/InviteFriendsSheet";
-import { Surface3D } from "../components/Surface3D";
+import { PAGE_SIDE, PageHead } from "../components/PageHead";
 import { QuickMatchSearch } from "../components/QuickMatchSearch";
-import { useOnlineStore } from "../store/onlineStore";
-import { setBackInterceptor } from "../store/navStore";
-import { confirm } from "../store/confirmStore";
-import { seatColors } from "@ludo/engine";
-import { CoinGlyph } from "../components/CoinsPill";
-import { copyCode, inviteRoomOnWhatsApp, shareInvite } from "../lib/invite";
-import { formatCompact } from "../lib/format";
+import { RoomCode } from "../components/RoomCode";
+import { BotsSwitch, EmojiTray, InviteRow, StartKey, TalkRow, WaitLine, trayHeight } from "../components/RoomKeys";
+import { RoomTable, type RoomPerson } from "../components/RoomTable";
+import { PROBLEM } from "../components/SetupParts";
+import { SmallKey } from "../components/SmallKey";
+import { TableBackground } from "../components/TableBackground";
+import { CHAT_CLOSE_MS, ROOM_SHARE, latestUnread } from "../lib/chatLayout";
+import { ROOM_MESSAGES, displayPhrase } from "../lib/chatPhrases";
 import { potFor } from "../lib/economy";
+import { formatExact } from "../lib/format";
+import { relationshipTo } from "../lib/friendship";
+import { inviteRoomOnWhatsApp, shareInvite } from "../lib/invite";
+import { PANEL_TOP } from "../lib/panel";
+import { HEAD, TABLE, roomFit, talkingFit } from "../lib/roomFit";
+import { dealtColors, roomKey } from "../lib/roomTable";
 import { useLayout } from "../lib/useLayout";
-import { font, palette, radius, space, teamColor } from "../theme";
+import { confirm } from "../store/confirmStore";
+import { useFriends } from "../store/friendsStore";
+import { setBackInterceptor } from "../store/navStore";
+import { useOnlineStore } from "../store/onlineStore";
+import { useProfile } from "../store/profileStore";
+import { font, palette, teamColor } from "../theme";
 import { colorLabel, plural, useT } from "../i18n";
 
+const SEATS = 4;
+/** The table makes room, and comes back. */
+const MOVE = { duration: 320, easing: Easing.out(Easing.cubic) };
 
+/** Quick match has no code to share and nobody to start it: it only searches. */
 export function LobbyScreen() {
+  const quick = useOnlineStore((s) => s.isQuick);
+  return quick ? <QuickMatchSearch /> : <WaitingRoom />;
+}
+
+function WaitingRoom() {
   const t = useT();
-  const { isTablet, maxWidth } = useLayout();
+  const { width, height, insets, maxWidth, scale } = useLayout();
   const roomCode = useOnlineStore((s) => s.roomCode);
   const gameId = useOnlineStore((s) => s.gameId);
   const lobby = useOnlineStore((s) => s.lobby);
@@ -47,298 +69,330 @@ export function LobbyScreen() {
   const userId = useOnlineStore((s) => s.userId);
   const starting = useOnlineStore((s) => s.starting);
   const error = useOnlineStore((s) => s.error);
-  const start = useOnlineStore((s) => s.start);
-  const leave = useOnlineStore((s) => s.leave);
-
-  const [copied, setCopied] = useState(false);
-  const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => {
-    if (copiedTimer.current) clearTimeout(copiedTimer.current);
-  }, []);
-  const handleCopy = async (code: string) => {
-    await copyCode(code);
-    setCopied(true);
-    if (copiedTimer.current) clearTimeout(copiedTimer.current);
-    copiedTimer.current = setTimeout(() => setCopied(false), 1800);
-  };
-
-  const isQuick = useOnlineStore((s) => s.isQuick);
   const stake = useOnlineStore((s) => s.stake);
   const mode = useOnlineStore((s) => s.mode);
+  const chat = useOnlineStore((s) => s.chat);
+  const chatUnread = useOnlineStore((s) => s.chatUnread);
+  const bubbles = useOnlineStore((s) => s.latestBubbles);
+  const typing = useOnlineStore((s) => s.typing);
+  const myAvatar = useProfile((s) => s.avatarId);
+  const friendsMe = useFriends((s) => s.userId);
+  const friendships = useFriends((s) => s.friendships);
+  const { start, leave, sendMessage, sendReaction, retryMessage, reportPlayer, setChatOpen } = useOnlineStore.getState();
 
-  // Leaving is one tap from both the header button and Android back, and for a
-  // host it closes the room out from under everyone already waiting in it — so
-  // it asks first. Nothing is staked yet (friend rooms collect at start), so the
-  // question is about the room, not coins.
+  const [wantsBots, setWantsBots] = useState(false);
+  const [inviting, setInviting] = useState(false);
+  const [invited, setInvited] = useState<Record<string, number>>({});
+  /** What stands in front of the keys. */
+  const [open, setOpen] = useState<"chat" | "emojis" | null>(null);
+  const talking = open === "chat";
+
+  // The bots a host asked for get seats of their own just before the board is dealt.
+  const seated = lobby.filter((p) => !p.is_bot);
+  const count = seated.length;
+  const free = Math.max(0, SEATS - count);
+  // Friendly rooms only. The pot counts every seat and the house pays for the bots', so a
+  // host with bots in a coin room would be taking coins from the house. The server refuses
+  // it too.
+  const canFill = isHost && stake === 0 && free > 0;
+  const fill = (wantsBots && canFill) || count < lobby.length;
+  const colors = dealtColors(count, gameId, fill);
+  const key = roomKey({ isHost, count, fill, starting, failed: !!error });
+
+  const nameOf = (id: string, color: string) => profiles[id]?.display_name ?? color;
+  const people = seated.map((p, i): RoomPerson => {
+    const rel = relationshipTo(friendships, friendsMe, p.user_id);
+    const mine = p.user_id === userId;
+    return {
+      id: p.user_id,
+      name: nameOf(p.user_id, colorLabel(colors[i] ?? p.color)),
+      avatar: mine ? myAvatar : (profiles[p.user_id]?.avatar_id ?? null),
+      host: p.is_host,
+      away: !mine && !p.is_connected,
+      friend: mine || !friendsMe || rel.kind === "friends" ? null : rel.kind === "outgoing" ? "asked" : "add",
+    };
+  });
+  const senderOf = (id: string) => {
+    const at = seated.findIndex((p) => p.user_id === id);
+    const color = at < 0 ? null : (colors[at] ?? seated[at]!.color);
+    return { name: nameOf(id, color ? colorLabel(color) : t("game.player")), color: color ? teamColor[color] : palette.mutedSteel, avatar: profiles[id]?.avatar_id ?? null };
+  };
+  const befriend = (id: string) => {
+    const rel = relationshipTo(friendships, friendsMe, id);
+    // There is nowhere to say why it failed. The plus simply stays.
+    if (rel.kind === "incoming") void useFriends.getState().accept(rel.id).catch(() => {});
+    else if (rel.kind === "none") void useFriends.getState().sendRequest(id).catch(() => {});
+  };
+
+  // --- Leaving
+
+  // For the host it closes the room for everybody who is in it, so it asks first. Nobody has
+  // paid yet, so the question is about the room and not about coins.
   const confirmLeave = useCallback(() => {
-    // Quick match renders QuickMatchSearch instead of this screen; cancelling a
-    // search is cheap and the entry is refunded, so it just backs out.
-    if (isQuick) {
-      leave();
-      return;
-    }
     void (async () => {
       const ok = await confirm({
-        title: isHost ? t("lobby.closeRoomTitle") : t("lobby.leaveRoomTitle"),
-        message: isHost
-          ? t("lobby.closeRoomBody")
-          : t("lobby.leaveRoomBody"),
-        confirmLabel: isHost ? t("lobby.closeRoom") : t("lobby.leave"),
+        title: t(isHost ? "lobby.closeRoomTitle" : "lobby.leaveRoomTitle"),
+        message: t(isHost ? "lobby.closeRoomBody" : "lobby.leaveRoomBody"),
+        confirmLabel: t(isHost ? "lobby.closeRoom" : "lobby.leave"),
         cancelLabel: t("common.stay"),
         destructive: true,
       });
-      if (ok) leave();
+      if (ok) void leave();
     })();
-  }, [isHost, isQuick, leave]);
+  }, [isHost, leave]);
 
-  // Android back = leave the room (clears presence + subscription), not a bare
-  // pop — through the same confirmation as the button.
+  // Android's back key closes what is open, and then asks the same as Leave.
+  const back = useRef(confirmLeave);
+  back.current = open ? () => setOpen(null) : confirmLeave;
   useEffect(() => {
     setBackInterceptor(() => {
-      confirmLeave();
+      back.current();
       return true;
     });
     return () => setBackInterceptor(null);
-  }, [confirmLeave]);
+  }, []);
 
-  const [fillWithBots, setFillWithBots] = useState(false);
-  const [inviting, setInviting] = useState(false);
+  // --- Talking
 
-  const full = lobby.length >= 4;
-  // Friendly rooms only. The pot counts every seat and the house funds the bot
-  // ones, so a host who could summon bots into a staked room would be farming
-  // the house — opStart refuses it too, this just doesn't offer it.
-  const canFill = stake === 0 && !full;
-  const fill = fillWithBots && canFill;
-  // Filling supplies the opponents, so it also lets a host who is still alone
-  // start — the 2-player floor is about having someone to play against.
-  const canStart = isHost && (lobby.length >= 2 || fill) && !starting;
-  const emptySlots = Math.max(0, 4 - lobby.length);
-  // Preview the colors the game will actually use — the same rotation the
-  // server deals from the game id, so the lobby doesn't promise pawns nobody
-  // gets. With bots filling a two-person room the deal also moves the guest
-  // onto the diagonal (the humans face each other), so preview that too.
-  const fourUp = seatColors(4, gameId);
-  const previewColors =
-    fill && lobby.length === 2 ? [fourUp[0]!, fourUp[2]!] : seatColors(lobby.length, gameId);
+  useEffect(() => {
+    if (!talking) return;
+    setChatOpen(true);
+    return () => setChatOpen(false);
+  }, [talking, setChatOpen]);
 
-  // Quick match: no shareable code, no start button — just the search state.
-  // The game starts on its own the moment the table fills.
-  if (isQuick) return <QuickMatchSearch />;
+  const later = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (later.current) clearTimeout(later.current);
+  }, []);
+  /** A quick text closes the chat, and then shows beside the player's own face. */
+  const sayAndClose = (text: string) => {
+    setOpen(null);
+    if (later.current) clearTimeout(later.current);
+    later.current = setTimeout(() => sendMessage(text), CHAT_CLOSE_MS);
+  };
+
+  const unread = latestUnread(chat, userId, chatUnread);
+  const message = unread ? { id: unread.id, text: unread.value, ...senderOf(unread.fromUserId) } : null;
+  useEffect(() => {
+    // Android reads it from the live region round the message bar.
+    if (!message || talking || Platform.OS !== "ios") return;
+    AccessibilityInfo.announceForAccessibility(t("chat.unreadA11y", { name: message.name, text: displayPhrase(message.text) }));
+    // Once for each message, whatever else changes.
+  }, [message?.id]);
+  const canTalk = count > 1 || !!unread;
+
+  // --- Room for it all
+
+  const screen = { width, height, top: insets.top, bottom: insets.bottom, maxWidth, scale };
+  const fit = roomFit(screen, { bots: isHost && stake === 0, mode: mode !== "classic" });
+  const { slim, fits, k } = fit;
+  const asks = free > 0 && !!roomCode;
+  const under = fit.below + fit.key + fit.gap + (key !== "invite" && asks ? fit.low + fit.gap : 0);
+  const trayBottom = fits ? under + fit.talk + fit.gap : fit.below;
+
+  // The table stands between the head and whatever is open. Where it rests is measured.
+  const lifted = useSharedValue(0);
+  const faded = useSharedValue(0);
+  /** The upper edge of what is open. The chat keeps it up to date itself. */
+  const edge = useSharedValue(height);
+  const from = useSharedValue(0);
+  const rest = useSharedValue(height / 2);
+  const middleTop = useRef(0);
+  const tableTop = useRef(0);
+  const tall = TABLE.height * k;
+  const settle = () => {
+    rest.value = middleTop.current + tableTop.current + tall / 2;
+  };
+  useEffect(() => {
+    if (open) {
+      const head = insets.top + HEAD * scale;
+      // On a small phone the page's title goes, and the faces get its place.
+      from.value = open === "emojis" ? head + fit.code : slim ? insets.top : head;
+      if (open === "emojis") edge.value = height - trayBottom - trayHeight(slim, scale);
+    }
+    lifted.value = withTiming(open && fits ? 1 : 0, MOVE);
+    faded.value = withTiming(talking && fits ? 1 : 0, MOVE);
+  }, [open, talking, fits]);
+  const tableStyle = useAnimatedStyle(() => {
+    const { zoom, middle } = talkingFit({ from: from.value, to: edge.value, tall, rest: rest.value });
+    return { transform: [{ translateY: (middle - rest.value) * lifted.value }, { scale: 1 + (zoom - 1) * lifted.value }] };
+  }, [tall]);
+  const fadeStyle = useAnimatedStyle(() => ({ opacity: 1 - faded.value }));
+  const headStyle = useAnimatedStyle(() => ({ opacity: slim ? 1 - faded.value : 1 }), [slim]);
+
+  // --- Words
+
+  const hostRow = seated.find((p) => p.is_host);
+  const hostName = hostRow ? profiles[hostRow.user_id]?.display_name : undefined;
+  const startLabel =
+    key === "starting"
+      ? t("common.starting")
+      : key === "startBots"
+        ? plural("lobby.startWithBots_one", "lobby.startWithBots_other", free, { people: count })
+        : t("lobby.startWith", { count });
+  // The host reads the price on the white key. Everybody else reads it here.
+  const note = error
+    ? error
+    : stake === 0
+      ? t("lobby.friendlyGame")
+      : key === "invite" || key === "wait"
+        ? t("lobby.everyonePays", { coins: formatExact(stake) })
+        : null;
+
+  const code = <RoomCode code={roomCode} height={fit.code} slim={slim} scale={scale} />;
+  const middle = (
+    <>
+      {/* A friend who came with a code never saw which game was picked. */}
+      {mode !== "classic" ? (
+        <View style={{ height: fit.note, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 }}>
+          <ModeBadge variant={mode} />
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={1.2} style={{ flexShrink: 1, fontFamily: font.medium, fontSize: 13.5 * scale, color: "#B9C3D6" }}>
+            {t(`mode.${mode}Hint`)}
+          </Text>
+        </View>
+      ) : null}
+      <View
+        onLayout={(e) => {
+          tableTop.current = e.nativeEvent.layout.y;
+          settle();
+        }}
+        style={{ alignSelf: "center" }}
+      >
+        <Animated.View style={tableStyle}>
+          <RoomTable
+            k={k}
+            size={SEATS}
+            people={people}
+            me={userId}
+            colors={colors}
+            fill={fill}
+            pot={stake > 0 ? potFor(stake, Math.max(count, 2)) : 0}
+            onInvite={roomCode ? () => setInviting(true) : undefined}
+            onAdd={befriend}
+            bubbles={bubbles}
+            typing={typing}
+            talking={talking}
+          />
+        </Animated.View>
+      </View>
+      <Animated.View style={[{ minHeight: fit.note, paddingTop: 2, paddingHorizontal: 6 }, fadeStyle]}>
+        {note ? (
+          <Text
+            accessibilityLiveRegion={error ? "polite" : "none"}
+            numberOfLines={2}
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}
+            maxFontSizeMultiplier={1.2}
+            style={{ fontFamily: font.medium, fontSize: 13.5 * scale, color: error ? PROBLEM : "#B9C3D6", textAlign: "center" }}
+          >
+            {note}
+          </Text>
+        ) : null}
+      </Animated.View>
+    </>
+  );
+  const foot = (
+    <View style={{ gap: fit.gap, paddingBottom: fit.below }}>
+      {canFill ? <BotsSwitch free={free} on={wantsBots} height={fit.bots} slim={slim} scale={scale} onChange={setWantsBots} /> : null}
+      {canTalk ? (
+        <View accessibilityLiveRegion={talking ? "none" : "polite"}>
+          <TalkRow message={message} unread={message ? chatUnread : 0} height={fit.talk} scale={scale} onChat={() => setOpen("chat")} onEmojis={() => setOpen("emojis")} />
+        </View>
+      ) : null}
+      {asks ? (
+        <InviteRow
+          main={key === "invite"}
+          height={key === "invite" ? fit.key : fit.low}
+          slim={slim}
+          scale={scale}
+          onInvite={() => setInviting(true)}
+          // WhatsApp is where most players' families and friends already are. Without it, the
+          // phone's share sheet opens with the same words.
+          onWhatsApp={() => void inviteRoomOnWhatsApp(roomCode, stake)}
+          onLink={() => void shareInvite(roomCode, stake)}
+        />
+      ) : null}
+      {key === "invite" ? null : key === "wait" ? (
+        <WaitLine height={fit.key} scale={scale}>
+          {hostName ? t("lobby.waitingForHost", { name: hostName }) : t("lobby.waitingHostStart")}
+        </WaitLine>
+      ) : (
+        <StartKey label={startLabel} stake={stake} height={fit.key} scale={scale} working={key === "starting"} onPress={() => void start(fill)} />
+      )}
+    </View>
+  );
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: palette.tableBlue }}>
+    <View style={{ flex: 1, backgroundColor: palette.tableBlue }}>
       <TableBackground />
-      {/* Code, seat list and the start block do not fit a landscape phone.
-          flexGrow leaves the space-between layout untouched wherever it fits
-          and scrolls rather than clipping where it doesn't.
-          A tablet has far more room than this needs, so there it keeps to the
-          app's column and stays together: the auto margins under the header and
-          the start block put the spare height around it, not through it. */}
-      <ScrollView
-        style={{ flex: 1 }}
-        contentContainerStyle={{
-          flexGrow: 1,
-          width: "100%",
-          maxWidth,
-          alignSelf: "center",
-          paddingHorizontal: space.xl,
-          paddingTop: space.sm,
-          // The start block's own margin is spoken for on a tablet.
-          paddingBottom: isTablet ? space.lg : 0,
-          justifyContent: "space-between",
-        }}
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: isTablet ? "auto" : 0 }}>
-          <Text style={{ fontFamily: font.display, fontSize: 22, color: palette.porcelain }}>{t("lobby.title")}</Text>
-          <Button label={t("lobby.leave")} onPress={confirmLeave} variant="ghost" />
-        </View>
-
-        {/* Everyone in the room should know what they are about to play,
-            above all a friend who joined by code and never saw the picker. */}
-        {mode !== "classic" ? (
-          <View style={{ alignItems: "center", gap: space.xs, marginTop: space.md }}>
-            <ModeBadge variant={mode} />
-            <Text style={{ fontFamily: font.medium, fontSize: 13, color: palette.mutedSteel }}>{t(`mode.${mode}Hint`)}</Text>
-          </View>
-        ) : null}
-
-        {/* Share code */}
-        <View style={{ alignItems: "center", gap: space.sm, marginTop: space.lg }}>
-          <Text style={{ fontFamily: font.medium, fontSize: 13, color: palette.mutedSteel }}>{t("lobby.shareThisCode")}</Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t("lobby.copyRoomCode")}
-            disabled={!roomCode}
-            onPress={() => {
-              if (roomCode) void handleCopy(roomCode);
-            }}
-          >
-            {({ pressed }) => (
-              <Surface3D rad={radius.lg} faceColor={palette.liftedSlate} pressed={pressed} faceStyle={{ paddingHorizontal: space.xl, paddingVertical: space.md }}>
-                <Text style={{ fontFamily: font.mono, fontSize: 48, color: palette.porcelain, letterSpacing: 10 }}>{roomCode ?? "----"}</Text>
-              </Surface3D>
-            )}
-          </Pressable>
-          <Text style={{ fontFamily: font.regular, fontSize: 14, color: copied ? palette.porcelain : palette.mutedSteel }}>
-            {copied ? t("common.copiedToClipboard") : t("lobby.tapCodeToCopy")}
-          </Text>
-          {roomCode ? (
-            <View style={{ alignSelf: "stretch", gap: space.sm }}>
-              {/* WhatsApp first: it is where most players' families and friend
-                  groups already are, and a new player has no in-app friends
-                  yet. It falls back to the share sheet without WhatsApp. */}
-              <Button label={t("invite.whatsapp")} onPress={() => void inviteRoomOnWhatsApp(roomCode, stake)} />
-              {/* Any other app (Messenger, Viber, IMO, SMS): the OS share sheet
-                  with the same code and link. */}
-              <Button label={t("invite.shareLink")} variant="ghost" onPress={() => void shareInvite(roomCode, stake)} />
-              {/* Opens the friends list in place. It used to go straight to the
-                  OS share sheet, so inviting an in-app friend meant leaving the
-                  lobby for the Friends screen to invite them back to it. */}
-              <Button label={t("lobby.inviteFriends")} variant="ghost" onPress={() => setInviting(true)} />
-            </View>
-          ) : null}
-        </View>
-
-        {/* The pot. Quoted for the table as it stands, so it grows visibly as
-            friends arrive rather than jumping at start. */}
-        <View style={{ alignItems: "center", gap: 2, marginTop: space.md }}>
-          {stake > 0 ? (
-            <>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                <CoinGlyph size={16} />
-                <Text style={{ fontFamily: font.mono, fontSize: 18, color: "#F5C542" }}>
-                  {formatCompact(potFor(stake, Math.max(lobby.length, 2)))}
-                </Text>
-                <Text style={{ fontFamily: font.regular, fontSize: 13, color: palette.mutedSteel }}>{t("lobby.pot")}</Text>
-              </View>
-              <Text style={{ fontFamily: font.regular, fontSize: 12, color: palette.mutedSteel }}>
-                {t("lobby.everyonePays", { coins: formatCompact(stake) })}
-              </Text>
-            </>
-          ) : (
-            <Text style={{ fontFamily: font.regular, fontSize: 13, color: palette.mutedSteel }}>
-              {t("lobby.friendlyGame")}
-            </Text>
-          )}
-        </View>
-
-        {/* Players */}
-        <View style={[{ gap: space.sm }, isTablet ? { marginVertical: space.xxl } : { flexGrow: 1, justifyContent: "center" }]}>
-          <Text style={{ fontFamily: font.medium, fontSize: 13, color: palette.mutedSteel }}>
-            {t("game.players").toUpperCase()} ({lobby.length}/4)
-          </Text>
-          {lobby.map((p, i) => {
-            const color = previewColors[i] ?? p.color;
-            // A filled bot seat is a colour and a tag, never a name and a face.
-            // Its identity comes from a pool kept apart from the hidden
-            // quick-match one (0062); showing a borrowed name here is how a
-            // player would learn to spot the same name in matchmaking.
-            const profile = p.is_bot ? undefined : profiles[p.user_id];
-            return (
-              <Surface3D
-                key={p.id}
-                edge={2}
-                faceStyle={{ flexDirection: "row", alignItems: "center", gap: space.md, padding: space.md }}
-              >
-                {profile ? (
-                  <AvatarGlyph id={profile.avatar_id} size={32} />
-                ) : (
-                  <View style={{ width: 18, height: 18, borderRadius: radius.pill, backgroundColor: teamColor[color] }} />
-                )}
-                <View style={{ flex: 1, gap: 1 }}>
-                  <Text numberOfLines={1} style={{ fontFamily: font.semibold, fontSize: 16, color: palette.porcelain }}>
-                    {profile?.display_name ?? colorLabel(color)}
-                  </Text>
-                  {profile ? (
-                    <Text style={{ fontFamily: font.regular, fontSize: 12, color: palette.mutedSteel }}>{colorLabel(color)}</Text>
-                  ) : null}
-                </View>
-                {p.is_bot ? <Tag label={t("lobby.bot")} /> : null}
-                {!p.is_bot && !p.is_connected && p.user_id !== userId ? <Tag label={t("lobby.away")} /> : null}
-                {p.user_id === userId ? <Tag label={t("lobby.you")} /> : null}
-                {p.is_host ? <Tag label={t("lobby.host")} /> : null}
-                {/* No friend request to a bot. */}
-                {p.user_id !== userId && !p.is_bot ? <AddFriendButton userId={p.user_id} /> : null}
-              </Surface3D>
-            );
-          })}
-          {Array.from({ length: emptySlots }, (_unused, i) => (
+      <ContentColumn style={{ flex: 1, paddingTop: insets.top + PANEL_TOP }}>
+        <Animated.View style={headStyle}>
+          <PageHead title={t("lobby.title")}>
+            <SmallKey tone="dark" label={t("lobby.leave")} height={34} textSize={14.5} scale={scale} onPress={confirmLeave} />
+          </PageHead>
+        </Animated.View>
+        {fits ? (
+          <>
+            <Animated.View pointerEvents={talking ? "none" : "auto"} style={[{ paddingHorizontal: PAGE_SIDE }, fadeStyle]}>
+              {code}
+            </Animated.View>
             <View
-              key={`empty-${i}`}
-              style={{ flexDirection: "row", alignItems: "center", gap: space.md, padding: space.md, borderRadius: radius.md, borderWidth: 1, borderColor: palette.hairline, borderStyle: "dashed" }}
+              pointerEvents={open ? "none" : "box-none"}
+              onLayout={(e) => {
+                middleTop.current = e.nativeEvent.layout.y;
+                settle();
+              }}
+              // Over the keys, so that what somebody says is never behind one.
+              style={{ flex: 1, justifyContent: "center", zIndex: 1 }}
             >
-              <View style={{ width: 18, height: 18, borderRadius: radius.pill, backgroundColor: palette.liftedSlate }} />
-              <Text style={{ fontFamily: font.regular, fontSize: 15, color: palette.mutedSteel }}>{t("lobby.waitingForPlayer")}</Text>
+              {middle}
+              {/* Over the words below the table, so nothing moves when the connection does. */}
+              <View pointerEvents="none" style={{ position: "absolute", left: PAGE_SIDE, right: PAGE_SIDE, bottom: 0 }}>
+                <ConnectionStrip showErrors={false} />
+              </View>
             </View>
-          ))}
-        </View>
+            <Animated.View pointerEvents={talking ? "none" : "auto"} style={[{ paddingHorizontal: PAGE_SIDE }, fadeStyle]}>
+              {foot}
+            </Animated.View>
+          </>
+        ) : (
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: fit.gap }}>
+            <View style={{ paddingHorizontal: PAGE_SIDE }}>{code}</View>
+            <ConnectionStrip showErrors={false} />
+            <View style={{ zIndex: 1 }}>{middle}</View>
+            <View style={{ paddingHorizontal: PAGE_SIDE }}>{foot}</View>
+          </ScrollView>
+        )}
+      </ContentColumn>
 
-        {/* Start / wait */}
-        <View style={{ gap: space.sm, marginBottom: isTablet ? "auto" : space.lg }}>
-          <ConnectionStrip showErrors={false} />
-          {error ? <Text style={{ fontFamily: font.regular, fontSize: 13, color: teamColor.red, textAlign: "center" }}>{error}</Text> : null}
-          {isHost ? (
-            <>
-              {/* Waiting on a fourth who isn't coming is the common case here,
-                  so the host can fill the empty chairs with bots instead. They
-                  are labelled for everyone (unlike quick match's hidden
-                  fill-ins) — in a private room an unexplained extra name would
-                  read as a stranger walking in. */}
-              {canFill ? (
-                <SettingRow
-                  label={plural("lobby.fill_one", "lobby.fill_other", emptySlots)}
-                  hint={t("lobby.botsVisibleHint")}
-                  value={fillWithBots}
-                  onChange={setFillWithBots}
-                />
-              ) : null}
-              <Button
-                label={
-                  starting || full
-                    ? t("common.starting")
-                    : fill
-                      ? plural("lobby.startWithBots_one", "lobby.startWithBots_other", emptySlots, { people: lobby.length })
-                      : lobby.length < 2
-                        ? t("lobby.needTwoPlayers")
-                        : t("lobby.startWith", { count: lobby.length })
-                }
-                onPress={() => void start(fill)}
-                disabled={!canStart}
-              />
-              <Text style={{ fontFamily: font.regular, fontSize: 13, color: palette.mutedSteel, textAlign: "center" }}>
-                {fill
-                  ? t("lobby.botsFillSeats")
-                  : stake > 0 && !full
-                    ? t("lobby.botsFriendlyOnly")
-                    : t("lobby.startsWhenFull")}
-              </Text>
-            </>
-          ) : (
-            <Text style={{ fontFamily: font.medium, fontSize: 15, color: palette.porcelain, textAlign: "center" }}>
-              {t("lobby.waitingHostStart")}
-            </Text>
-          )}
-        </View>
-      </ScrollView>
-
+      {open === "emojis" ? (
+        <EmojiTray slim={slim} scale={scale} bottom={trayBottom} side={PAGE_SIDE} maxWidth={maxWidth} onSend={sendReaction} onClose={() => setOpen(null)} />
+      ) : null}
+      {talking ? (
+        <ChatSheet
+          events={chat}
+          myUserId={userId}
+          senderOf={senderOf}
+          quick={ROOM_MESSAGES}
+          share={ROOM_SHARE}
+          top={edge}
+          onSend={sendMessage}
+          onQuick={sayAndClose}
+          onRetry={retryMessage}
+          onReport={(id, text) => void reportPlayer(id, text)}
+          onClose={() => setOpen(null)}
+        />
+      ) : null}
       {inviting && roomCode ? (
-        <InviteFriendsSheet
+        <InviteFriendsWindow
           roomCode={roomCode}
           stake={stake}
-          seatedUserIds={lobby.map((p) => p.user_id)}
+          here={seated.map((p) => p.user_id)}
+          invited={invited}
+          onInvited={(id) => setInvited((was) => ({ ...was, [id]: Date.now() }))}
           onClose={() => setInviting(false)}
         />
       ) : null}
-    </SafeAreaView>
-  );
-}
-
-function Tag({ label }: { label: string }) {
-  return (
-    <View style={{ paddingHorizontal: space.sm, paddingVertical: 3, borderRadius: radius.sm, backgroundColor: palette.liftedSlate }}>
-      <Text style={{ fontFamily: font.medium, fontSize: 12, color: palette.mutedSteel }}>{label}</Text>
     </View>
   );
 }

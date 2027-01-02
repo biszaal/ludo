@@ -295,6 +295,18 @@ float map(vec3 p){
  P(extr(r-1.10,p.y-.12,.12,.08),SC*.72,.14) P(length(vec2(r-1.04,p.y-.22))-.055,PORC,.12) P(extr(r-.94,p.y-.24,.05,.03),SC,.3)
 #endif
  }
+#elif ID==CHAT||ID==TALK // a speech bubble: green sends it in a chat, blue is the chat of this room
+ {vec3 q=p-vec3(0,1.12,0);q.xz=rot(-.26)*q.xz;q.xy=rot(.05)*q.xy;float b=rbox2(q.xy-vec2(0,.10),vec2(1.10,.80),.52);b=smin(b,tri2(q.xy,vec2(-.72,-.45),vec2(-.10,-.60),vec2(-.86,-1.08))-.05,.10);P(extr(b,q.z,.24,.15),ID==CHAT?vec3(.13,.74,.38):vec3(.30,.50,1.),.10)
+ for(int i=-1;i<2;i++)P(ell(q-vec3(float(i)*.50,.10,.24),vec3(.155,.155,.09)),PORC,.12)}
+#elif ID==LINK // a link
+ {vec3 q=p-vec3(0,1.06,0);q.xz=rot(-.25)*q.xz;q.xy=rot(.72)*q.xy;vec3 a=q-vec3(-.52,0,0);a.yz=rot(.62)*a.yz;vec3 g=vec3(max(abs(a.x)-.34,0.),a.y,a.z);P(length(vec2(length(g.xy)-.40,g.z))-.155,CB,.09)
+ a=q-vec3(.52,0,0);a.yz=rot(-.62)*a.yz;g=vec3(max(abs(a.x)-.34,0.),a.y,a.z);P(length(vec2(length(g.xy)-.40,g.z))-.155,PORC,.10)}
+#elif ID==BOT // a computer player
+ {vec3 q=p;q.xz=rot(.10)*q.xz;robot(q,CB,d);}
+#elif ID==PAIR // two friends, for a white key
+ {P(pawn((p-vec3(-.34,0,.18))/1.36)*1.36,CB,.10) P(pawn((p-vec3(.46,0,-.30))/1.22)*1.22,CG,.10)}
+#elif ID==FIND // find a player
+ {vec3 q=p-vec3(-.16,1.24,0);q.xz=rot(-.30)*q.xz;ME(length(vec2(length(q.xy)-.60,q.z))-.105,GOLD,.16) GL(ell(q,vec3(.56,.56,.10)),vec3(.62,.82,1.),.04) vec2 n=normalize(vec2(.70,-.72));vec3 a=vec3(n*.70,0),b=vec3(n*1.46,0);ME(cap(q,a,vec3(n*.90,0),.10),GOLD,.18) P(cap(q,vec3(n*.98,0),b,.155),VIO,.12)}
 #endif
  return d;}
 

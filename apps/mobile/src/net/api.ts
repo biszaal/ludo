@@ -1458,10 +1458,16 @@ export interface RollPayload {
   v: number;
 }
 
+/** Somebody in the room is typing. */
+export interface TypingPayload {
+  fromUserId: string;
+}
+
 export interface GameSubscription {
   onGame: (row: GameRow) => void;
   onLobby: (event: LobbyEvent) => void;
   onChat?: (payload: ChatPayload) => void;
+  onTyping?: (payload: TypingPayload) => void;
   /** A die rolled on a folding table. Absent on unfolded tables. */
   onRoll?: (payload: RollPayload) => void;
   /** The socket dropped and rejoined: row updates in the gap were lost, not
@@ -1494,6 +1500,7 @@ export function subscribeGame(gameId: string, handlers: GameSubscription): Realt
       (payload) => handlers.onLobby(lobbyEvent(payload)),
     )
     .on("broadcast", { event: "chat" }, (msg) => handlers.onChat?.(msg.payload as ChatPayload))
+    .on("broadcast", { event: "typing" }, (msg) => handlers.onTyping?.(msg.payload as TypingPayload))
     .on("broadcast", { event: "roll" }, (msg) => handlers.onRoll?.(msg.payload as RollPayload))
     .subscribe((status) => {
       // Fires SUBSCRIBED again on every automatic rejoin after a drop.
@@ -1518,6 +1525,11 @@ export function subscribeGame(gameId: string, handlers: GameSubscription): Realt
  */
 export async function sendChat(gameId: string, kind: ChatPayload["kind"], value: string): Promise<void> {
   await callGame("chat", { gameId, kind, value });
+}
+
+/** Tell the room that this player is typing. Who it is comes from the server, as with sendChat. */
+export async function sendTyping(gameId: string): Promise<void> {
+  await callGame("typing", { gameId });
 }
 
 /** Read a players-table realtime payload as a lobby event. */

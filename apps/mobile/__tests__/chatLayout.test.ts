@@ -10,7 +10,9 @@ import {
   CHAT_COMPOSER,
   CHAT_HEADER,
   CHAT_QUICK_ROW,
+  ROOM_SHARE,
   bubbleHoldMs,
+  bubbleLeftMs,
   chatSheetHeight,
   isLowOnTime,
   latestUnread,
@@ -48,6 +50,24 @@ describe("bubbleHoldMs", () => {
   });
 });
 
+describe("bubbleLeftMs", () => {
+  const said = { kind: "text" as const, text: "Ready?", own: false, at: 10_000 };
+
+  it("is the whole time for a message that has just come in", () => {
+    expect(bubbleLeftMs({ ...said, now: 10_000 })).toBe(bubbleHoldMs("text", "Ready?", false));
+  });
+
+  it("is the rest of it when the game opens in the middle, and nothing after that", () => {
+    expect(bubbleLeftMs({ ...said, now: 12_000 })).toBe(1000);
+    expect(bubbleLeftMs({ ...said, now: 13_000 })).toBe(0);
+    expect(bubbleLeftMs({ ...said, now: 500_000 })).toBe(0);
+  });
+
+  it("is never longer than that time, when the phone's clock was put back", () => {
+    expect(bubbleLeftMs({ ...said, now: 1000 })).toBe(3000);
+  });
+});
+
 describe("chatSheetHeight", () => {
   const iphone = { windowHeight: 874, insetTop: 62, insetBottom: 34 };
   const fixed = CHAT_HEADER + CHAT_COMPOSER + CHAT_QUICK_ROW;
@@ -55,6 +75,10 @@ describe("chatSheetHeight", () => {
   it("takes 60% of the room above the keyboard, so the game shows over it", () => {
     // 874 - 62 - 329 = 483 free
     expect(chatSheetHeight({ ...iphone, keyboardHeight: 329 })).toBe(290);
+  });
+
+  it("takes half of it in a waiting room, so the whole table stays in sight", () => {
+    expect(chatSheetHeight({ ...iphone, keyboardHeight: 329, share: ROOM_SHARE })).toBe(242);
   });
 
   it("never reaches the status bar, on any phone the app runs on", () => {

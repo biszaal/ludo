@@ -1,5 +1,6 @@
 /** One player on a line: face, name, a few words, and small keys at the end. Tapping the
- *  player opens their window; the keys stay outside that, so they never do both. */
+ *  player opens their window, where there is one; the keys stay outside that, so they never
+ *  do both. */
 
 import type { ReactNode } from "react";
 import { Pressable, Text, View, type ViewStyle } from "react-native";
@@ -18,16 +19,18 @@ interface PersonRowProps {
   /** The face's size. */
   medal: number;
   detail?: string;
+  /** A green dot at the face. */
+  online?: boolean;
   /** A raised piece: gold for a request that waits for an answer. Without it, a plain line. */
   tone?: "gold" | "tile";
   /** Not there yet: a request nobody has answered. */
   faded?: boolean;
   scale: number;
-  onOpen: () => void;
+  onOpen?: () => void;
   children?: ReactNode;
 }
 
-export function PersonRow({ person, medal, detail, tone, faded = false, scale, onOpen, children }: PersonRowProps) {
+export function PersonRow({ person, medal, detail, online = false, tone, faded = false, scale, onOpen, children }: PersonRowProps) {
   const t = useT();
   const { name, flag, avatar } = person;
   const gold = tone === "gold";
@@ -35,14 +38,15 @@ export function PersonRow({ person, medal, detail, tone, faded = false, scale, o
   const inside = (
     <>
       <Pressable
-        accessibilityRole="button"
+        accessible
+        accessibilityRole={onOpen ? "button" : undefined}
         accessibilityLabel={detail ? `${name}, ${detail}` : name}
-        accessibilityHint={t("friends.seePlayer")}
+        accessibilityHint={onOpen ? t("friends.seePlayer") : undefined}
         onPress={onOpen}
-        style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 11, flexGrow: 1, flexShrink: 1, flexBasis: (medal + 11 + NAME_LEAST) * scale, opacity: pressed ? 0.8 : 1 })}
+        style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 11, flexGrow: 1, flexShrink: 1, flexBasis: (medal + 11 + NAME_LEAST) * scale, opacity: pressed && onOpen ? 0.8 : 1 })}
       >
         <View style={{ opacity: faded ? 0.7 : 1 }}>
-          <Medal id={avatar} size={Math.round(medal * scale)} />
+          <Medal id={avatar} size={Math.round(medal * scale)} online={online} />
         </View>
         <View style={{ flex: 1, gap: 1 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>

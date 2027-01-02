@@ -18,7 +18,7 @@ import { Text, View, useWindowDimensions } from "react-native";
 import Animated, { Easing, FadeOut, ZoomIn, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { Color, GameState, Move } from "@ludo/engine";
-import { Board } from "./Board";
+import { Board, VIEW_QUARTER } from "./Board";
 import { ChatBar } from "./ChatBar";
 import type { ChatTurn } from "./ChatHeader";
 import { ChatSheet } from "./ChatSheet";
@@ -64,6 +64,7 @@ import {
   trayHeight,
   traySpace,
 } from "../lib/layout";
+import { NOTHING_SAID, type ChatState } from "../lib/chat";
 import type { ChatEvent } from "../store/onlineStore";
 import type { SeatDie } from "../store/frenzyStore";
 import { font, palette, radius, space, teamColor } from "../theme";
@@ -74,7 +75,7 @@ import { setBackInterceptor } from "../store/navStore";
 import { useSettings } from "../store/settingsStore";
 import { payoutSplit, potFor } from "../lib/economy";
 import { formatCompact, formatExact, shortName } from "../lib/format";
-import { latestUnread } from "../lib/chatLayout";
+import { CHAT_CLOSE_MS, latestUnread } from "../lib/chatLayout";
 import { GameClock, IconButton, MenuButton } from "./GameControls";
 import { seatFinish } from "../lib/seatFinish";
 import { tokensToWin, variantOf } from "../lib/standings";
@@ -88,10 +89,6 @@ import { colorLabel, useT } from "../i18n";
  *  needs it: that one budgets the board's height by hand, where the stacked one
  *  lets flex do the measuring. */
 const TOP_BAR_HEIGHT = 40;
-
-/** How long chat takes to get out of the way. What the player asked for on the
- *  way out (a roll, a quick text) waits for it, so they see it happen. */
-const CHAT_CLOSE_MS = 260;
 
 /** Gap between the safe area and the seats once chat has slid the game up. */
 const LIFTED_GAP = 2;
@@ -193,7 +190,9 @@ export interface FrenzyView {
 export interface GameChat {
   events: ChatEvent[];
   unread: number;
-  latestBubbles: Record<string, { value: string; kind: "reaction" | "text"; seq: number }>;
+  latestBubbles: ChatState["latestBubbles"];
+  /** user_ids of the others who are writing something. */
+  typing?: readonly string[];
   myUserId: string | null;
   onSendReaction: (value: string) => void;
   /** False if nothing was sent, so the text box keeps what was typed. */
@@ -213,8 +212,6 @@ export interface GameChat {
 type TeamColor = "red" | "green" | "yellow" | "blue";
 /** Color whose yard sits at each screen corner (CW: 0=TL,1=TR,2=BR,3=BL) with no rotation. */
 const COLOR_BY_CORNER: TeamColor[] = ["red", "green", "yellow", "blue"];
-/** Quarter-turns (90° CW) that bring each color's yard to the bottom-left. Mirrors Board. */
-const VIEW_QUARTER: Record<TeamColor, number> = { red: 3, green: 2, yellow: 1, blue: 0 };
 const TL = 0;
 const TR = 1;
 const BR = 2;
@@ -597,8 +594,8 @@ export function GameView({
   /** Who sent a message, as the seat they sit at. */
   const senderOf = (userId: string) => {
     const pl = state.players.find((p) => p.userId === userId);
-    if (!pl) return { name: t("game.player"), color: palette.mutedSteel };
-    return { name: shortName(nameFor?.(pl.id) ?? colorLabel(pl.color)), color: teamColor[pl.color] };
+    if (!pl) return { name: t("game.player"), color: palette.mutedSteel, avatar: null };
+    return { name: shortName(nameFor?.(pl.id) ?? colorLabel(pl.color)), color: teamColor[pl.color], avatar: avatarFor?.(pl.id) ?? null };
   };
 
   // Chat gives way to anything that has the player's full attention: the pause
@@ -616,8 +613,6 @@ export function GameView({
     onChatOpenChange.current?.(true);
     return () => onChatOpenChange.current?.(false);
   }, [chatShown]);
-  // A half-typed message outlives the sheet: rolling mid-sentence is normal.
-  const chatDraft = useRef("");
 
   /** Close chat, then do this once the board is back in view. */
   const chatExit = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -725,7 +720,8 @@ export function GameView({
     // Frenzy has no turn: nobody's chip is "active".
     const isActive = !frenzy && p.id === state.currentTurnPlayerId && !finished;
     const gone = leftFor?.(p.id) ?? false;
-    const bubble = gone ? undefined : chat?.latestBubbles[p.userId];
+    const writes = !gone && !!chat?.typing?.includes(p.userId);
+    const bubble = gone ? undefined : chat?.latestBubbles[p.userId] ?? (writes ? NOTHING_SAID : undefined);
     const canRoll = isActive && canAct && !paused && state.phase === "awaiting-roll";
     // Autopilot seat: BOT badge, tap reclaims, and no countdown ring — the bot
     // acts long before any deadline, so a ticking ring would be noise.
@@ -769,7 +765,9 @@ export function GameView({
               value={bubble.value}
               kind={bubble.kind}
               seq={bubble.seq}
+              at={bubble.at}
               own={p.userId === chat?.myUserId}
+              typing={writes}
               hideText={chatShown}
               align={align}
               vAlign={vAlign}
@@ -1207,10 +1205,6 @@ export function GameView({
           myUserId={chat.myUserId}
           senderOf={senderOf}
           turn={chatTurn}
-          initialDraft={chatDraft.current}
-          onDraftChange={(draft) => {
-            chatDraft.current = draft;
-          }}
           onSend={chat.onSendMessage}
           // One tap says it and gets back to the game, where it pops up by the
           // player's own avatar.
