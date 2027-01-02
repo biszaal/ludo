@@ -50,7 +50,7 @@
 
 **Interfaces:** `trayCell(height): number`, `trayHeight(cell, columns)`, `traySpace({ areaTop, areaHeight, gameTop, gameHeight, footer, tray }): { up: number; scale: number }` (a worklet).
 
-- [ ] Tests on real screens: iPhone SE, 360 x 640 with and without a button bar, iPhone 18 Pro, Pro Max, iPad: the game's bottom edge ends above the tray, its top never leaves the safe area, a game that already clears the tray does not move, scale is 1 wherever sliding is enough and never under 0.7.
+- [ ] Tests on real screens: iPhone SE, 360 x 640 with and without a button bar, iPhone 18 Pro, Pro Max, iPad: the game's bottom edge ends above the tray, its top never leaves the safe area, a game that already clears the tray does not move, scale is 1 wherever sliding is enough and never under 0.65.
 - [ ] Implement; landscape keeps the tray in the rail. Commit.
 
 ### Task 4: Windows that start a game fade into it

@@ -96,7 +96,7 @@ export function trayHeight(cell: number, columns: number): number {
 }
 
 /** The game never draws smaller than this to make room. */
-const TRAY_MIN_SCALE = 0.7;
+const TRAY_MIN_SCALE = 0.65;
 
 /**
  * What the game does while the tray is open above the buttons, in portrait: it

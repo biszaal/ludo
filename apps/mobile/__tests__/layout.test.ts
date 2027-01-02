@@ -260,7 +260,7 @@ describe("the emoji tray, in portrait", () => {
     const areaTop = space.sm + 40;
     const footer = Math.round(28 * uiScale(tier)) + space.sm + 44 + space.sm;
     const areaHeight = height - top - bottom - areaTop - footer;
-    const gameHeight = stackedBoardSize(gameColumnWidth("stacked", tier, width), height, tier) + 184;
+    const gameHeight = stackedBoardSize(gameColumnWidth("stacked", tier, width), height, tier) + 221; // both rows of players, as measured
     const gameTop = (areaHeight - gameHeight) / 2;
     return { areaTop, areaHeight, gameTop, gameHeight, footer, tray: trayHeight(trayCell(height), TRAY_COLUMNS), gap: 2 };
   };
@@ -281,7 +281,7 @@ describe("the emoji tray, in portrait", () => {
     const trayTop = p.areaHeight + p.footer - TRAY_BOTTOM - p.tray;
     expect(gameTop + p.gameHeight * scale).toBeLessThanOrEqual(trayTop - space.sm + 0.01);
     expect(p.areaTop + gameTop).toBeGreaterThanOrEqual(Math.min(p.gap, p.areaTop + p.gameTop));
-    expect(scale).toBeGreaterThan(0.7);
+    expect(scale).toBeGreaterThan(0.65);
     expect(scale).toBeLessThanOrEqual(1);
   });
 
