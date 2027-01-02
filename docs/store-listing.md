@@ -65,14 +65,58 @@ Roll, race, and knock rivals back to the yard. Quick match in seconds, private r
 **Description** — see [Description body](#description-body) below; identical on
 both stores.
 
-**What's New** — for the release carrying private chat and abandoned-table
-settlement.
+**What's New in 1.3.7** — the same text on both stores (475 of Google
+Play's 500 characters; approved 2 Jan 2027). It replaces the spin-wheel text,
+which has been live since 1.3.4.
 
 ```
-- Chat and reactions now stay inside the room they were sent to
-- A table everyone walks away from now ends properly and pays out
-- Steadier online play, and quicker hand-offs between turns
-- Fixes across the board, the dice and the friends list
+A fresh new look, all in 3D!
+- New Home, shop, friends, settings and waiting room
+- A 3D reward wheel, and a daily bonus road to follow
+- 18 new avatars, from a free frog to a lion with a crown
+- New pawns and dice, with effects for captures and sixes
+- 18 moving emojis with sound
+- Read and answer the chat without leaving the game
+- Menus and game messages now fully in Hindi, Nepali, Bengali, Urdu, Spanish and Portuguese
+- Friend rooms hold up better on weak connections
+```
+
+**Live description: two lines to change.** They give fixed counts from an old
+version, on both stores (checked 29 Dec 2026). There are 22 boards, 30 dice and
+45 avatars on sale now, and the numbers will change again, so leave them out.
+
+| Live now | Change to |
+| --- | --- |
+| `- 5 board themes and 14 dice designs to unlock` | `- Board themes and dice designs to unlock` |
+| `- 15 avatars for your profile` | `- A collection of 3D avatars for your profile` |
+
+**Screenshots change with 1.3.7.** The live ones show the flat avatars, emojis and
+die, a "Five boards" headline, and a Premium row the shop no longer has. The new
+set was approved on 29 Dec 2026 (kept outside the repo) and is not uploaded yet.
+Pictures 3, 5 and 6 (new Home and shop) and the phone versions of 4 (emoji tray)
+were retaken and approved on 2 Jan 2027, and so was picture 2 (new waiting room).
+The set shows 1.3.7, so upload it with that version, in this order:
+
+| # | Headline | Line below |
+| --- | --- | --- |
+| 1 | The Ludo you grew up with | 2 to 4 players, classic rules |
+| 2 | Send a code, play your friends | A private room for up to four |
+| 3 | No internet? Play anyway | Vs AI, or pass and play on one device |
+| 4 | Laugh, cry or gloat | 18 moving emojis, all with sound |
+| 5 | Be the king. Or the frog. | 3D avatars for every mood |
+| 6 | Roll in gold, ice or jade | Dice change the look, never the roll |
+| 7 | Same rules, new board | Boards to unlock as you play |
+| 8 | Short on time? Play Blitz | First pawn home wins |
+
+Sizes: iPhone 1320 × 2868, iPad 2064 × 2752, Play phone 1440 × 2560, Play tablet
+1600 × 2560, and the Play feature graphic 1024 × 500.
+
+**Note for App Review, 1.3.7** (App Review Information → Notes). The tracking
+prompt used to open at launch, and a reviewer who does not see it there may
+reject the build.
+
+```
+The App Tracking Transparency prompt appears on the Home screen after the welcome intro. On first launch tap Skip, then "Maybe later" on the name screen.
 ```
 
 ## Play Console
