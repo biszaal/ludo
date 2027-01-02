@@ -345,8 +345,8 @@ export interface BoardTheme {
   table?: { colors: string[]; positions?: number[]; ink: string; lamp: string };
 }
 
-// Declared cheap → prestige within each currency: the shop and the locker
-// render this order (lib/cosmetics.ts), and the coin ladder comes before the
+// Declared cheap → prestige within each currency: the shop and the
+// window that changes the look render this order (lib/cosmetics.ts), and the coin ladder comes before the
 // gem ladder because they are separate scales, not one continuous one.
 export const BOARD_THEMES: Record<BoardThemeId, BoardTheme> = {
   // The bright Ludo Club–style board. Values are the original Board.tsx/Dice.tsx

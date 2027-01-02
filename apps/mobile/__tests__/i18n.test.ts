@@ -13,7 +13,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { LOCALES, LOCALE_NAMES, isRtl, resolveLocale, translate, useLocale, type Locale } from "../src/i18n";
+import { LOCALES, LOCALE_NAMES, isRtl, resolveLocale, translate, useLocale, type Locale, type StringKey } from "../src/i18n";
 import { en } from "../src/i18n/locales/en";
 import { hi } from "../src/i18n/locales/hi";
 import { ne } from "../src/i18n/locales/ne";
@@ -21,6 +21,7 @@ import { bn } from "../src/i18n/locales/bn";
 import { ur } from "../src/i18n/locales/ur";
 import { es } from "../src/i18n/locales/es";
 import { ptBR } from "../src/i18n/locales/pt-BR";
+import { EXPOSED_RULES } from "../src/lib/exposedRules";
 import { QUICK_MESSAGES, displayPhrase } from "../src/lib/chatPhrases";
 
 const TABLES: Record<Locale, Record<string, string>> = { en, hi, ne, bn, ur, es, "pt-BR": ptBR };
@@ -113,6 +114,15 @@ describe("catalogs", () => {
     }
   });
 
+  it("writes every number with the digits 0 to 9", () => {
+    // The numbers the game fills in come out as 0 to 9, so a text with its own
+    // Nepali or Bengali digits puts two kinds on one screen.
+    for (const l of LOCALES) {
+      const own = Object.entries(TABLES[l]).filter(([, text]) => /[\u0966-\u096F\u09E6-\u09EF\u0660-\u0669\u06F0-\u06F9]/.test(text));
+      expect(own, l).toEqual([]);
+    }
+  });
+
   it("leaves no string untranslated", () => {
     // The failure the types cannot catch: a key present but copied verbatim
     // from English because nobody got to it.
@@ -122,7 +132,8 @@ describe("catalogs", () => {
     // same everywhere; loanwords are the same only in the languages that
     // borrowed them, which is why the allowance is PER LOCALE — "Online" is
     // the right Portuguese word and would be a missing translation in Hindi.
-    const PROPER_NOUNS = new Set(["account.google", "account.apple", "shop.avatar", "lobby.bot"]);
+    // "stats.gamesAndWins" is two finished phrases and the comma between them.
+    const PROPER_NOUNS = new Set(["account.google", "account.apple", "shop.avatar", "lobby.bot", "stats.gamesAndWins"]);
     const LOANWORDS: Partial<Record<Locale, string[]>> = {
       // "Blitz" is the chess word, borrowed as-is in Portuguese and Spanish.
       // "Bronze" is the Portuguese word for bronze, spelled the same, and so
@@ -144,6 +155,25 @@ describe("catalogs", () => {
         (k) => !allowed.has(k) && TABLES[l][k] === (en as Record<string, string>)[k],
       );
       expect(untranslated, `${l} still has English in: ${untranslated.join(", ")}`).toEqual([]);
+    }
+  });
+});
+
+describe("the windows that start a game", () => {
+  const others = LOCALES.filter((l) => l !== "en");
+
+  it("says every house rule in the player's language", () => {
+    for (const { key, label, hint } of EXPOSED_RULES) {
+      for (const l of others) {
+        for (const text of [label, hint]) expect(translate(l, text), `${key} in ${l}`).not.toBe(translate("en", text));
+      }
+    }
+  });
+
+  it("keeps every number a sentence needs, in every language", () => {
+    const blanks = (text: string) => [...new Set(text.match(/\{\w+\}/g))].sort();
+    for (const key of Object.keys(en) as StringKey[]) {
+      for (const l of others) expect(blanks(TABLES[l][key]!), `${key} in ${l}`).toEqual(blanks(en[key]));
     }
   });
 });
@@ -216,5 +246,20 @@ describe("the Friends Weekend line", () => {
   it.each(LOCALES)("%s no longer says Christmas, and still names the coins", (locale) => {
     expect(TABLES[locale]["event.friendsPlay"]).not.toMatch(CHRISTMAS);
     expect(TABLES[locale]["event.friendsPlay"]).toContain("{coins}");
+  });
+});
+
+describe("an Urdu line that opens with a name", () => {
+  // A phone lays a line out by its first letter, and "Maya" is a left-to-right one.
+  const MARK = "\u200F";
+
+  it("is marked as right to left", () => {
+    expect(translate("ur", "friends.playA11y", { name: "Maya" })).toBe(`${MARK}Maya کے ساتھ کھیلیں`);
+    expect(translate("ur", "home.playVsAi").startsWith(MARK)).toBe(true);
+  });
+
+  it("leaves lines that open in Urdu, and other languages, as they are", () => {
+    expect(translate("ur", "friends.title")).toBe(ur["friends.title"]);
+    expect(translate("hi", "friends.playA11y", { name: "Maya" })).toMatch(/^Maya/);
   });
 });

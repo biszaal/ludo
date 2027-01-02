@@ -1,7 +1,5 @@
 # Referral Programme Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
 **Goal:** Pay a player 200 coins (and their friend 100) when a friend they brought plays 2 online
 games and comes back on a later Nepal day, with an invite card on the Friends screen.
 
@@ -29,7 +27,7 @@ function (`npm run test:edge`); Expo / React Native + zustand, tested with vites
 - Client changes are JS-only: native fingerprints must stay ios `c7729dc5…` / android `5b79a5be…`.
 - Every new UI string exists in all 7 locales (en, hi, ne, bn, ur, es, pt-BR); i18n tests enforce it.
 - No deploys, no `supabase db push`, no EAS builds. Bishal runs those.
-- Commit only when Bishal says so (his standing rule); no Claude attribution in commit messages.
+- Commit only when Bishal says so (his standing rule); no co-author trailers.
 - Work on branch `feat/referrals`, cut from `feat/own-app-promos`.
 
 ## Review Focus

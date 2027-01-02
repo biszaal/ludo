@@ -12,19 +12,21 @@
 import { Pressable, Text, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { GemGlyph } from "./GemGlyph";
-import { PILL_SLOP, PillPlaceholder } from "./CoinsPill";
+import { PILL_ICON, PILL_SLOP, PillFace, PillPlaceholder } from "./CoinsPill";
 import { useWallet } from "../store/walletStore";
 import { useWalletPulse } from "./WalletPulse";
 import { useCosmeticsUI } from "../store/cosmeticsUI";
 import { goToTab } from "./TabDock";
 import { formatCompact } from "../lib/format";
-import { font, palette, radius, space } from "../theme";
+import { font, palette } from "../theme";
+import { plural, useT } from "../i18n";
 
 export function GemsPill({
   compact = false,
   onPress,
   placeholder = false,
   nudge,
+  wait,
 }: {
   compact?: boolean;
   onPress?: () => void;
@@ -32,11 +34,15 @@ export function GemsPill({
   placeholder?: boolean;
   /** Goes up to pulse the pill without a gain (see useWalletPulse). */
   nudge?: number;
+  /** Keep the old number while the gems that raised it are still on their way. */
+  wait?: boolean;
 }) {
+  const t = useT();
   const gems = useWallet((s) => s.gems);
   const setTab = useCosmeticsUI((s) => s.setTab);
-  const pulse = useWalletPulse(gems, nudge);
+  const pulse = useWalletPulse(gems, nudge, wait);
   if (gems === null) return placeholder ? <PillPlaceholder compact={compact} width={compact ? 56 : 88} /> : null;
+  const label = plural("gems.count_one", "gems.count_other", gems);
 
   const press =
     onPress ??
@@ -47,33 +53,20 @@ export function GemsPill({
 
   const body = (pressed: boolean) => (
     <Animated.View style={pulse.style}>
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 5,
-          paddingHorizontal: compact ? space.sm : space.md,
-          paddingVertical: compact ? 4 : 6,
-          borderRadius: radius.pill,
-          backgroundColor: palette.liftedSlate,
-          borderTopWidth: 1,
-          borderTopColor: "rgba(255,255,255,0.10)",
-          opacity: pressed ? 0.75 : 1,
-        }}
-      >
-        <GemGlyph size={compact ? 14 : 16} />
-        <Text style={{ fontFamily: font.mono, fontSize: compact ? 13 : 15, color: palette.porcelain }}>
+      <PillFace compact={compact} pressed={pressed}>
+        <GemGlyph size={compact ? 16 : PILL_ICON} />
+        <Text maxFontSizeMultiplier={1.2} style={{ fontFamily: font.mono, fontSize: compact ? 13 : 15, color: palette.porcelain }}>
           {formatCompact(pulse.shown ?? gems)}
         </Text>
-      </View>
+      </PillFace>
     </Animated.View>
   );
 
   if (press === undefined) {
-    return <View accessibilityLabel={`${gems} gems`}>{body(false)}</View>;
+    return <View accessibilityLabel={label}>{body(false)}</View>;
   }
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${gems} gems, get more`} onPress={press} hitSlop={PILL_SLOP}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${label}, ${t("gems.getGems")}`} onPress={press} hitSlop={PILL_SLOP}>
       {({ pressed }) => body(pressed)}
     </Pressable>
   );

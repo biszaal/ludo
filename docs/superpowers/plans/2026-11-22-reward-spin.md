@@ -1,7 +1,5 @@
 # Reward Spin (phase 1) Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
 **Goal:** A prize wheel on Home with a daily spin, a one-off first-game spin and up to 3 match spins a day, paid in coins or gems, switched off until the server says otherwise.
 
 **Architecture:** One migration adds `spin_log`, the `spin` config block and two SQL functions. `spin_status` derives what a player is owed from existing records. `spin_claim` checks, picks, pays and logs in one transaction. Two thin `game` edge ops expose them. The app adds a spin tile beside the daily chest and a sheet with a Skia wheel that animates to the server's segment.

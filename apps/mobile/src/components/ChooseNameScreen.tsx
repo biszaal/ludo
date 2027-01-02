@@ -87,10 +87,10 @@ export function ChooseNameScreen() {
           <ContentColumn style={{ flex: 1, justifyContent: "center", paddingHorizontal: space.xl, gap: space.lg }}>
             <View style={{ gap: space.sm }}>
               <Text style={{ fontFamily: font.display, fontSize: 30, color: palette.porcelain }}>
-                What should we call you?
+                {t("guest.nameTitle")}
               </Text>
               <Text style={{ fontFamily: font.regular, fontSize: 15, lineHeight: 22, color: palette.mutedSteel }}>
-                This is the name other players see at the table, and how friends find you.
+                {t("guest.nameBody")}
               </Text>
             </View>
 
@@ -111,7 +111,7 @@ export function ChooseNameScreen() {
                 <Text style={{ fontFamily: font.regular, fontSize: 13, color: teamColor.red }}>{error}</Text>
               ) : (
                 <Text style={{ fontFamily: font.regular, fontSize: 12, color: palette.mutedSteel }}>
-                  You can change this once later, so pick one you like.
+                  {t("guest.nameHint")}
                 </Text>
               )}
             </View>

@@ -22,17 +22,13 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const AUDIO = join(ROOT, "assets", "audio");
 const RAW = join(ROOT, "assets", "source", "raw-reactions");
 const RATE = 44100;
-/** How loud every reaction is: what the game's first laugh measured, kept when that file went. */
+/** How loud every mix is: what laugh.wav, the first voice the game had, measures. */
 const LEVEL = 0.2634257138749729;
 /** Highest sample before the limiter holds it down. */
 const PEAK = 0.86;
 
 /** [recording, from (s), to (s), { at: start in the mix (s), db, tempo, pitch (semitones), hp (Hz), out: fade (s) }] */
 const MIXES = {
-  laugh: [["119450.mp3", 0.34, 1.1, { hp: 90 }]],
-  crying: [["240372.mp3", 0.31, 1.73, { hp: 90, out: 0.08 }]],
-  angry: [["241560.mp3", 0.11, 1.38]],
-  shock: [["341908.mp3", 0.34, 0.65], ["323438.mp3", 0.19, 0.88, { at: 0.32 }]],
   worried: [["worried.wav"]],
   please: [["350593.mp3", 0, 0.68], ["350593.mp3", 0, 0.68, { at: 0.66, pitch: 2, db: -2 }]],
   luckySix: [

@@ -1,0 +1,67 @@
+<!-- Draws the reward wheel's ready-made pictures from shader.glsl and posts them
+     back to bake.mjs, which opens it. Everything here works in linear light and
+     ends in `finish`, the same finish the live face uses (render/wheelShader.ts). -->
+<canvas id=c></canvas><script type=module>
+const J=JSON.parse(new URLSearchParams(location.search).get('job'));
+const log=m=>fetch('/log',{method:'POST',body:m});
+try{
+const lin=h=>[1,3,5].map(i=>Math.pow(parseInt(h.slice(i,i+2),16)/255,2.2));
+const smooth=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)};
+const finish=c=>{const g=c[0]*.25+c[1]*.6+c[2]*.15;return c.map(v=>{v=Math.max(0,g+(v-g)*1.1);if(v>.62)v=.62+.38*(1-Math.exp(-(v-.62)/.38));return Math.pow(Math.min(1,v),1/2.2)})};
+const cv=document.getElementById('c'),g=cv.getContext('webgl2',{antialias:false});g.getExtension('EXT_color_buffer_float');
+const src=await (await fetch('/shader.glsl')).text();
+const sh=(t,s)=>{const x=g.createShader(t);g.shaderSource(x,s);g.compileShader(x);if(!g.getShaderParameter(x,g.COMPILE_STATUS))throw new Error(g.getShaderInfoLog(x));return x};
+const pr=g.createProgram();g.attachShader(pr,sh(g.VERTEX_SHADER,'#version 300 es\nlayout(location=0) in vec2 a;void main(){gl_Position=vec4(a,0,1);}'));g.attachShader(pr,sh(g.FRAGMENT_SHADER,'#version 300 es\n#define AA 4\n'+src));g.linkProgram(pr);if(!g.getProgramParameter(pr,g.LINK_STATUS))throw new Error(g.getProgramInfoLog(pr));g.useProgram(pr);
+const vb=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,vb);g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),g.STATIC_DRAW);g.enableVertexAttribArray(0);g.vertexAttribPointer(0,2,g.FLOAT,false,0,0);
+const u=n=>g.getUniformLocation(pr,n);
+const V=J.view;
+/** One part, as linear colour times cover, cover: top row first. */
+function draw({part,metal=2,w,h=w,half=V.half,mid=[0,0],bulbs=[],halo=0,n=8,rot=0,tilt=V.tilt,cols=J.wedges}){
+ const tex=g.createTexture();g.bindTexture(g.TEXTURE_2D,tex);g.texStorage2D(g.TEXTURE_2D,1,g.RGBA32F,w,h);const fb=g.createFramebuffer();g.bindFramebuffer(g.FRAMEBUFFER,fb);g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,tex,0);
+ g.viewport(0,0,w,h);g.uniform2f(u('uRes'),w,h);g.uniform2f(u('uMid'),...mid);g.uniform1f(u('uHalf'),half);g.uniform1f(u('uTilt'),tilt);g.uniform1f(u('uDist'),V.distance);g.uniform1f(u('uLookZ'),V.lookZ);g.uniform1f(u('uRot'),rot*Math.PI/180);g.uniform1f(u('uHalo'),halo);
+ g.uniform1i(u('uPart'),part);g.uniform1i(u('uMetal'),metal);g.uniform1i(u('uN'),n);g.uniform1i(u('uNB'),V.bulbs);g.uniform3fv(u('uBulbCol'),lin(J.bulb));g.uniform3fv(u('uRay'),lin(J.ray));
+ g.uniform3fv(u('uCol'),new Float32Array(36).map((_,i)=>lin(cols[Math.floor(i/3)%cols.length])[i%3]));g.uniform1fv(u('uGold'),new Float32Array(12));
+ g.uniform1fv(u('uBulb'),new Float32Array(48).map((_,i)=>bulbs[i]??0));
+ g.drawArrays(g.TRIANGLES,0,3);const b=new Float32Array(w*h*4);g.readPixels(0,0,w,h,g.RGBA,g.FLOAT,b);g.deleteTexture(tex);g.deleteFramebuffer(fb);
+ return (x,y)=>{const i=((h-1-y)*w+x)*4;return [b[i],b[i+1],b[i+2],b[i+3]]};}
+/** A picture, one pixel at a time: `at` answers red, green, blue, alpha, 0 to 1, not multiplied. */
+function picture(w,h,at,grain=true){const c=new OffscreenCanvas(w,h),x2=c.getContext('2d'),im=x2.createImageData(w,h);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const p=at(x,y),j=(y*w+x)*4;for(let k=0;k<4;k++)im.data[j+k]=Math.max(0,Math.min(255,p[k]*255+(k<3&&grain?Math.random():.5)))}x2.putImageData(im,0,0);return c}
+const save=async(name,c)=>fetch('/save?f=wheel/'+name+'.png',{method:'POST',body:await c.convertToBlob({type:'image/png'})});
+const over=(top,a,under)=>top.map((v,i)=>v+(1-a)*under[i]);
+const METALS=['bronze','silver','gold'];
+const BEHIND=lin('#3A1F6A');   // roughly what the lights fall on past the rim
+
+const S=J.frame;
+for(let m=0;m<3;m++){
+ // What does not turn, on the shadow it throws on the sheet.
+ const f=draw({part:1,metal:m,w:S});
+ await save('frame-'+METALS[m],picture(S,S,(x,y)=>{const [r,gg,b,a]=f(x,y),X=((x+.5)/S-.5)*2*V.half,Y=(.5-(y+.5)/S)*2*V.half;
+  const dark=1-Math.pow(1-.62*smooth(1.16,.86,Math.hypot(X-.03,Y+.13)),1/2.2),edge=smooth(V.half,V.half-.06,Math.max(Math.abs(X),Math.abs(Y)));
+  const inside=Math.hypot(X,Y)<.8,s=inside?0:dark*edge,all=a+(1-a)*s;if(all<=0)return [0,0,0,0];
+  const c=a>0?finish([r/a,gg/a,b/a]):[0,0,0];return [...c.map(v=>v*a/all),all]}));
+ // Each bulb alight, as the least paint that turns the dark picture into the lit one.
+ const cell=J.cell,half=J.cellHalf,sheet=new OffscreenCanvas(cell*J.across,cell*Math.ceil(V.bulbs/J.across)),sx=sheet.getContext('2d');
+ for(let i=0;i<V.bulbs;i++){const mid=J.bulbs[i],on=[];on[i]=1;const L=draw({part:1,metal:m,w:cell,half,mid,bulbs:on,halo:1}),O=draw({part:1,metal:m,w:cell,half,mid});
+  sx.drawImage(picture(cell,cell,(x,y)=>{const l=L(x,y),o=O(x,y),lit=finish(over(l.slice(0,3),l[3],BEHIND)),off=finish(over(o.slice(0,3),o[3],BEHIND));
+   const fade=smooth(1,.8,Math.hypot((x+.5)/cell*2-1,(y+.5)/cell*2-1));
+   const a=Math.max(0,...lit.map((v,k)=>(v-off[k])/Math.max(1-off[k],.004)));if(a<.004)return [0,0,0,0];
+   return [...lit.map((v,k)=>Math.max(0,Math.min(1,(v-(1-a)*off[k])/a))),Math.min(1,a)*fade]},false),(i%J.across)*cell,Math.floor(i/J.across)*cell);}
+ await save('lights-'+METALS[m],sheet);
+ // The pointer, upright, over the shadow it throws.
+ const P=J.pointer,box={w:P.w,h:P.h,half:P.half,mid:P.mid},p=draw({part:2,metal:m,bulbs:Array(20).fill(.5),...box}),q=draw({part:3,...box});
+ await save('pointer-'+METALS[m],picture(P.w,P.h,(x,y)=>{const [r,gg,b,a]=p(x,y),s=q(x,y)[3]*.30*smooth(0,.12,x/P.w)*smooth(1,.8,x/P.w)*smooth(1,.8,y/P.h),all=a+(1-a)*s;if(all<=0)return [0,0,0,0];const c=a>0?finish([r/a,gg/a,b/a]):[0,0,0];return [...c.map(v=>v*a/all),all]}));
+ // The Home tile's little wheel.
+ const Z=J.mini,k=draw({part:0,metal:m,w:Z,half:1.1,tilt:.38,rot:20,bulbs:Array.from({length:20},(_,i)=>i%2?1:.35)});
+ const small=grey=>picture(Z,Z,(x,y)=>{const [r,gg,b,a]=k(x,y);if(a<=0)return [0,0,0,0];let c=finish([r/a,gg/a,b/a]);if(grey){const v=(c[0]*.3+c[1]*.5+c[2]*.2)*.72+.05;c=[v*.94,v*.98,v*1.06]}return [...c,a]});
+ await save('mini-'+METALS[m],small(false));if(m===1)await save('mini-muted',small(true));
+ await log(METALS[m]);
+}
+// The finish: dark all over but the top.
+{const D=J.shade,d=draw({part:4,w:D});await save('shade',picture(D,D,(x,y)=>[.03,.01,.08,d(x,y)[3]]));}
+// Behind the wheel: beams that turn, reaching past the stage.
+{const B=J.behind,reach=J.behindHalf,ray=lin(J.ray),base=lin(J.sheet);
+ const spot=(x,y)=>{const X=((x+.5)/B-.5)*2*reach,Y=(.5-(y+.5)/B)*2*reach;return [Math.hypot(X,Y),Math.atan2(X,Y)]};
+ const paint=(lit,off,a1)=>{const a=Math.max(0,...lit.map((v,k)=>(v-off[k])/(1-off[k])))*a1;return a<.004?[0,0,0,0]:[...lit.map((v,k)=>Math.min(1,Math.max(0,(v-(1-a/a1)*off[k])/(a/a1)))),a]};
+ await save('rays',picture(B,B,(x,y)=>{const [d,a]=spot(x,y),e=smooth(reach,1.0,d)*smooth(.70,.80,d);const s=smooth(.35,.75,.5+.5*Math.sin(a*14));const c=base.map((v,i)=>v+ray[i]*s*Math.exp(-Math.max(d-.9,0)*2.6)*1.5*.34);return paint(finish(c),finish(base),e)}));}
+await log('DONE');}catch(e){await log('ERR '+e.stack);await log('DONE')}
+</script>

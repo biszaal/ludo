@@ -10,6 +10,7 @@
  *   msg.wav     — soft two-tone: a chat message arrived
  *   safe.wav    — sparkle chime: pawn lands on a safe star / enters its home column
  *   six.wav     — bright quick double chime: you rolled a six
+ *   whoosh.wav  — a rush of air: the reward wheel sets off
  * Run: node scripts/gen-sfx.mjs
  */
 import { writeFileSync, mkdirSync } from "node:fs";
@@ -163,4 +164,23 @@ function tone(out, at, freq, amp, decay, durationS = 0.6) {
   const fade = Math.floor(SR * 0.03);
   for (let i = 0; i < fade; i++) out[out.length - 1 - i] *= i / fade;
   writeWav("six.wav", out);
+}
+
+// whoosh.wav — a rush of air that rises and falls away: the reward wheel sets
+// off. Noise through a band that sweeps up and back down.
+{
+  const out = buffer(0.9);
+  let seed = 11; // the same noise every run
+  let low = 0;
+  let band = 0;
+  for (let i = 0; i < out.length; i++) {
+    const t = i / SR;
+    seed = (seed * 16807) % 2147483647;
+    const freq = t < 0.38 ? 240 * Math.pow(1500 / 240, t / 0.38) : 1500 * Math.pow(420 / 1500, (t - 0.38) / 0.52);
+    const f = 2 * Math.sin((Math.PI * freq) / SR);
+    low += f * band;
+    band += f * ((seed / 2147483647) * 2 - 1 - low - 0.9 * band);
+    out[i] = band * 0.9 * (t < 0.3 ? Math.pow(t / 0.3, 2) : Math.pow(1 - (t - 0.3) / 0.6, 2));
+  }
+  writeWav("whoosh.wav", out);
 }

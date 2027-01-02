@@ -428,7 +428,7 @@ export const Board = memo(function Board({ size, state, theme, isMovable, onSele
  * `ornament` is the motion tier reaching the plate, and it DEFAULTS TO ON.
  *
  * The default matters more than the flag. This surface is shared with the shop
- * swatch, the customize locker, the hub's hero diorama and the how-to-play
+ * tiles, the window that changes the look, the hub's hero diorama and the how-to-play
  * diagrams, and a preview of a board must never show less than what the player
  * would be buying. Only the in-game Board passes the tier down; every other
  * caller keeps the full treatment on any device.
@@ -981,8 +981,11 @@ export function BoardSurface({ size, theme, ornament = true }: { size: number; t
 
       {/* Soft diagonal sheen over the whole plate. 0.05 is the original
           plastic-board gloss; a lacquer theme raises it, a matte stone one
-          drops it nearly to nothing. */}
-      <Path path={`M 0 0 L ${size} 0 L 0 ${size * 0.55} Z`} color={`rgba(255,255,255,${sheen})`} />
+          drops it nearly to nothing. Cut to the plate: its corner is square and
+          the plate's is not. */}
+      <Group clip={plateClip(size)}>
+        <Path path={`M 0 0 L ${size} 0 L 0 ${size * 0.55} Z`} color={`rgba(255,255,255,${sheen})`} />
+      </Group>
     </Group>
   );
 }

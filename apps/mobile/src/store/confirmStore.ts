@@ -4,7 +4,7 @@
  * Destructive taps used to go through `Alert.alert`, which is the OS's dialog,
  * not ours — a white iOS card with a system font dropped on top of a felt-and-
  * brass game. Worse, the places that felt too small for a system modal grew
- * their own ad-hoc guards instead (PlayerProfileScreen's "tap again to block"),
+ * their own ad-hoc guards instead (a player's page had "tap again to block"),
  * so "are you sure" meant three different things depending on where you were,
  * and removing a friend meant none of them.
  *
@@ -20,6 +20,7 @@
  */
 
 import { create } from "zustand";
+import { t } from "../i18n";
 
 export interface ConfirmRequest {
   title: string;
@@ -92,5 +93,5 @@ export function confirm(request: ConfirmRequest): Promise<boolean> {
  * settles the same, because a notice cannot be declined.
  */
 export function notice(request: Omit<ConfirmRequest, "notice" | "destructive">): Promise<boolean> {
-  return useConfirm.getState().ask({ confirmLabel: "Got it", ...request, notice: true });
+  return useConfirm.getState().ask({ confirmLabel: t("common.gotIt"), ...request, notice: true });
 }

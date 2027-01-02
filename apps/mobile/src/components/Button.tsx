@@ -52,7 +52,14 @@ export function Button({
   const padX = compact ? space.md : space.xl;
   // Never wrap a label, and cap how far accessibility text scaling can push a
   // compact chip — it shares its row, so it cannot grow without eating the name.
-  const labelProps = { numberOfLines: 1 as const, ...(compact ? { maxFontSizeMultiplier: 1.4 } : {}) };
+  // A label too long for its button (half-width ones, in some languages) gets
+  // smaller rather than losing its end.
+  const labelProps = {
+    numberOfLines: 1 as const,
+    adjustsFontSizeToFit: true,
+    minimumFontScale: 0.7,
+    ...(compact ? { maxFontSizeMultiplier: 1.4 } : {}),
+  };
   const labelSize = compact ? 14 : 16;
   if (variant === "ghost") {
     return (

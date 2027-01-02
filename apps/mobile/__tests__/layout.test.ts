@@ -4,6 +4,8 @@
  * orientation — pin both.
  */
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   CHIP_COLUMN,
@@ -164,21 +166,11 @@ describe("homeMetrics", () => {
     const m = homeMetrics(667 - 20 - 50, 1);
     expect(m.tile).toBe(HOME_NATURAL.tile);
     expect(m.dock).toBe(HOME_NATURAL.dock);
-    expect(m.presence).toBe(HOME_NATURAL.presence);
+    expect(m.chest).toBe(HOME_NATURAL.chest);
   });
 
-  it("drops the friends line before it shrinks anything tappable", () => {
-    // Just short of natural: the 18pt line is exactly what has to give.
-    const natural = homeFurniture(homeMetrics(667 - 20 - 50, 1));
-    const m = homeMetrics(natural + HERO_MIN - 10, 1);
-    expect(m.presence).toBe(0);
-    expect(m.tile).toBe(HOME_NATURAL.tile);
-    expect(m.dock).toBe(HOME_NATURAL.dock);
-  });
-
-  it("compresses the furniture once dropping the line is not enough", () => {
+  it("compresses the furniture on a short screen", () => {
     const m = homeMetrics(568 - 20 - 50, 1);
-    expect(m.presence).toBe(0);
     expect(m.tile).toBeLessThan(HOME_NATURAL.tile);
     expect(m.dock).toBeLessThan(HOME_NATURAL.dock);
     expect(m.hero).toBeGreaterThanOrEqual(HERO_MIN - 1);
@@ -208,14 +200,24 @@ describe("homeMetrics", () => {
     const bare = homeMetrics(column, 1);
     const strip = homeMetrics(column - HOME_GUEST_STRIP, 1);
 
-    // The strip is what used to float over the dock, so the dock is the one
-    // thing that must not pay for it. The still-life and the friends line do.
-    expect(strip.dock).toBe(bare.dock);
-    expect(strip.tile).toBe(bare.tile);
-    expect(strip.hero).toBeLessThan(bare.hero);
+    // The strip is what used to float over the dock. The still-life gives up most
+    // of the room, and no doorway goes below the size it had before the 3D pieces.
+    expect(bare.hero - strip.hero).toBeGreaterThan(HOME_GUEST_STRIP / 2);
+    expect(strip.dock).toBeGreaterThanOrEqual(64);
+    expect(strip.tile).toBeGreaterThanOrEqual(96);
 
     // And the whole tower still fits with the strip's block set aside.
     expect(homeFurniture(strip) + strip.hero + HOME_GUEST_STRIP).toBeLessThanOrEqual(column);
+  });
+
+  it("is never fed by a gap it sets itself: Home's measured banner box keeps a fixed one", () => {
+    // The budget pays for that box at its measured height. With metrics.gap inside
+    // it, a 440x956 screen had no answer: a 9pt gap left room for 8, and 8 for 9,
+    // so Home laid itself out again on every frame and the hub shook.
+    const home = readFileSync(join(__dirname, "../src/screens/HomeScreen.tsx"), "utf8");
+    const box = home.match(/<View style=\{\{([^}]*)\}\} onLayout=\{[^\n]*setAdBoxH/);
+    expect(box).not.toBeNull();
+    expect(box![1]).not.toContain("metrics");
   });
 
   it("falls back to natural size before the column has been measured", () => {

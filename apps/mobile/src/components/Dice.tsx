@@ -18,8 +18,8 @@
  */
 
 import { memo, useMemo } from "react";
-import { PixelRatio } from "react-native";
-import { PaintStyle, Skia, TileMode } from "@shopify/react-native-skia";
+import { PixelRatio, View } from "react-native";
+import { Canvas, PaintStyle, Picture, Skia, TileMode } from "@shopify/react-native-skia";
 import {
   cancelAnimation,
   Easing,
@@ -38,7 +38,8 @@ import {
   DICE_TURNS_X,
   DICE_TURNS_Y,
 } from "../lib/moveTiming";
-import { diceRenderParams } from "../render/diceSkins";
+import type { BoardTheme } from "../render/boardThemes";
+import { diceRenderParams, type DiceSkin } from "../render/diceSkins";
 import { rotateScaleAbout, sidesTurn, tumbleFaceValue } from "../render/dieMath";
 import { dieSheet } from "../render/dieFaces";
 import { DIE_EDGE, DIE_OVERHANG, HIT_AT, knockAt, landingTurn, throwLift, waitLift } from "../render/dieRoll";
@@ -69,58 +70,13 @@ const BASE = 0.56;
  *  there would tilt the die at rest and undo the whole landing guarantee. */
 const WOBBLE = 0.4;
 
-export function SolidDie(dice: DiceProps) {
-  const { value, size = 64, spinSeq = 0, idle = false, theme, skin } = dice;
-  /**
-   * `clock` is the landing, in milliseconds since it began, and `plan` is where
-   * that landing sets off from, how far it turns and how long it takes.
-   *
-   * The clock starts at rest so that remounting at the next player's corner
-   * shows a resting die rather than replaying a roll.
-   */
-  const clock = useSharedValue(AT_REST);
-  const plan = useSharedValue({ from: 0, turns: DICE_LANDING_REVS, ms: DICE_LANDING_MS });
-  /** Whether this roll's hit has been felt in the hand yet. */
-  const felt = useSharedValue(true);
-
-  const motion = useMemo<DieMotion>(
-    () => ({
-      spinRate: DICE_SPIN_REV_PER_MS,
-      leave: () => {
-        cancelAnimation(clock);
-        clock.value = WAITING;
-        felt.value = false;
-      },
-      land: ({ from, to, ms }) => {
-        plan.value = { from, turns: to - from, ms };
-        const whole = ms + DICE_SETTLE_MS;
-        clock.value = 0;
-        clock.value = withTiming(whole, { duration: whole, easing: Easing.linear });
-      },
-    }),
-    [clock, plan, felt],
-  );
-  const { spin, spinDir, wiggle } = useDieRoll(dice, motion);
-
-  // The buzz, on the frame the die hits the table. Counted rather than caught
-  // as a change: with the phone's Reduce Motion on, the clock can go from one
-  // rest to the next without ever being seen in between.
-  useAnimatedReaction(
-    () => clock.value,
-    (t) => {
-      if (felt.value || t < plan.value.ms * HIT_AT) return;
-      felt.value = true;
-      runOnJS(diceSettle)();
-    },
-  );
-
+/** Everything a die of this look and size is drawn with, whichever way it lies. */
+function useDieKit(skin: DiceProps["skin"], theme: DiceProps["theme"], edge: number, pixel: number) {
   // Single memoized object crossing into the worklet closure below — an inline
   // object here would change identity every render and force a full picture
   // re-record each time (see the file header: that's exactly the flicker this
   // component exists to avoid).
   const sp = useMemo(() => diceRenderParams(skin, theme), [skin, theme]);
-  const edge = size * DIE_EDGE;
-  const pixel = 1 / PixelRatio.get();
 
   /**
    * Everything the die is drawn with that does not change between frames.
@@ -130,7 +86,7 @@ export function SolidDie(dice: DiceProps) {
    * paint or a gradient made in there is thrown away 8 ms later, and that
    * rubbish piling up is what once made the spin judder on fast phones.
    */
-  const kit = useMemo(() => {
+  return useMemo(() => {
     // The soft shadow on the table, as a unit circle: the picture scales it.
     // A gradient, because blurring one would cost a filter on every frame.
     const shadow = Skia.Paint();
@@ -164,6 +120,57 @@ export function SolidDie(dice: DiceProps) {
       own: materialUniforms(sp),
     };
   }, [sp, edge, pixel]);
+}
+
+export function SolidDie(dice: DiceProps) {
+  const { value, size = 64, spinSeq = 0, idle = false, theme, skin } = dice;
+  /**
+   * `clock` is the landing, in milliseconds since it began, and `plan` is where
+   * that landing sets off from, how far it turns and how long it takes.
+   *
+   * The clock starts at rest so that remounting at the next player's corner
+   * shows a resting die rather than replaying a roll.
+   */
+  const clock = useSharedValue(AT_REST);
+  const plan = useSharedValue({ from: 0, turns: DICE_LANDING_REVS, ms: DICE_LANDING_MS });
+  /** Whether this roll's hit has been felt in the hand yet. */
+  const felt = useSharedValue(true);
+
+  const motion = useMemo<DieMotion>(
+    () => ({
+      spinRate: DICE_SPIN_REV_PER_MS,
+      hitAt: HIT_AT,
+      leave: () => {
+        cancelAnimation(clock);
+        clock.value = WAITING;
+        felt.value = false;
+      },
+      land: ({ from, to, ms }) => {
+        plan.value = { from, turns: to - from, ms };
+        const whole = ms + DICE_SETTLE_MS;
+        clock.value = 0;
+        clock.value = withTiming(whole, { duration: whole, easing: Easing.linear });
+      },
+    }),
+    [clock, plan, felt],
+  );
+  const { spin, spinDir, wiggle } = useDieRoll(dice, motion);
+
+  // The buzz, on the frame the die hits the table. Counted rather than caught
+  // as a change: with the phone's Reduce Motion on, the clock can go from one
+  // rest to the next without ever being seen in between.
+  useAnimatedReaction(
+    () => clock.value,
+    (t) => {
+      if (felt.value || t < plan.value.ms * HIT_AT) return;
+      felt.value = true;
+      runOnJS(diceSettle)();
+    },
+  );
+
+  const edge = size * DIE_EDGE;
+  const pixel = 1 / PixelRatio.get();
+  const kit = useDieKit(skin, theme, edge, pixel);
 
   // Canvas is padded beyond the die so the throw and the shadow have room: at the
   // top of it the die is corner-on, a quarter bigger and a third of an edge up,
@@ -246,6 +253,56 @@ export function SolidDie(dice: DiceProps) {
   // The die stands out past its place in the layout; so does its tap area.
   return <DieBox dice={dice} pad={pad} reach={Math.round(size * DIE_OVERHANG)} wiggle={wiggle} picture={picture} />;
 }
+
+/**
+ * A die that only lies there, on `value`: the last frame of a roll, recorded once, and
+ * none of what a roll needs. The shop shows thirty of them at a time.
+ */
+function LyingSolidDie({ value, size, theme, skin }: LyingDieProps) {
+  const edge = size * DIE_EDGE;
+  const pixel = 1 / PixelRatio.get();
+  const kit = useDieKit(skin, theme, edge, pixel);
+  // Room for its corners and its shadow, and no more: there is no throw.
+  const pad = Math.ceil(edge * 0.95 - size / 2);
+  const side = size + pad * 2;
+  const picture = useMemo(() => {
+    const c = side / 2;
+    const rec = Skia.PictureRecorder();
+    const canvas = rec.beginRecording(Skia.XYWHRect(0, 0, side, side));
+    kit.shadow.setAlphaf(0.5);
+    canvas.save();
+    canvas.translate(c + edge * 0.05, c + edge * (BASE - 0.08));
+    canvas.scale(edge * 0.7, edge * 0.33);
+    canvas.drawCircle(0, 0, 1, kit.shadow);
+    canvas.restore();
+    if (kit.program && kit.sheet) {
+      canvas.translate(c, c);
+      kit.die.setShader(kit.program.makeShaderWithChildren(dieUniforms(0, 0, 0, sideTiles(value, 0), edge / 2, pixel, kit.tile, kit.polish, kit.own), kit.sheet));
+      canvas.drawCircle(0, 0, (edge / 2) * DIE_REACH, kit.die);
+    }
+    return rec.finishRecordingAsPicture();
+  }, [kit, side, edge, pixel, value]);
+  return (
+    <View style={{ width: size, height: size }}>
+      <Canvas style={{ position: "absolute", left: -pad, top: -pad, width: side, height: side }}>
+        <Picture picture={picture} />
+      </Canvas>
+    </View>
+  );
+}
+
+interface LyingDieProps {
+  value: number;
+  size: number;
+  theme: BoardTheme;
+  skin: DiceSkin;
+}
+
+/** On show and never rolled, in the look the player chose. */
+export const LyingDie = memo(function LyingDie(props: LyingDieProps) {
+  const flat = useSettings((s) => s.diceStyle === "2d");
+  return flat ? <FlatDie {...props} still muted /> : <LyingSolidDie {...props} />;
+});
 
 /**
  * Memoized. Every prop is a primitive or a module-constant object (`theme` and

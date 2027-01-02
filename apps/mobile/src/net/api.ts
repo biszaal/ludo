@@ -13,10 +13,12 @@ import { FunctionRegion, type RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabase } from "../lib/supabase";
 import { getIdentity } from "../lib/identityClient";
 import { APP_VERSION } from "../lib/appVersion";
+import { serverText } from "../lib/serverText";
+import { t } from "../i18n";
 import type { SearchPhase } from "../lib/quickSearch";
 import { GameReleasedError, OnlineAccount } from "../lib/onlineAccount";
 import type { ReferralsResponse } from "../lib/referrals";
-import type { Segment, SpinSource, SpinState } from "../lib/spin";
+import type { Prize, Segment, SpinSource, SpinState } from "../lib/spin";
 
 export interface GameRow {
   id: string;
@@ -138,7 +140,7 @@ const CALL_TIMEOUT_MS = 20000;
  *  same thing to a caller — the action may well have been applied, so reconcile
  *  against the server, never roll back. */
 export class TimeoutError extends Error {
-  constructor(message = "Still waiting on the server — check your connection.") {
+  constructor(message = t("error.stillWaiting")) {
     super(message);
     this.name = "TimeoutError";
   }
@@ -228,9 +230,6 @@ function serverSideFailure(error: { name?: string }): boolean {
   return error.name === "FunctionsHttpError";
 }
 
-/** Shown when the platform, not the link, is the thing that failed. */
-const SERVER_BUSY = "The game server is busy. Give it a moment and try again.";
-
 /** Invoke the `game` Edge Function and surface its `{ error }` payload as a throw. */
 async function callGame<T>(
   op: string,
@@ -276,7 +275,7 @@ async function callGame<T>(
     // No answer ever arrived — same contract as the timeout above.
     if (unanswered(error)) {
       observe(null);
-      throw new TimeoutError(serverSideFailure(error) ? SERVER_BUSY : undefined);
+      throw new TimeoutError(serverSideFailure(error) ? t("error.serverBusy") : undefined);
     }
     observe(Date.now() - startedAt);
     let message = error.message;
@@ -289,10 +288,10 @@ async function callGame<T>(
         // keep default message
       }
     }
-    throw new Error(message);
+    throw new Error(serverText(message));
   }
   observe(Date.now() - startedAt);
-  if (data && (data as { error?: string }).error) throw new Error((data as { error: string }).error);
+  if (data && (data as { error?: string }).error) throw new Error(serverText((data as { error: string }).error));
   return data as T;
 }
 
@@ -632,10 +631,11 @@ export async function claimDailyBonus(): Promise<DailyBonusResult> {
   return await callGame<DailyBonusResult>("dailyBonus");
 }
 
-/** Reward spin (0086): what this player is owed, and the wheel the next spin uses. */
+/** Reward spin (0086): what this player is owed, and the wheel the next spin uses.
+ *  `items` tells the server this app can draw the prizes of 0106. */
 export async function getSpinState(): Promise<SpinState> {
   await ensureSignedIn();
-  return await callGame<SpinState>("spinState");
+  return await callGame<SpinState>("spinState", { items: true });
 }
 
 export type SpinClaim =
@@ -645,7 +645,7 @@ export type SpinClaim =
       wheel: string;
       segments: Segment[];
       segment: number;
-      prize: { coins?: number; gems?: number };
+      prize: Prize;
       balance: number;
       gems: number;
       status: SpinState;
@@ -655,7 +655,7 @@ export type SpinClaim =
 /** Take a spin. The server picks and pays; a retry with the same id never pays twice. */
 export async function claimSpin(source: SpinSource, requestId: string): Promise<SpinClaim> {
   await ensureSignedIn();
-  return await callGame<SpinClaim>("spinClaim", { source, requestId });
+  return await callGame<SpinClaim>("spinClaim", { source, requestId, items: true });
 }
 
 /** Last-resort grant for a player sitting at zero, once a day. */
@@ -1027,6 +1027,8 @@ export interface MyProfile {
   nameChangedAt: string | null;
   /** Whether my flag is shown to other players (0083); null = unknown (old server). */
   countryShown?: boolean | null;
+  /** The country other players see beside my name; null = none, or hidden. */
+  country?: string | null;
 }
 
 /**
@@ -1054,7 +1056,7 @@ export async function getMyProfile(): Promise<MyProfile | null> {
   }
   const wide = await supabase
     .from("profiles")
-    .select("display_name, name_changed_at, country_hidden")
+    .select("display_name, name_changed_at, country_hidden, country")
     .eq("user_id", userId)
     .maybeSingle();
   // An older server has no country_hidden column (0083): read what it has.
@@ -1067,6 +1069,7 @@ export async function getMyProfile(): Promise<MyProfile | null> {
     displayName: (data.display_name as string) ?? "",
     nameChangedAt: (data.name_changed_at as string | null) ?? null,
     countryShown: typeof hidden === "boolean" ? !hidden : null,
+    country: (data as { country?: string | null }).country ?? null,
   };
 }
 
@@ -1183,10 +1186,8 @@ export async function getMyFriendCode(): Promise<string | null> {
   } catch {
     // Cosmetic, and there is no loader to retry against: loadMyCode only ever
     // stores a code it got, so a failure here leaves myCode null for the life
-    // of the session. The Add Friend screen simply omits the code line — the
-    // username above it is the thing friends actually search, the card stays
-    // usable, and a block that shimmers forever would be worse than an absent
-    // one.
+    // of the session. The "Add a friend" window then shows the player's name
+    // instead, which friends can search for too.
     return null;
   }
 }
@@ -1332,10 +1333,15 @@ export async function getOnlineGamesPlayed(userId: string): Promise<number | nul
  * again.
  */
 export class RowGoneError extends Error {
-  constructor(what: string) {
-    super(`This ${what} is no longer available.`);
+  constructor() {
+    super(t("error.gameGone"));
     this.name = "RowGoneError";
   }
+}
+
+/** What a player reads when a table read fails; the database's own words ride along. */
+function readFailed(cause: unknown): Error {
+  return Object.assign(new Error(t("common.signInFailed")), { cause });
 }
 
 /** Retry an idempotent read a couple of times with backoff — flaky mobile
@@ -1368,7 +1374,7 @@ export async function getLobby(gameId: string): Promise<LobbyPlayer[]> {
       .select("id, user_id, color, seat, is_host, is_connected, is_bot, rematch_vote, rematch_voted_at")
       .eq("game_id", gameId)
       .order("seat", { ascending: true });
-    if (error) throw new Error(`Could not load players: ${error.message}`);
+    if (error) throw readFailed(error);
     return (data ?? []) as LobbyPlayer[];
   });
 }
@@ -1396,9 +1402,9 @@ export async function fetchGame(gameId: string): Promise<GameRow> {
       .select("id, room_code, host_user_id, status, state, current_turn_player_id, state_version, stake, turn_deadline")
       .eq("id", gameId)
       .limit(1);
-    if (error) throw new Error(`Could not load game: ${error.message}`);
+    if (error) throw readFailed(error);
     const row = (data ?? [])[0];
-    if (!row) throw new RowGoneError("game");
+    if (!row) throw new RowGoneError();
     return row as GameRow;
   });
 }

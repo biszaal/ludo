@@ -1,5 +1,5 @@
 import { inviteUrl, codeFromUrl, friendCodeFromUrl, friendInviteUrl, whatsappSendUrl } from "./inviteLinks";
-import { challengeShareMessage } from "./referrals";
+import { challengeShareMessage, friendShareMessage } from "./referrals";
 import { trackProductEvent } from "./analytics";
 import { t } from "../i18n";
 /**
@@ -67,18 +67,24 @@ export async function inviteRoomOnWhatsApp(code: string, stake = 0): Promise<voi
  * programme on its existing rules (link source, 0084), so this adds no new way
  * to earn coins. The coin line appears only while the programme is on.
  */
-export async function shareChallenge(): Promise<void> {
+export const shareChallenge = () => shareFriendLink(challengeShareMessage);
+
+/** The player's friend link, from the Get coins window. False when there is no code to share. */
+export const shareFriendCode = () => shareFriendLink(friendShareMessage);
+
+async function shareFriendLink(say: typeof friendShareMessage): Promise<boolean> {
   if (!useFriends.getState().myCode) await useFriends.getState().loadMyCode();
   const code = useFriends.getState().myCode;
-  if (!code) return;
+  if (!code) return false;
   const name = useProfile.getState().displayName;
   const rewardOn = useReferrals.getState().data?.config.enabled === true;
   try {
-    const result = await Share.share({ message: challengeShareMessage(t, name, code, friendInviteUrl(code), rewardOn) });
+    const result = await Share.share({ message: say(t, name, code, friendInviteUrl(code), rewardOn) });
     if (result.action === Share.sharedAction) trackProductEvent("invite_shared");
   } catch {
     // dismissed, or nothing to share to
   }
+  return true;
 }
 
 export async function copyCode(code: string): Promise<void> {
@@ -95,15 +101,16 @@ export async function copyCode(code: string): Promise<void> {
 /** Screens a friend link must not pull the player out of. */
 const BUSY_SCREENS = new Set(["localGame", "frenzyGame", "lobby", "onlineGame"]);
 
-/** A friend's link (?friend=CODE): open Add Friend with the code looked up,
- *  which records the referral the same way typing it would. Mid-game, the code
- *  just waits until they next open Add Friend. */
+/** A friend's link (?friend=CODE): open Friends with "Add a friend" on top and the code
+ *  looked up, which records the referral the same way typing it would. Mid-game, both
+ *  just wait until they next open Friends. */
 function handleFriendLink(code: string): void {
-  useFriends.getState().setPendingCode(code);
+  useFriends.getState().openAdd(code);
   const nav = useNav.getState();
   const top = nav.stack[nav.stack.length - 1]?.name;
-  if (!top || top === "addFriend" || BUSY_SCREENS.has(top)) return;
-  nav.push("addFriend");
+  if (!top || top === "friends" || BUSY_SCREENS.has(top)) return;
+  nav.popTo("home");
+  nav.push("friends");
 }
 
 function handleUrl(url: string | null): void {

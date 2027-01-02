@@ -4,7 +4,7 @@
  * The website puts `utm_*` fields and, for a friend's link, a `friend` code in
  * the Play link; Play hands them back here on the first launch. The server
  * keeps only those fields, and a friend code records the referral the same way
- * typing it in Add Friend would. iOS has no install referrer, so it sends
+ * typing it in "Add a friend" would. iOS has no install referrer, so it sends
  * nothing.
  *
  * Pure apart from what is passed in; the native wiring is in installReport.

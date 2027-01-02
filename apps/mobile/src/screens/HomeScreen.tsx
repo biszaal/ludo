@@ -1,7 +1,7 @@
 /**
  * Home hub — a genuinely no-scroll arcade lobby in the app's own felt language:
  * status header, the equipped-cosmetics diorama in the lamplight over one
- * dominant PLAY CTA, a terse mode-tile row, and the drawn-glyph dock.
+ * dominant PLAY CTA, a terse mode-tile row, and the dock.
  *
  * The hub fits the window it is given rather than assuming one. We measure the
  * column (window minus safe area minus whatever the ad strip actually claims)
@@ -11,11 +11,9 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Canvas, Group } from "@shopify/react-native-skia";
 import { TableBackground } from "../components/TableBackground";
-import { PawnShape } from "../components/Board";
 import { HeroDiorama } from "../components/HeroDiorama";
 import { PlayCta } from "../components/PlayCta";
 import { ModeTile } from "../components/ModeTile";
@@ -24,12 +22,14 @@ import { DailyChestTile } from "../components/DailyChestTile";
 import { RoomSheet } from "../components/RoomSheet";
 import { QuickSetupSheet } from "../components/QuickSetupSheet";
 import { PlaySetupSheet, type PlayMode } from "../components/PlaySetupSheet";
+import { LookWindow } from "../components/LookWindow";
 import { ProfileChip } from "../components/ProfileChip";
 import { CoinsPill } from "../components/CoinsPill";
 import { GemsPill } from "../components/GemsPill";
 import { GetCoinsSheet } from "../components/GetCoinsSheet";
 import { DailyBonusSheet } from "../components/DailyBonusSheet";
 import { SpinTile, SpinTilePlaceholder } from "../components/SpinTile";
+import { useSpinWindowReady } from "../components/SpinWindow";
 import { SpinSheet } from "../components/SpinSheet";
 import { useSpin } from "../store/spinStore";
 import { firstSpinDue, tileView } from "../lib/spin";
@@ -38,15 +38,13 @@ import { GuestBanner, useGuestStrip } from "../components/GuestBanner";
 import { useSavePrompt } from "../lib/useSavePrompt";
 import { savePromptCopy } from "../lib/savePrompt";
 import { AdSlot, useAdSlotHeight } from "../components/AdSlot";
-import { CycleGlyph, PeopleGlyph } from "../components/HomeGlyphs";
 import { ContentColumn } from "../components/ContentColumn";
-import { stillDieColors } from "../components/DieStill";
 import { useLayout } from "../lib/useLayout";
 import { applyPendingUpdate } from "../lib/updates";
-import { homeMetrics, HOME_EVENT_STRIP, HOME_GUEST_STRIP } from "../lib/layout";
+import { homeMetrics, HOME_EVENT_STRIP, HOME_GUEST_STRIP, HOME_NATURAL } from "../lib/layout";
 import { useWallet } from "../store/walletStore";
 import { useConfig } from "../store/configStore";
-import { resolveBoardTheme, type BoardTheme } from "../render/boardThemes";
+import { resolveBoardTheme } from "../render/boardThemes";
 import { resolveDiceSkin } from "../render/diceSkins";
 import { useGameStore } from "../store/gameStore";
 import { useFrenzyStore } from "../store/frenzyStore";
@@ -79,7 +77,7 @@ import { WelcomeIntro, type IntroChoice } from "../components/WelcomeIntro";
 import { unannounced } from "../lib/referrals";
 import { useReferrals } from "../store/referralStore";
 import { ReferralNotice } from "../components/ReferralNotice";
-import { font, palette, space } from "../theme";
+import { palette, space } from "../theme";
 import { useT } from "../i18n";
 
 export function HomeScreen() {
@@ -87,6 +85,8 @@ export function HomeScreen() {
   const [sheetMode, setSheetMode] = useState<PlayMode | null>(null);
   const [coinsSheet, setCoinsSheet] = useState(false);
   const [roomSheet, setRoomSheet] = useState(false);
+  /** The window that changes the look. */
+  const [look, setLook] = useState(false);
   const [quickSheet, setQuickSheet] = useState(false);
   const [quickSize, setQuickSize] = useState<2 | 4>(2);
   const [bonusSheet, setBonusSheet] = useState(false);
@@ -97,6 +97,7 @@ export function HomeScreen() {
   // the chest the whole row. A null state is "not read yet" or "read failed",
   // and Home re-reads on every visit, so it keeps the placeholder.
   const spinState = useSpin((s) => s.state);
+  useSpinWindowReady(!!spinState?.next);
   const spinShown = tileView(spinState, Date.now()).kind !== "hidden";
   const spinOff = spinState !== null && !spinShown;
   const firstSpinShown = useProfile((s) => s.firstSpinShown);
@@ -238,7 +239,12 @@ export function HomeScreen() {
   const gemsPill = useRef<ViewRef>(null);
   const [flight, setFlight] = useState<Flight | null>(null);
   const [landed, setLanded] = useState<Record<Currency, number>>({ coin: 0, gem: 0 });
+  /** Where collected coins and gems fly to. */
+  const pillPoints = (): PrizePoints => ({ coin: centreOf(coinsPill.current) ?? undefined, gem: centreOf(gemsPill.current) ?? undefined });
   const land = useCallback((kind: Currency) => setLanded((n) => ({ ...n, [kind]: n[kind] + 1 })), []);
+  /** The daily bonus is paid and still flying up: these counters wait for it. */
+  const [flyingUp, setFlyingUp] = useState<Record<Currency, boolean>>({ coin: false, gem: false });
+  const setPaying = (paying: boolean) => setFlyingUp({ coin: paying, gem: paying });
   useEffect(() => {
     void useGifts.getState().load();
   }, []);
@@ -247,7 +253,7 @@ export function HomeScreen() {
   const giftMustWait =
     flight !== null || !atHome || connecting || invitePending || sheetRequested !== null || intro.show ||
     firstStage === "reward" || firstReward !== null || savePrompt.reason !== null ||
-    sheetMode !== null || coinsSheet || roomSheet || quickSheet || bonusSheet || spinSheet;
+    sheetMode !== null || coinsSheet || roomSheet || quickSheet || bonusSheet || spinSheet || look;
   useEffect(() => {
     if (gift && !giftOpen && !giftMustWait) setGiftOpen(gift);
   }, [gift, giftOpen, giftMustWait]);
@@ -255,7 +261,7 @@ export function HomeScreen() {
     setGiftOpen(null);
     useGifts.getState().close(note.id);
     void refreshWallet();
-    const trip: Flight = { from, to: { coin: centreOf(coinsPill.current) ?? undefined, gem: centreOf(gemsPill.current) ?? undefined } };
+    const trip: Flight = { from, to: pillPoints() };
     if (fullMotion && flying(trip).length > 0) return setFlight(trip);
     if (note.coins > 0) land("coin");
     if (note.gems > 0) land("gem");
@@ -296,17 +302,17 @@ export function HomeScreen() {
   // like the guest strip it is furniture the budget must know about before it
   // runs: its reserved height from the first frame, then its measured box, which
   // also carries the gap above it and any extra points the SDK's banner takes.
+  // That gap is fixed, never metrics.gap: the budget sets metrics.gap after taking
+  // this box off, and on some heights the two would chase each other forever.
   const adReserve = useAdSlotHeight("home");
   const [adBoxH, setAdBoxH] = useState<number | null>(null);
-  const adH = adReserve > 0 ? (adBoxH ?? adReserve) : 0;
+  const adGap = s(HOME_NATURAL.gap);
+  const adH = adReserve > 0 ? (adBoxH ?? adReserve + adGap) : 0;
 
   // The tower's own box. The window-minus-insets estimate only covers the first
   // frame, before onLayout lands.
   const [columnH, setColumnH] = useState(0);
   const metrics = homeMetrics((columnH || windowH - insets.top - insets.bottom) - stripH - adH, scale);
-  // Tile art tracks the budgeted tile, so a compressed row shrinks its glyphs
-  // with it instead of pressing fixed-size art against the label.
-  const tileK = metrics.tile / Math.round(96 * scale);
 
   // Balance freshness: on mount, and again whenever a game hands us back home
   // (the online store refreshes on finish; this catches stake debits too).
@@ -373,7 +379,7 @@ export function HomeScreen() {
     })();
   }, [invitePending, onlineStatus]);
 
-  // Warm the presence map so the friends-online line is real, not stale.
+  // Warm the presence map so the friends-online number is real, not stale.
   useEffect(() => pollPresence(), []);
 
   // Landing on Home is the moment an unsafe app becomes a safe one: no game of
@@ -404,13 +410,13 @@ export function HomeScreen() {
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: space.lg, paddingTop: metrics.headerPad }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
           <View ref={coinsPill} collapsable={false}>
-            <CoinsPill placeholder onPress={() => setCoinsSheet(true)} nudge={landed.coin} />
+            <CoinsPill placeholder onPress={() => setCoinsSheet(true)} nudge={landed.coin} wait={flyingUp.coin} />
           </View>
           <View ref={gemsPill} collapsable={false}>
-            <GemsPill placeholder nudge={landed.gem} />
+            <GemsPill placeholder nudge={landed.gem} wait={flyingUp.gem} />
           </View>
         </View>
-        <ProfileChip />
+        <ProfileChip onLook={() => setLook(true)} />
       </View>
 
       {/* Event banner, only inside an event's window. A waiting claim (the
@@ -477,37 +483,25 @@ export function HomeScreen() {
         </View>
 
         <PlayCta stake={stake} busy={connecting} onPress={() => openQuick(2)} height={metrics.cta} />
-
-        {/* Real presence only — invisible (not collapsed) at zero so the layout
-            never reflows and the number is never faked. The budget drops the
-            row entirely on a screen too short to spare it. */}
-        {metrics.presence > 0 && (
-          <View style={{ height: metrics.presence, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, opacity: onlineCount > 0 ? 1 : 0 }}>
-            <View style={{ width: 7, height: 7, borderRadius: 3.5, backgroundColor: "#4ADE80" }} />
-            <Text style={{ fontFamily: font.medium, fontSize: s(13), color: palette.mutedSteel }}>
-              {onlineCount === 1 ? "1 friend online" : `${onlineCount} friends online`}
-            </Text>
-          </View>
-        )}
       </View>
 
       {/* Mode tiles — three across, deliberately equal (hub-only allowance). */}
       <View style={{ flexDirection: "row", gap: space.sm, paddingHorizontal: space.lg, paddingTop: metrics.gap }}>
         <ModeTile
           label={t("home.playVsAi")}
-          glyph={<VsAiGlyph theme={boardTheme} scale={scale * tileK} />}
+          picture="vs"
           onPress={() => setSheetMode("ai")}
           height={metrics.tile}
         />
         <ModeTile
           label={t("home.passAndPlay")}
-          glyph={<CycleGlyph size={Math.round(28 * scale * tileK)} />}
+          picture="pass"
           onPress={() => setSheetMode("pass")}
           height={metrics.tile}
         />
         <ModeTile
           label={t("home.friendsRoom")}
-          glyph={<PeopleGlyph size={Math.round(28 * scale * tileK)} />}
+          picture="room"
           onPress={() => setRoomSheet(true)}
           height={metrics.tile}
         />
@@ -528,7 +522,7 @@ export function HomeScreen() {
           from the first frame (and nothing at all for a player with Remove Ads),
           so the hub's budget does not jump when an ad lands. */}
       {adReserve > 0 && (
-        <View style={{ paddingTop: metrics.gap }} onLayout={(e) => setAdBoxH(e.nativeEvent.layout.height)}>
+        <View style={{ paddingTop: adGap }} onLayout={(e) => setAdBoxH(e.nativeEvent.layout.height)}>
           <AdSlot slot="home" />
         </View>
       )}
@@ -545,7 +539,6 @@ export function HomeScreen() {
           active="home"
           requestCount={requestCount}
           onlineCount={onlineCount}
-          equipped={stillDieColors(diceSkin, boardTheme)}
           height={metrics.dock}
         />
       </View>
@@ -583,8 +576,30 @@ export function HomeScreen() {
           onClose={savePrompt.dismiss}
         />
       )}
-      {coinsSheet && <GetCoinsSheet onClose={() => setCoinsSheet(false)} onDailyBonus={() => { setCoinsSheet(false); setBonusSheet(true); }} />}
-      {bonusSheet && <DailyBonusSheet onClose={() => setBonusSheet(false)} />}
+      {coinsSheet && (
+        <GetCoinsSheet
+          onClose={() => setCoinsSheet(false)}
+          onDailyBonus={() => {
+            setCoinsSheet(false);
+            setBonusSheet(true);
+          }}
+          onSpin={() => {
+            setCoinsSheet(false);
+            setSpinSheet(true);
+          }}
+        />
+      )}
+      {bonusSheet && (
+        <DailyBonusSheet
+          onClose={() => {
+            setBonusSheet(false);
+            setPaying(false);
+          }}
+          pills={pillPoints}
+          onPaying={setPaying}
+          onArrive={(kind) => setFlyingUp((f) => ({ ...f, [kind]: false }))}
+        />
+      )}
       {spinSheet && (
         <SpinSheet
           onClose={() => {
@@ -594,6 +609,7 @@ export function HomeScreen() {
         />
       )}
       {roomSheet && <RoomSheet onClose={() => setRoomSheet(false)} />}
+      {look && <LookWindow category="avatar" onClose={() => setLook(false)} />}
       {referralNotice &&
         referralData &&
         !giftTurn &&
@@ -602,6 +618,7 @@ export function HomeScreen() {
         !coinsSheet &&
         !roomSheet &&
         !quickSheet &&
+        !look &&
         !sheetMode &&
         !intro.show &&
         !savePrompt.reason && (
@@ -640,21 +657,5 @@ export function HomeScreen() {
         />
       )}
     </SafeAreaView>
-  );
-}
-
-/** Two pawns squaring off — the vs-AI tile art, in the equipped theme. */
-function VsAiGlyph({ theme, scale = 1 }: { theme: BoardTheme; scale?: number }) {
-  return (
-    <Canvas style={{ width: 44 * scale, height: 32 * scale }}>
-      <Group transform={[{ scale }]}>
-        <Group transform={[{ translateX: 30 }, { translateY: 20 }]}>
-          <PawnShape r={9} color={theme.team.blue} />
-        </Group>
-        <Group transform={[{ translateX: 14 }, { translateY: 22 }]}>
-          <PawnShape r={11} color={theme.team.red} />
-        </Group>
-      </Group>
-    </Canvas>
   );
 }

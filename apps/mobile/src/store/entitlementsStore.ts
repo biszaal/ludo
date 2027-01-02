@@ -19,6 +19,7 @@ import { kvStorage } from "../lib/storage";
 import * as api from "../net/api";
 import { useWallet } from "./walletStore";
 import { purchaseNoAds, restorePurchases } from "../lib/purchases";
+import { t } from "../i18n";
 
 /** SKU naming mirrors the catalog seed in 0013_economy.sql / 0014_dice_skins.sql. */
 export const themeSku = (id: string) => `theme.${id}`;
@@ -117,14 +118,17 @@ export const useEntitlements = create<EntitlementsStore>()(
         set({ buying: sku });
         try {
           const res = await api.shopBuy(sku);
-          set((s) => ({ owned: s.owned.includes(sku) ? s.owned : [...s.owned, sku] }));
+          // A set is its two parts, and the server grants all three.
+          const key = sku.startsWith("set.") ? sku.slice("set.".length) : null;
+          const got = key ? [sku, themeSku(key), diceSku(key)] : [sku];
+          set((s) => ({ owned: [...new Set([...s.owned, ...got])] }));
           // The debit already happened server-side; mirror the new balances.
           useWallet.setState(
             res.gems == null ? { balance: res.balance } : { balance: res.balance, gems: res.gems },
           );
           return null;
         } catch (e) {
-          return e instanceof Error ? e.message : "Could not complete that purchase.";
+          return e instanceof Error ? e.message : t("noads.purchaseFailed");
         } finally {
           set({ buying: null });
         }
@@ -151,8 +155,8 @@ export const useEntitlements = create<EntitlementsStore>()(
         try {
           const outcome = await purchaseNoAds(productId);
           if (outcome === "cancelled") return null; // backing out is not an error
-          if (outcome === "unavailable") return "Purchases aren't available on this device.";
-          if (outcome === "error") return "Could not complete that purchase.";
+          if (outcome === "unavailable") return t("noads.unavailableHere");
+          if (outcome === "error") return t("noads.purchaseFailed");
 
           // "owned" means they already had it — the same happy ending, reached
           // by a player who reinstalled and tapped Buy instead of Restore.
@@ -165,7 +169,7 @@ export const useEntitlements = create<EntitlementsStore>()(
           }
           return null;
         } catch {
-          return "Could not complete that purchase.";
+          return t("noads.purchaseFailed");
         } finally {
           set({ buying: null });
         }
@@ -230,7 +234,7 @@ export function catalogKnown(prices: Record<string, number>): boolean {
  * actually have.
  *
  * That last clause matters more than it looks. `prices` starts empty, and
- * treating empty as "everything is free" let the locker offer every dice skin
+ * treating empty as "everything is free" once offered every dice skin
  * before the catalog landed. Equipping one felt fine locally — and then
  * profiles_enforce_dice_skin silently nulled it on write, so the owner saw
  * their skin and every opponent saw plain classic, with no error anywhere.

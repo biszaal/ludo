@@ -28,8 +28,8 @@ export function AddFriendButton({ userId }: { userId: string }) {
     // sendRequest goes through the edge function and rejects on a block or a
     // rate limit. Swallowed here on purpose: this button rides inside a lobby
     // or results row mid-game, with nowhere to put an error — the label simply
-    // won't advance to "Requested". The Friends and Add Friend screens do
-    // surface the reason.
+    // won't advance to "Requested". The windows on the Friends page do
+    // say why.
     else if (rel.kind === "none") void sendRequest(userId).catch(() => {});
   };
 

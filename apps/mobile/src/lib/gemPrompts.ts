@@ -1,17 +1,16 @@
 /**
  * Wording for the two gem confirmations.
  *
- * Kept out of the sheet so the copy can be pinned by tests: these are the last
+ * Kept out of the Gems tab so the copy can be pinned by tests: these are the last
  * words a player reads before being charged, or before a trade that cannot be
  * reversed. Both return a ConfirmRequest for `confirm()`.
  */
 
 import { formatExact } from "./format";
 import type { ConfirmRequest } from "../store/confirmStore";
+import { plural, t } from "../i18n";
 
-function gemCount(n: number): string {
-  return `${n} gem${n === 1 ? "" : "s"}`;
-}
+const gemCount = (n: number) => plural("gems.count_one", "gems.count_other", n);
 
 /**
  * `priceLabel` is the store's own localized price string and is inserted
@@ -23,11 +22,9 @@ function gemCount(n: number): string {
  */
 export function buyGemsPrompt(gems: number, priceLabel?: string): ConfirmRequest {
   return {
-    title: `Buy ${gemCount(gems)}?`,
-    message: priceLabel
-      ? `You'll be charged ${priceLabel}.`
-      : "The store will show the price before you're charged.",
-    confirmLabel: "Buy",
+    title: t("gems.buyTitle", { gems: gemCount(gems) }),
+    message: priceLabel ? t("gems.buyCharge", { price: priceLabel }) : t("shop.storeShowsPrice"),
+    confirmLabel: t("gems.buy"),
   };
 }
 
@@ -38,8 +35,8 @@ export function buyGemsPrompt(gems: number, priceLabel?: string): ConfirmRequest
  */
 export function exchangeGemsPrompt(gems: number, coins: number): ConfirmRequest {
   return {
-    title: `Exchange ${gemCount(gems)}?`,
-    message: `You'll get ${formatExact(coins)} coins. One-way — gems never come back.`,
-    confirmLabel: "Exchange",
+    title: t("gems.exchangeTitle", { gems: gemCount(gems) }),
+    message: t("gems.exchangeBody", { coins: t("coins.count", { count: formatExact(coins) }) }),
+    confirmLabel: t("gems.exchange"),
   };
 }

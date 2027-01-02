@@ -1,0 +1,94 @@
+<!doctype html>
+<!-- Path traces each picture in ?jobs= with shader.glsl and posts back the cropped PNG. Run by render.mjs. -->
+<script type="module">
+const jobs = JSON.parse(new URLSearchParams(location.search).get("jobs"));
+const post = (path, body) => fetch(path, { method: "POST", body });
+const log = (m) => post("/log", m);
+const FAINT = 6; // out of 255: a shadow thinner than this is left out
+const TILE = 256; // the largest piece of a frame drawn at once: a bigger one trips Chrome's GPU watchdog
+
+function compile(gl, type, source) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, source);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+
+/** Film curve, a little extra colour, then sRGB. */
+function develop(r, g, b) {
+  const l = r * 0.25 + g * 0.6 + b * 0.15;
+  return [r, g, b].map((c) => {
+    let v = (l + (c - l) * 1.08) * 0.92;
+    v = v < 0.6 ? v : 0.6 + 0.4 * (1 - Math.exp(-(v - 0.6) / 0.4));
+    return Math.max(0, Math.min(1, Math.pow(Math.max(v, 0), 1 / 2.2))) * 255 + 0.5;
+  });
+}
+
+async function draw(job, shader) {
+  const n = job.size;
+  const canvas = Object.assign(document.createElement("canvas"), { width: n, height: n });
+  const gl = canvas.getContext("webgl2", { antialias: false });
+  gl.getExtension("EXT_color_buffer_float");
+  gl.getExtension("EXT_float_blend");
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, n, n);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, gl.createFramebuffer());
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  gl.viewport(0, 0, n, n);
+  const program = gl.createProgram();
+  gl.attachShader(program, compile(gl, gl.VERTEX_SHADER, "#version 300 es\nlayout(location=0) in vec2 a;void main(){gl_Position=vec4(a,0,1);}"));
+  gl.attachShader(program, compile(gl, gl.FRAGMENT_SHADER, `#version 300 es\n${job.defines}\n${shader}`));
+  gl.linkProgram(program);
+  gl.useProgram(program);
+  const at = (name) => gl.getUniformLocation(program, name);
+  gl.uniform2f(at("uRes"), n, n);
+  gl.uniform3f(at("uTgt"), ...job.tgt);
+  gl.uniform4f(at("uCam"), (job.pitch * Math.PI) / 180, (job.yaw * Math.PI) / 180, job.dist, job.half);
+  gl.uniform1f(at("uCatch"), job.shadow ? 1 : 0);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE);
+  gl.enable(gl.SCISSOR_TEST);
+  for (let i = 0; i < job.spp; i++) {
+    gl.uniform1ui(at("uSeed"), (i + 1) * 7919);
+    for (let y = 0; y < n; y += TILE) for (let x = 0; x < n; x += TILE) {
+      gl.scissor(x, y, TILE, TILE);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    if (i % 4 === 3) gl.finish();
+  }
+  const raw = new Float32Array(n * n * 4);
+  gl.readPixels(0, 0, n, n, gl.RGBA, gl.FLOAT, raw);
+
+  const image = new ImageData(n, n);
+  let [x0, y0, x1, y1] = [n, n, 0, 0];
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const from = ((n - 1 - y) * n + x) * 4;
+    const a = raw[from + 3];
+    if (a <= 0) continue;
+    // The shadow ends at nothing, not at a faint line where the picture is cropped.
+    const alpha = Math.max(0, (Math.min(1, a / job.spp) * 255 - FAINT) * (255 / (255 - FAINT))) + 0.5;
+    image.data.set([...develop(raw[from] / a, raw[from + 1] / a, raw[from + 2] / a), alpha], (y * n + x) * 4);
+    if (alpha > 1) [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x + 1), Math.max(y1, y + 1)];
+  }
+  const out = new OffscreenCanvas(x1 - x0, y1 - y0);
+  out.getContext("2d").putImageData(image, -x0, -y0);
+  await post(`/save?f=home/${job.name}.png`, await out.convertToBlob({ type: "image/png" }));
+  gl.getExtension("WEBGL_lose_context").loseContext();
+}
+
+try {
+  const shader = await (await fetch("/shader.glsl")).text();
+  for (const job of jobs) await draw(job, shader);
+} catch (e) {
+  await log("ERR " + e.message);
+}
+await log("DONE");
+</script>

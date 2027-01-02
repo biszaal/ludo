@@ -31,8 +31,7 @@ import { TOKENS_PER_PLAYER, type PlayerState } from "@ludo/engine";
 import { AvatarGlyph } from "./Avatar";
 import { depth, font, palette, radius, teamColor } from "../theme";
 import { CHIP_COLUMN } from "../lib/layout";
-import { colorLabel } from "../i18n";
-import { useT } from "../i18n";
+import { colorLabel, joinsLetters, useLocale, useT } from "../i18n";
 import { flagEmoji } from "../lib/flags";
 import { shortName } from "../lib/format";
 
@@ -190,9 +189,9 @@ export const PlayerChip = memo(function PlayerChip({
       >
         {flagPrefix(country)}
         {left
-          ? `${shownName} · Left`
+          ? t("status.seatLeft", { name: shownName })
           : offline
-            ? `${shownName} · Away`
+            ? t("status.seatAway", { name: shownName })
             : shownName}
       </Text>
       <HomeCount finished={finished} inMs={finishedInMs} goal={goal} align={align} />
@@ -202,6 +201,7 @@ export const PlayerChip = memo(function PlayerChip({
 
 /** "2/4 home", which waits for the pawn to land and then pops once. */
 function HomeCount({ finished, inMs, goal, align }: { finished: number; inMs: number; goal: number; align: "left" | "right" }) {
+  const t = useT();
   const still = useEffectsTier() === "still";
   const [shown, setShown] = useState(finished);
   const pop = useSharedValue(0);
@@ -241,8 +241,8 @@ function HomeCount({ finished, inMs, goal, align }: { finished: number; inMs: nu
         popStyle,
       ]}
     >
-      <Text style={{ fontFamily: font.mono, fontSize: 11, color: palette.mutedSteel }}>
-        {shown}/{goal} home
+      <Text numberOfLines={1} style={{ fontFamily: font.mono, fontSize: 11, color: palette.mutedSteel }}>
+        {t("game.homeCount", { n: shown, goal })}
       </Text>
     </Animated.View>
   );
@@ -250,6 +250,8 @@ function HomeCount({ finished, inMs, goal, align }: { finished: number; inMs: nu
 
 /** "BOT" pill on the avatar while autopilot plays this seat (local-only). */
 function BotBadge() {
+  const t = useT();
+  const locale = useLocale((s) => s.locale);
   return (
     <View
       style={{
@@ -263,7 +265,7 @@ function BotBadge() {
         zIndex: 2,
       }}
     >
-      <Text style={{ fontFamily: font.semibold, fontSize: 9, letterSpacing: 0.8, color: palette.feltCharcoal }}>BOT</Text>
+      <Text style={{ fontFamily: font.semibold, fontSize: 9, letterSpacing: joinsLetters(locale) ? 0 : 0.8, color: palette.feltCharcoal }}>{t("lobby.bot").toUpperCase()}</Text>
     </View>
   );
 }

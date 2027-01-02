@@ -117,7 +117,7 @@ describe("isUnlocked", () => {
 
   it("offers nothing unowned before the catalog has loaded", () => {
     // The bug this closes: an empty price map read as "everything is free", so
-    // the locker offered every dice skin. Equipping one looked fine locally and
+    // every dice skin was on offer. Equipping one looked fine locally and
     // was then silently stripped server-side — owner saw it, opponents didn't.
     expect(isUnlocked([], {}, "dice.gold")).toBe(false);
   });
@@ -190,6 +190,14 @@ describe("buy", () => {
     expect(err).toBeNull();
     expect(useEntitlements.getState().owned).toContain("theme.night");
     expect(useWallet.getState().balance).toBe(200);
+  });
+
+  it("grants both parts of a set, as the server does", async () => {
+    // Without them the board and die just paid for stayed locked until the next refresh.
+    vi.mocked(api.shopBuy).mockResolvedValue({ sku: "set.amber", balance: 10, gems: 5 });
+    useEntitlements.setState({ owned: ["theme.night"] });
+    await expect(useEntitlements.getState().buy("set.amber")).resolves.toBeNull();
+    expect(useEntitlements.getState().owned.sort()).toEqual(["dice.amber", "set.amber", "theme.amber", "theme.night"]);
   });
 
   it("surfaces the server's refusal and grants nothing", async () => {

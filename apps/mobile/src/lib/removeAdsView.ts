@@ -13,6 +13,8 @@
  * thing they already paid for. Once owned, the offer becomes a receipt.
  */
 
+import { t } from "../i18n";
+
 export type RemoveAdsView =
   /** Owned. No price, no tap — this is a confirmation, not an offer. */
   | { kind: "owned" }
@@ -50,6 +52,6 @@ export function removeAdsView(opts: {
 
   if (storePrice) return { kind: "offer", price: storePrice };
   return priceLoaded
-    ? { kind: "blocked", label: "Unavailable" }
+    ? { kind: "blocked", label: t("common.unavailable") }
     : { kind: "blocked", label: "…" };
 }

@@ -45,9 +45,15 @@ const blink = () =>
  *  reading the real balance, not `shown`.
  *
  *  `nudge` pulses the pill without a gain, each time it goes up: a gift was
- *  already in the balance when its coins visibly arrive. */
-export function useWalletPulse(value: number | null, nudge = 0) {
+ *  already in the balance when its coins visibly arrive.
+ *
+ *  `wait` keeps the old number for as long as it is true: the coins are paid, and
+ *  still flying here. */
+export function useWalletPulse(balance: number | null, nudge = 0, wait = false) {
   const full = useFullMotion();
+  const before = useRef(balance);
+  if (!wait) before.current = balance;
+  const value = wait ? before.current : balance;
   const last = useRef(value);
   const [shown, setShown] = useState(value);
   const scale = useSharedValue(1);

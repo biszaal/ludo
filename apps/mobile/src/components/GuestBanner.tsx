@@ -102,10 +102,10 @@ export function GuestBanner({ scale = 1, onSave, onDismiss }: GuestBannerProps) 
     >
       <View style={{ flex: 1 }}>
         <Text style={{ fontFamily: font.semibold, fontSize: s(13), color: palette.porcelain }}>
-          Playing as a guest
+          {t("guest.playing")}
         </Text>
         <Text style={{ fontFamily: font.regular, fontSize: s(12), color: palette.mutedSteel }}>
-          Your coins and gems live on this phone only.
+          {t("guest.phoneOnly")}
         </Text>
       </View>
       {/* Fitts: each target is 44pt wide in layout and reaches 44pt tall
@@ -118,7 +118,7 @@ export function GuestBanner({ scale = 1, onSave, onDismiss }: GuestBannerProps) 
         hitSlop={{ top: 14, bottom: 14 }}
         style={{ minWidth: 44, alignItems: "center" }}
       >
-        <Text style={{ fontFamily: font.semibold, fontSize: s(13), color: palette.porcelain }}>Save</Text>
+        <Text style={{ fontFamily: font.semibold, fontSize: s(13), color: palette.porcelain }}>{t("common.save")}</Text>
       </Pressable>
       <Pressable
         accessibilityRole="button"

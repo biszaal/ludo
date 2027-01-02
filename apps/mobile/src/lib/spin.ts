@@ -9,11 +9,28 @@
  * Pure, so it is tested in Node (__tests__/spin.test.ts).
  */
 
+import type { useT } from "../i18n";
+
 export type SpinSource = "first" | "daily" | "match";
 
-/** One wedge of a wheel. `w` is its weight per 1,000. */
-/** One wedge. `jackpot` (0093) arrives only while jackpots are switched on. */
-export type Segment = { coins: number; w: number; jackpot?: boolean } | { gems: number; w: number; jackpot?: boolean };
+/** A wedge that is not an amount (0106): a mystery box, an avatar, a dice design. */
+export type WedgeItem = "box" | "avatar" | "dice";
+
+/** One wedge; `w` is its weight. `jackpot` (0093) arrives only while jackpots are
+ *  switched on, `item` only while the new prizes are. */
+export type Segment =
+  | { coins: number; w: number; jackpot?: boolean }
+  | { gems: number; w: number; jackpot?: boolean }
+  | { item: WedgeItem; w: number; jackpot?: boolean };
+
+/** What a spin paid: coins, gems, or `item`, the sku of an avatar or dice design
+ *  the player now owns. `box`: the coins or gems came out of a mystery box. */
+export interface Prize {
+  coins?: number;
+  gems?: number;
+  item?: string;
+  box?: boolean;
+}
 
 /** spin_status, as the server sends it. Only `enabled` is present when off. */
 export interface SpinState {
@@ -73,25 +90,6 @@ export function tileTickMs(ms: number): number {
   return ms < 60_000 ? ms + 1_000 : 60_000;
 }
 
-export type WedgeFill = "ivory" | "navy" | "gold";
-
-/**
- * How each wedge is painted: the top coin prize (the first, if two tie) gets
- * the gold wedge, and the rest alternate ivory and navy in wheel order, so two
- * neighbours never share a colour unless the gold breaks the run.
- */
-export function wedgeFills(segments: Segment[]): WedgeFill[] {
-  let top = -1;
-  segments.forEach((s, i) => {
-    if ("coins" in s && (top < 0 || s.coins > (segments[top] as { coins: number }).coins)) top = i;
-  });
-  let alt = 0;
-  return segments.map((_, i) => {
-    if (i === top) return "gold";
-    return alt++ % 2 === 0 ? "ivory" : "navy";
-  });
-}
-
 export type RimMetal = "bronze" | "silver" | "gold";
 
 /** The rim's metal says which wheel this is; the first-game wheel is gold. */
@@ -101,19 +99,33 @@ export function rimMetal(wheel: string): RimMetal {
   return "silver";
 }
 
+/** "Silver wheel", as the spin's tiles call it. */
+export function wheelName(wheel: string, t: ReturnType<typeof useT>): string {
+  return wheel === "firstGame" ? t("spin.source.first") : t("spin.tileWheel", { tier: t(`spin.tier.${rimMetal(wheel)}`) });
+}
+
+/** What each day of the login streak lights: bronze, silver from day 3, gold on 7. */
+export const STREAK_METALS: readonly RimMetal[] = ["bronze", "bronze", "silver", "silver", "silver", "silver", "gold"];
+
+/** The wheel a streak is on its way to, and how many days off it is. */
+export interface Streak {
+  /** 1 to 7: today, as the server counts it for the daily wheel. */
+  day: number;
+  /** Null once the gold wheel is reached. */
+  next: { wheel: "silver" | "gold"; days: number } | null;
+}
+
 /**
- * How far the pointer leans (degrees; negative = its tip pushed to the right)
- * at a wheel rotation. The wheel turns clockwise, so each peg comes up to the
- * pointer from the left, pushes it over, and lets it drop back upright the
- * moment it passes; over the middle of a wedge it hangs straight. Runs on the
- * UI thread, every frame of a spin.
+ * The streak lamps under the daily wheel. The day is spin_effective_streak's:
+ * today's bonus counts whether or not it has been collected yet. Null (no lamps)
+ * for a wheel that has nothing to do with the streak, and when the server's own
+ * tier disagrees, because then the days here would promise the wrong wheel.
  */
-export function flapperTilt(rotation: number, count: number, maxDeg = 14): number {
-  "worklet";
-  const step = 360 / count;
-  // 0 when a peg is exactly under the pointer, rising as the wheel turns on.
-  const phase = ((((rotation + step / 2) % step) + step) % step) / step;
-  return phase > 0.7 ? -((phase - 0.7) / 0.3) * maxDeg : 0;
+export function streakFor(s: SpinState | null, streakDay: number, bonusClaimable: boolean): Streak | null {
+  if (!s?.enabled || (s.next && s.next.source !== "daily")) return null;
+  const day = Math.min(7, Math.max(1, bonusClaimable ? streakDay + 1 : streakDay));
+  if (STREAK_METALS[day - 1] !== s.tier) return null;
+  return { day, next: day >= 7 ? null : day >= 3 ? { wheel: "gold", days: 7 - day } : { wheel: "silver", days: 3 - day } };
 }
 
 /** Time left, rounded up to whole minutes and never below one. */
@@ -125,12 +137,13 @@ export function formatCountdown(ms: number): { h: number; m: number } {
 /**
  * The absolute rotation (degrees, clockwise) that stops the wheel with
  * `segment`'s centre under the pointer at the top, at least `turns` full turns
- * past `fromDeg` and less than one more. Segment 0 is centred at the top when
- * the rotation is 0, and segments run clockwise.
+ * on from `fromDeg` and less than one more, turning clockwise or (`dir` -1) the
+ * other way. Segment 0 is centred at the top when the rotation is 0, and
+ * segments run clockwise.
  */
-export function wheelTarget(segment: number, count: number, fromDeg: number, turns: number): number {
-  const step = 360 / count;
-  const base = fromDeg + turns * 360;
-  const offset = (((-segment * step - base) % 360) + 360) % 360;
-  return base + offset;
+export function wheelTarget(segment: number, count: number, fromDeg: number, turns: number, dir: 1 | -1 = 1): number {
+  "worklet";
+  const base = fromDeg + dir * turns * 360;
+  const ahead = (((dir * ((-segment * 360) / count - base)) % 360) + 360) % 360;
+  return base + dir * ahead;
 }

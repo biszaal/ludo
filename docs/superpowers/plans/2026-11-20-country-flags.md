@@ -1,14 +1,12 @@
 # Country Flags Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
 **Goal:** Show a small country flag next to each player's name in online games, on the results screen and in the Friends list.
 
 **Architecture:** The server records each player's country (ISO code only) from Cloudflare's `cf-ipcountry` request header. Hidden quick-match bots get a country that suits their name, from a SQL function. The app renders the code as an emoji flag. Players can hide theirs in Settings.
 
 **Tech Stack:** PostgreSQL migration (PGlite tests, `npm run test:db`), Deno edge function (`npm run test:edge`), Expo / React Native (vitest, `npm run test:app`).
 
-**Spec:** Bishal's request relayed on 20 Nov 2026 ("a country flag next to each player's name, like Ludo King"). He asked for it to be planned and built ("plan it and implement it"), handing over the open calls. Claude Code's calls:
+**Spec:** Bishal's request relayed on 20 Nov 2026 ("a country flag next to each player's name, like Ludo King"). He asked for it to be planned and built ("plan it and implement it"), handing over the open calls. Calls made:
 
 - the flag shows by default, and is hidden from Settings;
 - hidden bots get a country that suits their name, distributed like real players, with about 1 in 10 showing none;
@@ -24,7 +22,7 @@ Grounding is in memory `ludo-country-flags-idea`.
 - Hidden-bot rule: a bot's flag must suit its name, and nothing may mark a seat as a bot. Labelled friend-room bots stay colour-only (`botOf` returns null).
 - JS-only on the client (fingerprints ios `c7729dc5…`, android `5b79a5be…` unchanged), so it ships as an update.
 - Old servers: if the `country` column doesn't exist yet, profile reads must fall back to the old select, never lose names and avatars.
-- Strings in all 7 locales. No deploys, migrations or builds by Claude. Commit only when Bishal says so.
+- Strings in all 7 locales. No deploys, migrations or builds without his OK. Commit only when Bishal says so.
 
 ## Review Focus
 

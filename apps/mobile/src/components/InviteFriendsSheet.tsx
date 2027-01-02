@@ -86,18 +86,18 @@ export function InviteFriendsSheet({ roomCode, stake, seatedUserIds, onClose }: 
       <View style={{ gap: space.md }}>
         <Text style={{ fontFamily: font.regular, fontSize: 13, color: palette.mutedSteel }}>
           {stake > 0
-            ? `They'll see the room code and that ${stake} coins are on the line.`
+            ? t("friends.notifyStake", { coins: stake })
             : t("friends.notifyOnRoom")}
         </Text>
 
-        <SectionLabel>{`Your friends (${friendIds.length})`}</SectionLabel>
+        <SectionLabel>{t("friends.yourFriendsCount", { count: friendIds.length })}</SectionLabel>
 
         {friendIds.length === 0 ? (
           <View style={{ alignItems: "center", gap: space.sm, paddingVertical: space.lg }}>
             <PeopleGlyph size={36} />
             <Text style={{ fontFamily: font.semibold, fontSize: 15, color: palette.porcelain }}>{t("friends.noFriendsYet")}</Text>
             <Text style={{ fontFamily: font.regular, fontSize: 13, color: palette.mutedSteel, textAlign: "center" }}>
-              Share the link below instead — you can add each other after the game.
+              {t("friends.shareBelow")}
             </Text>
           </View>
         ) : (
@@ -160,7 +160,7 @@ function InviteAction({ state, onPress }: { state: SendState; onPress: () => voi
   if (state === "sent") {
     return (
       <View style={{ alignItems: "center", paddingVertical: space.sm }}>
-        <Text style={{ fontFamily: font.semibold, fontSize: 14, color: palette.mutedSteel }}>Sent</Text>
+        <Text style={{ fontFamily: font.semibold, fontSize: 14, color: palette.mutedSteel }}>{t("friends.sent")}</Text>
       </View>
     );
   }

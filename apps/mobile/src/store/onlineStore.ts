@@ -31,6 +31,7 @@ import { GameReleasedError, OnlineAccount } from "../lib/onlineAccount";
 import { useNav } from "./navStore";
 import { useProfile } from "./profileStore";
 import { useWallet } from "./walletStore";
+import { t } from "../i18n";
 
 /** Pause before auto-passing a no-move roll: the die tumble runs ~700ms
  *  (Dice ROLL_MS), then the number needs a beat to be read. */
@@ -554,7 +555,7 @@ export const useOnlineStore = create<OnlineStore>((set, get) => ({
           return;
         }
         if (result?.cancelled !== true && result?.ok !== true) {
-          throw new Error("Could not confirm cancellation. Please try again.");
+          throw new Error(t("match.cancelUnconfirmed"));
         }
       } catch (error) {
         if (get().gameId === gameId) set({ error: errorText(error) });
@@ -1709,7 +1710,7 @@ function readRematchVotes(gameId: string, lobby: api.LobbyPlayer[]): void {
   const cancelled = !!had && !proposal && st.state?.status === "finished";
   useOnlineStore.setState({
     rematchProposal: proposal,
-    rematchNotice: cancelled ? "Not enough players wanted a rematch." : proposal ? null : st.rematchNotice,
+    rematchNotice: cancelled ? t("game.rematchNotEnough") : proposal ? null : st.rematchNotice,
   });
 
   clearRematchTimer();
@@ -1867,7 +1868,7 @@ function applyStateNow(
     clearRematchTimer();
     useOnlineStore.setState({
       rematchProposal: null,
-      rematchNotice: "The rematch started without you.",
+      rematchNotice: t("game.rematchWithout"),
     });
     return;
   }
@@ -2207,5 +2208,5 @@ OnlineAccount.bind((userId) => {
 });
 
 function errorText(e: unknown): string {
-  return e instanceof Error ? e.message : "Something went wrong.";
+  return e instanceof Error ? e.message : t("common.somethingWentWrong");
 }

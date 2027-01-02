@@ -55,7 +55,7 @@ export function ReactionBar({ columnWidth, bottom, onSend, onClose }: ReactionBa
             <Pressable
               key={emoji.id}
               accessibilityRole="button"
-              accessibilityLabel={`React: ${emoji.label}`}
+              accessibilityLabel={`${t("game.reactions")}: ${t(emoji.label)}`}
               onPressIn={() => warmReactionSound(emoji.sound)}
               onPress={() => {
                 playSound("tap");

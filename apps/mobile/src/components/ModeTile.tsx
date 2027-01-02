@@ -1,48 +1,56 @@
 /**
- * A small square-ish mode tile for the hub's three-across row. Terse by
- * design: a drawn glyph over a one-word-ish label — the PlaySetupSheet
- * carries the details once tapped.
+ * A mode tile for the hub's three-across row. Terse by design: a 3D piece over a
+ * one-word-ish label — the PlaySetupSheet carries the details once tapped.
  */
 
-import type { ReactNode } from "react";
-import { Pressable, Text, View } from "react-native";
-import { Surface3D } from "./Surface3D";
+import { Pressable, Text } from "react-native";
+import { HomePiece } from "./HomePiece";
+import { Slab, SLAB_EDGE } from "./Slab";
+import { PICTURE_SIZE, type HomePicture } from "../lib/homeArt";
+import { HOME_NATURAL } from "../lib/layout";
 import { useLayout } from "../lib/useLayout";
-import { font, palette, radius, space } from "../theme";
+import { font, palette } from "../theme";
 
 export function ModeTile({
   label,
-  glyph,
+  picture,
   onPress,
   height,
 }: {
   label: string;
-  glyph: ReactNode;
+  picture: HomePicture;
   onPress: () => void;
-  /** Height from the hub's budget; natural size when unset. */
-  height?: number;
+  /** Height from the hub's budget. */
+  height: number;
 }) {
   const { scale } = useLayout();
-  const natural = Math.round(96 * scale);
-  const h = height ?? natural;
-  // Glyph well and label ride the tile so a compressed row stays legible
-  // rather than letting fixed-size art crowd out the word beneath it.
-  const k = h / natural;
-  const well = Math.round(Math.max(20, 32 * scale * k));
-  const lbl = Math.round(Math.max(11, Math.min(17, 13 * scale * k)));
+  const k = height / HOME_NATURAL.tile;
+  const edge = Math.round(SLAB_EDGE * Math.min(scale, k));
+  const text = Math.max(11, Math.min(17, 13.5 * k));
+  const foot = Math.round(8 * k);
+  // The picture takes what the label leaves, so a squeezed row shrinks the art
+  // rather than pressing it against the word.
+  const [w, h] = PICTURE_SIZE[picture];
+  const room = height - edge - foot - text * 1.3 - 2;
+  const width = Math.min(74 * k, (room * w) / h);
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={{ flex: 1 }}>
       {({ pressed }) => (
-        <Surface3D
-          rad={radius.lg}
+        <Slab
+          edge={edge}
           pressed={pressed}
-          faceStyle={{ height: h - 3, alignItems: "center", justifyContent: "center", gap: Math.round(space.sm * k) }}
+          faceStyle={{ height: height - edge, alignItems: "center", justifyContent: "flex-end", paddingBottom: foot, paddingHorizontal: 6 }}
         >
-          <View style={{ height: well, alignItems: "center", justifyContent: "center" }}>{glyph}</View>
-          <Text numberOfLines={1} style={{ fontFamily: font.semibold, fontSize: lbl, color: palette.porcelain }}>
+          <HomePiece name={picture} width={width} style={{ marginBottom: 2 }} />
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}
+            style={{ fontFamily: font.semibold, fontSize: text, color: palette.porcelain }}
+          >
             {label}
           </Text>
-        </Surface3D>
+        </Slab>
       )}
     </Pressable>
   );

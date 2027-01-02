@@ -23,13 +23,10 @@ import { FrenzyGameScreen } from "../screens/FrenzyGameScreen";
 import { LobbyScreen } from "../screens/LobbyScreen";
 import { OnlineGameScreen } from "../screens/OnlineGameScreen";
 import { SettingsScreen } from "../screens/SettingsScreen";
-import { ProfileScreen } from "../screens/ProfileScreen";
 import { ShopScreen } from "../screens/ShopScreen";
 import { HowToPlayScreen } from "../screens/HowToPlayScreen";
 import { AccountScreen } from "../screens/AccountScreen";
 import { FriendsScreen } from "../screens/FriendsScreen";
-import { AddFriendScreen } from "../screens/AddFriendScreen";
-import { PlayerProfileScreen } from "../screens/PlayerProfileScreen";
 import { TabDock } from "./TabDock";
 import { stackShowsDock } from "../lib/tabs";
 import { getBackInterceptor, useNav, type ScreenName } from "../store/navStore";
@@ -42,13 +39,10 @@ const SCREENS: Partial<Record<ScreenName, ComponentType>> = {
   lobby: LobbyScreen,
   onlineGame: OnlineGameScreen,
   settings: SettingsScreen,
-  profile: ProfileScreen,
   shop: ShopScreen,
   howToPlay: HowToPlayScreen,
   account: AccountScreen,
   friends: FriendsScreen,
-  addFriend: AddFriendScreen,
-  playerProfile: PlayerProfileScreen,
 };
 
 export function ScreenStack() {

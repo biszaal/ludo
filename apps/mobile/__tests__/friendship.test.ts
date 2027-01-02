@@ -7,12 +7,12 @@
 import { describe, expect, it } from "vitest";
 import {
   acceptedFriendIds,
-  formatRecord,
   incomingRequests,
   isOnline,
   onlineFriendCount,
   outgoingRequests,
   PRESENCE_TTL_MS,
+  publicRecord,
   relationshipTo,
   sortFriendsByPresence,
   type FriendshipRow,
@@ -143,14 +143,17 @@ describe("onlineFriendCount", () => {
   });
 });
 
-describe("formatRecord", () => {
+describe("publicRecord", () => {
+  const record = (games_played: number, games_won: number) => publicRecord({ games_played, games_won });
+
   it("hides the record until there's enough of one to show", () => {
-    expect(formatRecord(4, 4)).toBeNull();
-    expect(formatRecord(0, 0)).toBeNull();
+    expect(record(4, 4)).toBeNull();
+    expect(record(0, 0)).toBeNull();
+    expect(publicRecord(undefined)).toBeNull();
   });
 
   it("states played and won — never a loss count", () => {
-    expect(formatRecord(31, 12)).toBe("31 played · 12 wins");
-    expect(formatRecord(5, 1)).toBe("5 played · 1 win");
+    expect(record(31, 12)).toEqual({ games: 31, wins: 12 });
+    expect(record(5, 1)).toEqual({ games: 5, wins: 1 });
   });
 });

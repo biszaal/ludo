@@ -1,92 +1,80 @@
 /**
- * Friends — accept incoming requests, track ones you've sent, see who's around,
- * and (when you're in a room) invite them to join. You add people from the
- * lobby, the results screen, or the Add Friend screen (code / recent players).
- * Anonymous identities, so this is device-to-device by uid.
+ * Friends: a table with four seats, and under it everyone who could sit there.
  *
- * Online friends sort to the top: a list that is mostly grey still leads with
- * whoever you could actually play right now.
+ * Tapping a friend sits them down, and one key opens a room and invites the whole table.
+ * lib/friendTable.ts says who sits where and what the key does. Requests come first,
+ * because they wait for an answer; the friends who are online lead the list, so one that
+ * is mostly offline still starts with whoever could play right now. A player and "Add a
+ * friend" are windows over the page, so closing one always leads back to the table.
  */
 
 import { useEffect, useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { AccessibilityInfo, Platform, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { TableBackground } from "../components/TableBackground";
-import { Button } from "../components/Button";
-import { ScreenHeader } from "../components/ScreenHeader";
-import { useDockClearance } from "../components/TabDock";
+import { AddFriendWindow } from "../components/AddFriendWindow";
 import { ContentColumn } from "../components/ContentColumn";
-import { SectionLabel } from "../components/SectionLabel";
+import { AddTile, FRIEND_TILE, FRIEND_TILE_RAD, FriendTile } from "../components/FriendTile";
+import { FriendsTable, tableFit } from "../components/FriendsTable";
 import { InviteCard } from "../components/InviteCard";
-import { useReferrals } from "../store/referralStore";
-import { Surface3D } from "../components/Surface3D";
-import { AvatarGlyph } from "../components/Avatar";
-import { PeopleGlyph } from "../components/HomeGlyphs";
-import { PresenceDot } from "../components/PresenceDot";
+import { LoadFailed } from "../components/LoadFailed";
+import { PageHead, PAGE_SIDE } from "../components/PageHead";
+import { PersonRow } from "../components/PersonRow";
+import { WindowProblem } from "../components/PictureWindow";
+import { PlayerWindow } from "../components/PlayerWindow";
+import { SkeletonBlock, SkeletonGroup } from "../components/Skeleton";
+import { PlusGlyph, SmallKey } from "../components/SmallKey";
+import { TableBackground } from "../components/TableBackground";
+import { useDockClearance } from "../components/TabDock";
+import { WhiteKey } from "../components/WhiteKey";
+import { askCancel, askIgnore } from "../lib/friendQuestions";
+import { acceptedFriendIds, incomingRequests, isOnline, outgoingRequests, sortFriendsByPresence } from "../lib/friendship";
+import { friendTable, sit } from "../lib/friendTable";
+import { registerForPush } from "../lib/push";
+import { useLayout } from "../lib/useLayout";
+import { useLoadPhase } from "../lib/useLoadPhase";
+import { useMyRoom } from "../lib/useMyRoom";
+import { usePeople } from "../lib/usePeople";
 import { pollPresence, useFriends } from "../store/friendsStore";
 import { useOnlineStore } from "../store/onlineStore";
-import { registerForPush } from "../lib/push";
-import { confirm } from "../store/confirmStore";
-import { useNav } from "../store/navStore";
-import {
-  acceptedFriendIds,
-  incomingRequests,
-  isOnline,
-  outgoingRequests,
-  sortFriendsByPresence,
-} from "../lib/friendship";
-import { font, palette, radius, space } from "../theme";
-import { SkeletonBlock, SkeletonGroup, SkeletonLine } from "../components/Skeleton";
-import { LoadFailed } from "../components/LoadFailed";
-import { useLoadPhase } from "../lib/useLoadPhase";
-import { useT } from "../i18n";
-import { flagEmoji } from "../lib/flags";
+import { useReferrals } from "../store/referralStore";
+import { font, palette, shade, space } from "../theme";
+import { plural, useT } from "../i18n";
+
+/** Shorter screens than this get a smaller table. */
+const SHORT = 700;
+const COLS = 4;
+const GAP = 9;
+/** How long a word over the table stays. */
+const NOTE_MS = 2600;
 
 export function FriendsScreen() {
   const t = useT();
-  const push = useNav((s) => s.push);
+  const { width, height, maxWidth, scale } = useLayout();
+  const slim = height < SHORT;
   const userId = useFriends((s) => s.userId);
   const friendships = useFriends((s) => s.friendships);
-  const profiles = useFriends((s) => s.profiles);
   const presence = useFriends((s) => s.presence);
-  const accept = useFriends((s) => s.accept);
-  const remove = useFriends((s) => s.remove);
-  const inviteToRoom = useFriends((s) => s.inviteToRoom);
-  const stake = useOnlineStore((s) => s.stake);
-  const viewPlayer = useFriends((s) => s.viewPlayer);
-  const refresh = useFriends((s) => s.refresh);
   const loaded = useFriends((s) => s.loaded);
   const failed = useFriends((s) => s.failed);
+  const opening = useFriends((s) => s.opening);
+  const adding = useFriends((s) => s.adding);
+  const viewing = useFriends((s) => s.viewingUserId);
+  const { accept, remove, inviteToRoom, playWith, viewPlayer, closePlayer, openAdd, closeAdd } = useFriends.getState();
+  const room = useMyRoom();
+  const person = usePeople();
 
-  const roomCode = useOnlineStore((s) => s.roomCode);
-  const onlineStatus = useOnlineStore((s) => s.status);
-  const canInvite = !!roomCode && (onlineStatus === "lobby" || onlineStatus === "active");
-  // Not in a room: each friend row offers Play, which opens a free friends room
-  // and invites that friend into it. Removing a friend lives on their profile
-  // (tap the row): a destructive action shouldn't be the one thing every row
-  // leads with.
-  const canHost = !roomCode && (onlineStatus === "idle" || onlineStatus === "error");
-  const [starting, setStarting] = useState(false);
-  const playWith = async (uid: string) => {
-    if (starting) return;
-    setStarting(true);
-    try {
-      await useOnlineStore.getState().create(0);
-      const room = useOnlineStore.getState();
-      // create() reports its own failure; only a room that opened gets the invite.
-      // If the invite itself fails, the lobby's own Invite still works.
-      if (room.status === "lobby" && room.roomCode) await inviteToRoom(uid, room.roomCode, 0).catch(() => {});
-    } finally {
-      setStarting(false);
-    }
-  };
+  /** The friends tapped. Forgotten when the page closes. */
+  const [picked, setPicked] = useState<string[]>([]);
+  const [inviting, setInviting] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
 
   // Re-tick so dots go grey as heartbeats age out, not only when data arrives.
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
     void useFriends.getState().init();
-    void refresh();
+    void useFriends.getState().refresh();
     // Fresh numbers for the invite card every time Friends opens.
     void useReferrals.getState().load({ force: true });
     // Ask for notification permission here rather than at launch: this is the
@@ -98,311 +86,262 @@ export function FriendsScreen() {
     return () => {
       stopPolling();
       clearInterval(tick);
+      // A room that opens takes the player from here; the windows must not be up when
+      // they come back.
+      closePlayer();
+      closeAdd();
     };
-  }, [refresh]);
+  }, [closePlayer, closeAdd]);
+
+  useEffect(() => {
+    if (!note) return;
+    // Android reads it from the live region it is shown in.
+    if (Platform.OS === "ios") AccessibilityInfo.announceForAccessibility(note);
+    const timer = setTimeout(() => setNote(null), NOTE_MS);
+    return () => clearTimeout(timer);
+  }, [note]);
 
   const requests = incomingRequests(friendships, userId);
   const sent = outgoingRequests(friendships, userId);
-  const friendIds = sortFriendsByPresence(acceptedFriendIds(friendships, userId), presence, now);
+  const friends = sortFriendsByPresence(acceptedFriendIds(friendships, userId), presence, now);
+  const table = friendTable({ me: userId, picked, friends, room: room.code ? room.people.map((p) => p.user_id) : null });
+  const here = new Set(table.seats.flatMap((s) => (s?.here ? [s.id] : [])));
+  const inRoom = (id: string) => room.people.find((p) => p.user_id === id);
+  const isOn = (id: string) => (here.has(id) ? !!inRoom(id)?.is_connected : isOnline(presence[id], now));
 
-  const nameOf = (uid: string) => profiles[uid]?.display_name ?? t("friends.ludoPlayer");
-  const countryOf = (uid: string) => profiles[uid]?.country ?? null;
-  const avatarOf = (uid: string) => profiles[uid]?.avatar_id ?? "orbit-moss";
+  // `loaded` lives in the store and not here, so the cold wait is only the first fetch of
+  // the session: a later visit goes straight to the friends while the refresh happens.
+  const view = useLoadPhase(loaded, failed);
+  const nobody = view === "content" && friends.length === 0;
 
+  const wentWrong = (e: unknown) => (e instanceof Error ? e.message : t("common.somethingWentWrong"));
 
+  const tap = (id: string) => {
+    // While a game is being connected or played there is no table to sit down at.
+    if (!room.canHost && !room.waiting) return void viewPlayer(id);
+    if (here.has(id)) return setNote(t("friends.alreadyInRoom", { name: person(id).name }));
+    const next = sit(table.picked, id, table.free);
+    if (next === "full") return setNote(t("friends.allSeatsTaken"));
+    setNote(null);
+    setProblem(null);
+    setPicked(next);
+  };
+
+  /** Answering a request. If it doesn't get through, the row is still there and says why. */
+  const attempt = (action: Promise<void>) => {
+    setProblem(null);
+    void action.catch((e: unknown) => setProblem(wentWrong(e)));
+  };
+
+  const play = async () => {
+    setProblem(null);
+    await playWith(table.picked);
+    const { status, error } = useOnlineStore.getState();
+    if (status === "error") setProblem(error);
+  };
+
+  const invite = async () => {
+    const ids = table.picked;
+    setProblem(null);
+    setInviting(true);
+    const answers = await Promise.all(
+      ids.map((id) =>
+        inviteToRoom(id, room.code!, room.stake).then(
+          () => null,
+          wentWrong,
+        ),
+      ),
+    );
+    setInviting(false);
+    // Whoever could not be invited stays seated, to be tried again.
+    setPicked(ids.filter((_, i) => answers[i] !== null));
+    setProblem(answers.find((a) => a !== null) ?? null);
+    const went = ids.filter((_, i) => answers[i] === null);
+    if (went.length > 0) setNote(went.length === 1 ? t("friends.invitationSent", { name: person(went[0]!).name }) : t("friends.invitationsSent"));
+  };
+
+  const [a = "", b = ""] = table.picked.map((id) => person(id).name);
+  const pick = (one: string, two: string, three: string) => [one, two, three][table.picked.length - 1] ?? "";
+  const keyHeight = Math.round((slim ? 61 : 69) * scale);
+  const key = () => {
+    if (view !== "content") return null;
+    const size = { height: keyHeight, scale };
+    switch (table.key) {
+      case "add":
+        return <TableKey {...size} title={t("friends.addFriend")} detail={t("friends.tableSeatsFour")} onPress={() => openAdd()} />;
+      case "play":
+        return (
+          <TableKey
+            {...size}
+            title={pick(t("friends.playA11y", { name: a }), t("friends.playWithTwo", { a, b }), t("friends.playWithThree"))}
+            detail={plural("friends.sendInvites_one", "friends.sendInvites_other", table.picked.length)}
+            working={opening}
+            disabled={!room.canHost}
+            onPress={() => void play()}
+          />
+        );
+      case "invite":
+        return (
+          <TableKey
+            {...size}
+            title={pick(t("friends.inviteName", { name: a }), t("friends.inviteTwo", { a, b }), t("friends.inviteThree"))}
+            detail={t("friends.toYourRoom", { code: room.code ?? "" })}
+            working={inviting}
+            onPress={() => void invite()}
+          />
+        );
+      default:
+        return (
+          <Text maxFontSizeMultiplier={1.4} style={{ fontFamily: font.semibold, fontSize: 15 * scale, color: "#C9D1DE", textAlign: "center" }}>
+            {table.key === "full" ? t("friends.roomIsFull", { code: room.code ?? "" }) : room.code ? t("friends.tapToInvite", { code: room.code }) : t("friends.tapToSit")}
+          </Text>
+        );
+    }
+  };
+
+  const across = Math.min(width, maxWidth ?? width);
+  const tile = Math.floor((across - PAGE_SIDE * 2 - GAP * (COLS - 1)) / COLS);
   const dockPad = useDockClearance();
 
-  // `loaded` lives on the module-level store, not in this component, so the
-  // cold wait is only the first fetch of the session: a later remount reads it
-  // true and goes straight to the rows while the refresh happens underneath.
-  const view = useLoadPhase(loaded, failed);
-
-  // No bottom edge: the dock floats over this screen and pays that inset
-  // itself. The scroll content buys its own room back with dockClearance.
+  // No bottom edge: the dock floats over this screen and pays that inset itself. The
+  // scrolling part buys its own room back with dockClearance.
   return (
     <SafeAreaView edges={["top", "left", "right"]} style={{ flex: 1, backgroundColor: palette.tableBlue }}>
       <TableBackground />
-      <ScreenHeader title={t("friends.title")} back={false} />
+      <ContentColumn style={{ flex: 1, paddingTop: space.sm }}>
+        <PageHead title={t("friends.title")}>
+          <SmallKey label={t("common.add")} spoken={t("friends.addFriend")} icon={<PlusGlyph size={14 * scale} />} height={35} textSize={15} scale={scale} onPress={() => openAdd()} />
+        </PageHead>
 
-      <ScrollView contentContainerStyle={{ paddingTop: space.lg, paddingBottom: space.xxl + dockPad, alignItems: "center" }}>
-        <ContentColumn style={{ paddingHorizontal: space.xl, gap: space.xl }}>
-        {canInvite ? (
-          <Text style={{ fontFamily: font.regular, fontSize: 13, color: palette.mutedSteel }}>
-            You're in room {roomCode} — invite a friend to join.
-          </Text>
-        ) : null}
-
-        <InviteCard />
-
-        <Button label={t("friends.addFriend")} onPress={() => push("addFriend")} />
-
-        {/* Incoming requests */}
-        {requests.length > 0 ? (
-          <View style={{ gap: space.sm }}>
-            <SectionLabel>{`Requests (${requests.length})`}</SectionLabel>
-            {requests.map((r) => (
-              <Row
-                key={r.id}
-                name={nameOf(r.requester_user_id)}
-                country={countryOf(r.requester_user_id)}
-                avatar={avatarOf(r.requester_user_id)}
-                onPress={() => void viewPlayer(r.requester_user_id)}
-              >
-                <Button compact label={t("common.accept")} onPress={() => void accept(r.id)} />
-                <Button
-                  compact
-                  label={t("common.ignore")}
-                  variant="ghost"
-                  onPress={() =>
-                    void (async () => {
-                      const name = nameOf(r.requester_user_id);
-                      const ok = await confirm({
-                        title: `Ignore ${name}?`,
-                        message: t("friends.cancelRequestBody"),
-                        confirmLabel: t("common.ignore"),
-                        destructive: true,
-                      });
-                      if (ok) await remove(r.id);
-                    })()
-                  }
-                />
-              </Row>
-            ))}
-          </View>
-        ) : null}
-
-        {/* Requests I sent — cancellable */}
-        {sent.length > 0 ? (
-          <View style={{ gap: space.sm }}>
-            <SectionLabel>{`Sent (${sent.length})`}</SectionLabel>
-            {sent.map((r) => (
-              <Row
-                key={r.id}
-                name={nameOf(r.addressee_user_id)}
-                country={countryOf(r.addressee_user_id)}
-                avatar={avatarOf(r.addressee_user_id)}
-                onPress={() => void viewPlayer(r.addressee_user_id)}
-              >
-                <Text style={{ fontFamily: font.regular, fontSize: 13, color: palette.mutedSteel }}>{t("friends.pending")}</Text>
-                <TextLink
-                  label={t("common.cancel")}
-                  onPress={() =>
-                    void (async () => {
-                      const ok = await confirm({
-                        title: t("friends.cancelRequestTitle"),
-                        message: `${nameOf(r.addressee_user_id)} won't see it. You can send it again any time.`,
-                        confirmLabel: t("friends.cancelRequest"),
-                        cancelLabel: t("common.keepIt"),
-                      });
-                      if (ok) await remove(r.id);
-                    })()
-                  }
-                />
-              </Row>
-            ))}
-          </View>
-        ) : null}
-
-        {/* Friends */}
-        <View style={{ gap: space.sm }}>
-          {/* No count until the list is actually in hand. "(0)" over a shimmer
-              is the last fragment of the original defect — and to a screen
-              reader it may be the only part of this section that gets read. */}
-          <SectionLabel>{view === "content" ? t("friends.yourFriendsCount", { count: friendIds.length }) : t("friends.yourFriends")}</SectionLabel>
-          {view === "hidden" ? null : view === "stalled" ? (
-            <LoadFailed
-              message={t("friends.loadFailed")}
-              // init(), not refresh(): the likeliest way to reach this card is
-              // ensureSignedIn() throwing, which leaves init returning before
-              // it ever calls refresh — retrying refresh alone would fail the
-              // same way forever. init redoes the sign-in, and falls through to
-              // a refresh when that was the half that failed.
-              onRetry={() => void useFriends.getState().init()}
-            />
-          ) : view === "skeleton" ? (
-            <SkeletonGroup label={t("friends.loadingFriends")} style={{ gap: space.sm }}>
-              {[0, 1, 2].map((i) => (
-                // Geometry copied from <Row> below: edge={2}, padding space.md,
-                // space.sm between the identity half and the actions, space.md
-                // inside the identity half, a 36pt avatar and ONE 15pt name
-                // line. A taller block or a second caption line would make the
-                // list jump when the real rows land.
-                <Surface3D
-                  key={`sk-${i}`}
-                  edge={2}
-                  faceStyle={{ flexDirection: "row", alignItems: "center", gap: space.sm, padding: space.md }}
-                >
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flex: 1 }}>
-                    <SkeletonBlock width={36} height={36} rad={radius.pill} index={i} />
-                    <View style={{ flex: 1 }}>
-                      <SkeletonLine width="60%" size={15} index={i} />
-                    </View>
-                  </View>
-                  {/* A friend row's action is <TextLink> — a 32pt pill — not a
-                      Button, unless you happen to be in a room. Standing in at
-                      a Button's 44 would be right for the rarer case and 12pt
-                      wrong for the one a player is almost always in, so this
-                      matches the pill: 32 tall, and about the width "Play"
-                      takes at 13pt plus its 12pt side padding. */}
-                  <SkeletonBlock width={58} height={32} rad={radius.pill} index={i + 1} />
-                </Surface3D>
-              ))}
-            </SkeletonGroup>
-          ) : friendIds.length === 0 ? (
-            <Surface3D faceStyle={{ padding: space.lg, gap: space.sm, alignItems: "center" }}>
-              <PeopleGlyph size={36} />
-              <Text style={{ fontFamily: font.semibold, fontSize: 15, color: palette.porcelain }}>{t("friends.noFriendsYet")}</Text>
-              <Text style={{ fontFamily: font.regular, fontSize: 13, color: palette.mutedSteel, textAlign: "center" }}>
-                Share your friend code, or add someone you've played with — tap “Add a friend” above.
-              </Text>
-            </Surface3D>
-          ) : (
-            friendIds.map((uid) => (
-              <Row
-                key={uid}
-                name={nameOf(uid)}
-                country={countryOf(uid)}
-                avatar={avatarOf(uid)}
-                online={isOnline(presence[uid], now)}
-                onPress={() => void viewPlayer(uid)}
-              >
-                {canInvite ? (
-                  <Button compact label={t("common.invite")} onPress={() => void inviteToRoom(uid, roomCode!, stake)} />
-                ) : canHost ? (
-                  <TextLink
-                    strong
-                    label={t("friends.play")}
-                    a11yLabel={t("friends.playA11y", { name: nameOf(uid) })}
-                    disabled={starting}
-                    onPress={() => void playWith(uid)}
-                  />
-                ) : null}
-              </Row>
-            ))
-          )}
+        <View style={{ marginTop: -8 }}>
+          <FriendsTable
+            k={tableFit({ width: across, slim, scale })}
+            seats={table.seats}
+            person={person}
+            isOn={isOn}
+            isBot={(id) => !!inRoom(id)?.is_bot}
+            nobody={nobody}
+            note={note}
+            onSee={(id) => void viewPlayer(id)}
+            onAdd={() => openAdd()}
+          />
+        </View>
+        <View style={{ marginTop: 4, marginHorizontal: PAGE_SIDE, gap: 6 }}>
+          <WindowProblem scale={scale}>{problem}</WindowProblem>
+          <View style={{ minHeight: keyHeight, justifyContent: "center" }}>{key()}</View>
         </View>
 
-        <Text style={{ fontFamily: font.regular, fontSize: 12, color: palette.mutedSteel, textAlign: "center" }}>
-          Invites reach you even when the app is closed, if you allow notifications.
-        </Text>
+        <View
+          style={{
+            flex: 1,
+            marginTop: slim ? 6 : 10,
+            borderTopLeftRadius: 26,
+            borderTopRightRadius: 26,
+            overflow: "hidden",
+            backgroundImage: "linear-gradient(#2A3242, #191E27)",
+            borderTopWidth: 2,
+            borderTopColor: "rgba(255,255,255,0.16)",
+          }}
+        >
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingTop: slim ? 11 : 13, paddingHorizontal: PAGE_SIDE, paddingBottom: space.lg + dockPad }}>
+            {requests.map((r) => {
+              const who = person(r.requester_user_id);
+              return (
+                <PersonRow key={r.id} person={who} medal={46} detail={t("friends.wantsFriends")} tone="gold" scale={scale} onOpen={() => void viewPlayer(who.id)}>
+                  <SmallKey tone="onGold" label={t("common.accept")} spoken={`${t("common.accept")}, ${who.name}`} scale={scale} onPress={() => attempt(accept(r.id))} />
+                  <SmallKey
+                    tone="dark"
+                    label={t("common.ignore")}
+                    spoken={`${t("common.ignore")}, ${who.name}`}
+                    scale={scale}
+                    onPress={() => void askIgnore(who.name).then((yes) => (yes ? attempt(remove(r.id)) : undefined))}
+                  />
+                </PersonRow>
+              );
+            })}
+
+            {view === "stalled" ? (
+              <LoadFailed
+                message={t("friends.loadFailed")}
+                // init(), not refresh(): the likeliest way to reach this card is a sign-in
+                // that threw, which only init redoes. It goes on to a refresh when that was
+                // the half that failed.
+                onRetry={() => void useFriends.getState().init()}
+              />
+            ) : view === "skeleton" ? (
+              <SkeletonGroup label={t("friends.loadingFriends")} style={{ flexDirection: "row", gap: GAP }}>
+                {Array.from({ length: COLS }, (_, i) => (
+                  <SkeletonBlock key={i} width={tile} height={FRIEND_TILE * scale} rad={FRIEND_TILE_RAD} index={i} style={{ backgroundColor: "rgba(255,255,255,0.08)" }} />
+                ))}
+              </SkeletonGroup>
+            ) : friends.length > 0 ? (
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: GAP }}>
+                {friends.map((id) => (
+                  <FriendTile
+                    key={id}
+                    person={person(id)}
+                    online={isOn(id)}
+                    seated={here.has(id) || table.picked.includes(id)}
+                    here={here.has(id)}
+                    width={tile}
+                    scale={scale}
+                    onPress={() => tap(id)}
+                    onSee={() => void viewPlayer(id)}
+                  />
+                ))}
+                <AddTile width={tile} scale={scale} onPress={() => openAdd()} />
+              </View>
+            ) : null}
+
+            {sent.map((r) => {
+              const who = person(r.addressee_user_id);
+              return (
+                <PersonRow key={r.id} person={who} medal={40} detail={t("friends.notAnswered")} tone="tile" faded scale={scale} onOpen={() => void viewPlayer(who.id)}>
+                  <SmallKey
+                    tone="dark"
+                    label={t("common.cancel")}
+                    spoken={`${t("friends.cancelRequest")}, ${who.name}`}
+                    scale={scale}
+                    onPress={() => void askCancel(who.name).then((yes) => (yes ? attempt(remove(r.id)) : undefined))}
+                  />
+                </PersonRow>
+              );
+            })}
+
+            <InviteCard scale={scale} />
+            <Text maxFontSizeMultiplier={1.4} style={{ fontFamily: font.regular, fontSize: 12.5 * scale, color: palette.mutedSteel, textAlign: "center", paddingHorizontal: 12 }}>
+              {t("friends.whenClosed")}
+            </Text>
+          </ScrollView>
+        </View>
       </ContentColumn>
-      </ScrollView>
+
+      {adding ? <AddFriendWindow onClose={closeAdd} /> : null}
+      {viewing ? <PlayerWindow key={viewing} userId={viewing} onClose={closePlayer} /> : null}
     </SafeAreaView>
   );
 }
 
-/** Minimum width the identity half keeps before the actions give up and wrap
- *  onto their own line. Two actions plus an avatar plus a name do not fit on a
- *  small phone (or at a large text size); rather than shave the name down to an
- *  ellipsis, the row becomes two lines and everything stays readable. */
-const IDENTITY_MIN = 150;
-
-/** One player row: avatar (with an optional presence dot), name, then actions.
- *  The row itself opens the public profile; the action buttons sit outside the
- *  Pressable so tapping Accept never also navigates. Actions are grouped so
- *  they wrap as a pair — never one button stranded on a line of its own. */
-function Row({
-  name,
-  country = null,
-  avatar,
-  online,
-  onPress,
-  children,
-}: {
-  name: string;
-  /** ISO country for the flag before the name (0083). */
-  country?: string | null;
-  avatar: string;
-  online?: boolean;
+interface TableKeyProps {
+  title: string;
+  detail: string;
+  height: number;
+  scale: number;
+  working?: boolean;
+  disabled?: boolean;
   onPress: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <Surface3D
-      edge={2}
-      faceStyle={{
-        flexDirection: "row",
-        flexWrap: "wrap",
-        alignItems: "center",
-        // Only bites on a wrapped second line: on one line the identity half
-        // has already grown into the slack, so there is nothing left to justify.
-        justifyContent: "flex-end",
-        gap: space.sm,
-        padding: space.md,
-      }}
-    >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`View ${name}'s profile`}
-        onPress={onPress}
-        style={({ pressed }) => ({
-          flexDirection: "row",
-          alignItems: "center",
-          gap: space.md,
-          flexGrow: 1,
-          flexShrink: 1,
-          flexBasis: IDENTITY_MIN,
-          opacity: pressed ? 0.85 : 1,
-        })}
-      >
-        <View>
-          <AvatarGlyph id={avatar} size={36} />
-          {online !== undefined ? <PresenceDot online={online} /> : null}
-        </View>
-        <Text
-          style={{ flexShrink: 1, fontFamily: font.semibold, fontSize: 15, color: palette.porcelain }}
-          numberOfLines={1}
-        >
-          {flagEmoji(country) ? `${flagEmoji(country)} ` : ""}
-          {name}
-        </Text>
-      </Pressable>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-        {children}
-      </View>
-    </Surface3D>
-  );
 }
 
-/** Quiet secondary action as a bordered ghost chip (44pt tap target). */
-/** The row's 32pt pill action. `strong` is the inviting one (Play): bright label
- *  and edge, same geometry, so the skeleton rows still match. */
-function TextLink({
-  label,
-  onPress,
-  strong = false,
-  a11yLabel,
-  disabled = false,
-}: {
-  label: string;
-  onPress: () => void;
-  strong?: boolean;
-  a11yLabel?: string;
-  disabled?: boolean;
-}) {
+/** The white key under the table, with a line about what it does. */
+function TableKey({ title, detail, height, scale, working, disabled, onPress }: TableKeyProps) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={a11yLabel ?? label}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      hitSlop={6}
-      style={({ pressed }) => ({
-        minHeight: 32,
-        paddingHorizontal: space.md,
-        borderRadius: 999,
-        borderWidth: 1,
-        borderColor: strong ? palette.mutedSteel : palette.hairline,
-        backgroundColor: strong ? palette.liftedSlate : undefined,
-        alignItems: "center",
-        justifyContent: "center",
-        opacity: disabled ? 0.5 : pressed ? 0.7 : 1,
-      })}
-    >
-      <Text style={{ fontFamily: strong ? font.semibold : font.medium, fontSize: 13, color: strong ? palette.porcelain : palette.mutedSteel }}>
-        {label}
+    <WhiteKey height={height} label={`${title}. ${detail}`} working={working} disabled={disabled} onPress={onPress}>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} maxFontSizeMultiplier={1.15} style={{ fontFamily: font.display, fontSize: 19 * scale, color: palette.feltCharcoal }}>
+        {title}
       </Text>
-    </Pressable>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={1.15} style={{ fontFamily: font.medium, fontSize: 13 * scale, color: shade(palette.feltCharcoal, 0.35) }}>
+        {detail}
+      </Text>
+    </WhiteKey>
   );
 }

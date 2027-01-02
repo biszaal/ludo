@@ -129,10 +129,9 @@ export function railedBoardSize(columnWidth: number, freeHeight: number): number
  * did not fit, so the dock slid under the fold and the hub stopped being a hub.
  *
  * Instead, budget it. The furniture is elastic and the still-life takes what is
- * left, so the whole thing lands inside the window on any screen. Degradation
- * has a deliberate order: full size first, then the friends-online line (the
- * one row carrying no tap target), then a single compression factor across the
- * rest — floored per piece so nothing shrinks below a comfortable touch target.
+ * left, so the whole thing lands inside the window on any screen: full size
+ * where there is room, and otherwise one compression factor across it, floored
+ * per piece so nothing shrinks below a comfortable touch target.
  * A tall screen runs the same machinery in reverse, growing the furniture a
  * little rather than stranding acres of felt around a floating board.
  */
@@ -142,19 +141,22 @@ export const HOME_NATURAL = {
   /** Wallet pills / profile chip row — a tap target, so never compressed. */
   header: 44,
   headerPad: 12,
-  chest: 48,
-  /** PLAY, including its 4pt under-edge. */
-  cta: 64,
-  presence: 18,
-  tile: 96,
-  dock: 64,
+  /** Heights from here down include the piece's under-edge. */
+  chest: 60,
+  cta: 65,
+  tile: 104,
+  dock: 68,
   gap: 8,
 } as const;
+
+/** Gaps in the tower: the hero's top pad, chest to hero, hero to PLAY, the tiles'
+ *  top pad, and the dock's top and bottom pads. */
+const HOME_GAPS = 6;
 
 /** Per-piece floors. Interactive rows stay at/above a comfortable target. */
 const HOME_FLOOR = {
   headerPad: 6,
-  chest: 34,
+  chest: 36,
   cta: 48,
   tile: 62,
   dock: 46,
@@ -188,8 +190,6 @@ export interface HomeMetrics {
   headerPad: number;
   chest: number;
   cta: number;
-  /** 0 when the line has been dropped to buy the still-life its floor. */
-  presence: number;
   tile: number;
   dock: number;
   gap: number;
@@ -208,45 +208,34 @@ export function homeMetrics(available: number, scale = 1): HomeMetrics {
     headerPad: HOME_NATURAL.headerPad * scale,
     chest: HOME_NATURAL.chest * scale,
     cta: HOME_NATURAL.cta * scale,
-    presence: HOME_NATURAL.presence * scale,
     tile: HOME_NATURAL.tile * scale,
     dock: HOME_NATURAL.dock * scale,
     gap: HOME_NATURAL.gap * scale,
   };
   const heroMin = HERO_MIN * scale;
 
-  // Gaps in the tower: hero's top pad, chest→hero, hero→PLAY, PLAY→presence,
-  // tiles' top pad, dock's top and bottom pads.
-  const gaps = (withPresence: boolean) => (withPresence ? 7 : 6);
-  const sum = (k: number, presence: number) =>
+  const sum = (k: number) =>
     nat.header +
     Math.max(HOME_FLOOR.headerPad, nat.headerPad * k) +
-    gaps(presence > 0) * Math.max(HOME_FLOOR.gap, nat.gap * k) +
+    HOME_GAPS * Math.max(HOME_FLOOR.gap, nat.gap * k) +
     Math.max(HOME_FLOOR.chest, nat.chest * k) +
     Math.max(HOME_FLOOR.cta, nat.cta * k) +
-    presence +
     Math.max(HOME_FLOOR.tile, nat.tile * k) +
     Math.max(HOME_FLOOR.dock, nat.dock * k);
 
   // Unmeasured (first frame): natural size, corrected on the layout pass.
-  const room = Number.isFinite(available) && available > 0 ? available : sum(1, nat.presence) + heroMin;
+  const room = Number.isFinite(available) && available > 0 ? available : sum(1) + heroMin;
 
-  let presence = nat.presence;
+  // The header row is left out of both sums: 44pt is a floor, not a preference.
+  const springy = sum(1) - nat.header;
+  const slack = room - sum(1);
   let k = 1;
-  const slack = room - sum(1, presence);
   if (slack < heroMin) {
-    // 1. The friends line goes first — it is the only row with nothing to tap.
-    presence = 0;
-    if (room - sum(1, presence) < heroMin) {
-      // 2. Compress the rest. The header row is excluded: 44pt is a floor, not
-      //    a preference. Solved against the uncompressed springy total, then
-      //    re-summed, because the per-piece floors bend the result upward.
-      const springy = sum(1, presence) - nat.header;
-      k = Math.min(1, Math.max(K_MIN, (room - heroMin - nat.header) / springy));
-    }
+    // Too short: compress. Solved against the uncompressed springy total, then
+    // re-summed, because the per-piece floors bend the result upward.
+    k = Math.min(1, Math.max(K_MIN, (room - heroMin - nat.header) / springy));
   } else if (slack > HERO_MAX * scale) {
-    // 3. Room to spare: grow the furniture rather than the felt.
-    const springy = sum(1, presence) - nat.header;
+    // Room to spare: grow the furniture rather than the felt.
     k = Math.min(K_MAX, 1 + (slack - HERO_MAX * scale) / springy);
   }
 
@@ -254,7 +243,6 @@ export function homeMetrics(available: number, scale = 1): HomeMetrics {
     headerPad: Math.round(Math.max(HOME_FLOOR.headerPad, nat.headerPad * k)),
     chest: Math.round(Math.max(HOME_FLOOR.chest, nat.chest * k)),
     cta: Math.round(Math.max(HOME_FLOOR.cta, nat.cta * k)),
-    presence: Math.round(presence),
     tile: Math.round(Math.max(HOME_FLOOR.tile, nat.tile * k)),
     dock: Math.round(Math.max(HOME_FLOOR.dock, nat.dock * k)),
     gap: Math.round(Math.max(HOME_FLOOR.gap, nat.gap * k)),
@@ -266,8 +254,5 @@ export function homeMetrics(available: number, scale = 1): HomeMetrics {
 
 /** Everything in the tower except the still-life — what `hero` is the rest of. */
 export function homeFurniture(m: HomeMetrics): number {
-  const gaps = m.presence > 0 ? 7 : 6;
-  return (
-    HOME_NATURAL.header + m.headerPad + gaps * m.gap + m.chest + m.cta + m.presence + m.tile + m.dock
-  );
+  return HOME_NATURAL.header + m.headerPad + HOME_GAPS * m.gap + m.chest + m.cta + m.tile + m.dock;
 }

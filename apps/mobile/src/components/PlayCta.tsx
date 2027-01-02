@@ -1,17 +1,21 @@
 /**
- * The hub's one dominant CTA: a big raised Porcelain piece with a two-line
- * label (PLAY over the mode + stake). Same depth recipe as Button — face over
- * a darker under-edge; pressing seats it without changing total height.
+ * The hub's one dominant button, and Quick match's: the thick white key with a
+ * two-line label (PLAY over the mode + stake).
  */
 
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { CoinGlyph } from "./CoinsPill";
+import { WhiteKey } from "./WhiteKey";
 import { formatCompact } from "../lib/format";
 import { useLayout } from "../lib/useLayout";
-import { playSound } from "../lib/sound";
-import { tapLight } from "../lib/haptics";
-import { depth, font, palette, radius, shade, space } from "../theme";
-import { useT } from "../i18n";
+import { HOME_NATURAL } from "../lib/layout";
+import { font, palette, shade } from "../theme";
+import { joinsLetters, useLocale, useT } from "../i18n";
+
+/** Two lines in a key of fixed height leave little room for larger system text. */
+const MAX_TEXT = 1.1;
+/** For scripts with taller lines, so the word keeps off the key's edges. */
+const TALL_SCRIPT = 0.84;
 
 interface PlayCtaProps {
   onPress: () => void;
@@ -19,83 +23,44 @@ interface PlayCtaProps {
   stake: number;
   /** A match is being found — label swaps and presses are ignored. */
   busy?: boolean;
-  /** Total height (face + under-edge) from the hub's budget. Unset — as in the
-   *  quick-setup sheet — keeps the natural size the piece has always had. */
-  height?: number;
+  /** Total height (face + under-edge) from the budget of the screen it is on. */
+  height: number;
 }
 
 export function PlayCta({ onPress, stake, busy = false, height }: PlayCtaProps) {
   const t = useT();
+  const joined = joinsLetters(useLocale((s) => s.locale));
   const { scale } = useLayout();
-  const face = palette.porcelain;
-  const edge = shade(face, -0.45);
   // The type rides the piece: a budget that squeezes PLAY shrinks its label in
   // step, so the word never crowds the two edges it sits between.
-  const natural = Math.round(60 * scale) + depth.edge;
-  const k = (height ?? natural) / natural;
-  const title = Math.round(Math.max(16, Math.min(30, 22 * scale * k)));
-  const sub = Math.round(Math.max(10, Math.min(15, 12 * scale * k)));
+  const k = height / Math.round(HOME_NATURAL.cta * scale);
+  const title = Math.round(Math.max(16, Math.min(33, 25 * scale * k)));
+  const sub = Math.round(Math.max(10, Math.min(17, 13 * scale * k)));
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={busy ? t("match.finding") : t("home.playA11y", { coins: stake })}
+    <WhiteKey
+      height={height}
+      rad={22}
+      label={busy ? t("match.finding") : t("home.playA11y", { coins: stake })}
       onPress={() => {
         if (!busy) onPress();
       }}
-      onPressIn={() => {
-        playSound("tap");
-        tapLight();
-      }}
     >
-      {({ pressed }) => {
-        const down = pressed && !busy;
-        return (
-          <View
-            style={{
-              borderRadius: radius.lg,
-              backgroundColor: edge,
-              paddingBottom: down ? 1 : depth.edge,
-              marginTop: down ? depth.edge - 1 : 0,
-              ...depth.shadow,
-            }}
-          >
-            <View
-              style={{
-                // Height, not minHeight, once budgeted: a minimum would win over
-                // the budget on a short screen and put the tower back over the fold.
-                height: height === undefined ? undefined : height - depth.edge,
-                minHeight: height === undefined ? Math.round(60 * scale) : undefined,
-                borderRadius: radius.lg,
-                alignItems: "center",
-                justifyContent: "center",
-                backgroundColor: face,
-                borderTopWidth: 1,
-                borderTopColor: "rgba(255,255,255,0.6)",
-                paddingHorizontal: space.xl,
-                paddingVertical: space.sm,
-                gap: 2,
-              }}
-            >
-              <Text style={{ fontFamily: font.display, fontSize: title, color: palette.feltCharcoal, letterSpacing: 1 }}>
-                {busy ? "FINDING…" : "PLAY"}
-              </Text>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-                <Text style={{ fontFamily: font.medium, fontSize: sub, color: shade(palette.feltCharcoal, 0.35) }}>
-                  {busy ? t("match.lookingForOpponents") : `${t("home.quickMatch")} ·`}
-                </Text>
-                {!busy && (
-                  <>
-                    <CoinGlyph size={sub} />
-                    <Text style={{ fontFamily: font.mono, fontSize: sub, color: shade(palette.feltCharcoal, 0.35) }}>
-                      {formatCompact(stake)}
-                    </Text>
-                  </>
-                )}
-              </View>
-            </View>
-          </View>
-        );
-      }}
-    </Pressable>
+      <Text maxFontSizeMultiplier={MAX_TEXT} style={{ fontFamily: font.display, fontSize: joined ? Math.round(title * TALL_SCRIPT) : title, color: palette.feltCharcoal, letterSpacing: joined ? 0 : 1 }}>
+        {t(busy ? "home.finding" : "home.play").toUpperCase()}
+      </Text>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+        <Text maxFontSizeMultiplier={MAX_TEXT} style={{ fontFamily: font.medium, fontSize: sub, color: shade(palette.feltCharcoal, 0.35) }}>
+          {busy ? t("match.lookingForOpponents") : `${t("home.quickMatch")} ·`}
+        </Text>
+        {!busy && (
+          <>
+            <CoinGlyph size={Math.round(sub * 1.25)} />
+            <Text maxFontSizeMultiplier={MAX_TEXT} style={{ fontFamily: font.mono, fontSize: sub, color: shade(palette.feltCharcoal, 0.35) }}>
+              {formatCompact(stake)}
+            </Text>
+          </>
+        )}
+      </View>
+    </WhiteKey>
   );
 }

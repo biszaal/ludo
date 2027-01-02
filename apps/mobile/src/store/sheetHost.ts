@@ -1,8 +1,8 @@
 /**
  * Where bottom sheets actually get rendered.
  *
- * A sheet is declared next to the state that opens it — the Shop's buy sheet
- * inside CosmeticsBrowser, the gem store inside whichever row offered it. That
+ * A sheet is declared next to the state that opens it — the Shop's buy window
+ * inside ShopBrowser, the gem store inside whichever row offered it. That
  * is the right place to WRITE one and the wrong place to DRAW one: React Native
  * has no `position: fixed`, so an absolutely positioned overlay is laid out
  * against its parent's box. Declared inside a ScrollView's content, the Shop's

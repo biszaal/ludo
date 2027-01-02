@@ -23,7 +23,7 @@ export function codeFromUrl(raw: string | null): string | null {
 /** The friend-code alphabet (0015): no O/0/I/1. */
 const FRIEND_CODE = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/;
 /** A friend's landing link. The site sends a new player to the store with the
- *  code in the install referrer; the app, if installed, opens Add Friend. */
+ *  code in the install referrer; the app, if installed, opens "Add a friend". */
 export function friendInviteUrl(code: string): string {
   const normalized = code.toUpperCase();
   if (!FRIEND_CODE.test(normalized)) throw new Error('Invalid friend code');
